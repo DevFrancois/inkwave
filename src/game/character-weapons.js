@@ -1,4 +1,4 @@
-// INKWAVE — procedural weapon models held by squidkids.
+// GUERRILLA — procedural water-launcher models held by the squad.
 // Weapon space: grip centre at the origin, +Z = barrel forward, +Y = up, character's right = -X.
 // Each weapon: body (vertex-coloured physical plastic with per-vertex surface class aMat — satin, gloss, rubber,
 // metal, lens, LED, print), ink (team gloss), optional glow (charger coil) and drum (roller).
@@ -26,7 +26,7 @@ const V3 = THREE.Vector3;
 const M = WMAT;
 const C = {
   cream: '#f2ede1', white: '#eef0f3', bone: '#e4ddcc', dark: '#2a2e37', darker: '#1b1e25', gray: '#8f98a6', metal: '#c3c9d2',
-  gunmetal: '#5b616c', rubber: '#26282e', lens: '#0b0f16', red: '#ff3b30', green: '#3dff7a', amber: '#ffb000', decal: '#f7f7f5', hazard: '#ffcf33',
+  gunmetal: '#5b616c', rubber: '#171d28', lens: '#0b0f16', red: '#ff6b50', green: '#64e6c1', amber: '#ffd12e', decal: '#2478ff', hazard: '#ffd12e',
 };
 
 class Parts {
@@ -70,15 +70,23 @@ function placeXY(g, xAxis, yAxis, p) {
   g.applyMatrix4(new THREE.Matrix4().makeBasis(x, y, z).setPosition(p));
   return g;
 }
-/** Squid glyph (mantle arrow + head + eyes cut out) as a Shape of height ~1 (scale it). */
+/** GUERRILLA water-mark: compact shield with a flowing G-shaped wave cut-out. */
 function squidShape(s = 1) {
   const sh = new THREE.Shape();
-  sh.moveTo(0, 0.62 * s); sh.lineTo(0.42 * s, 0.1 * s); sh.quadraticCurveTo(0.38 * s, -0.08 * s, 0.26 * s, -0.12 * s);
-  sh.lineTo(0.26 * s, -0.42 * s); sh.lineTo(0.14 * s, -0.42 * s); sh.lineTo(0.12 * s, -0.2 * s);
-  sh.lineTo(0.05 * s, -0.2 * s); sh.lineTo(0.05 * s, -0.46 * s); sh.lineTo(-0.05 * s, -0.46 * s); sh.lineTo(-0.05 * s, -0.2 * s);
-  sh.lineTo(-0.12 * s, -0.2 * s); sh.lineTo(-0.14 * s, -0.42 * s); sh.lineTo(-0.26 * s, -0.42 * s); sh.lineTo(-0.26 * s, -0.12 * s);
-  sh.quadraticCurveTo(-0.38 * s, -0.08 * s, -0.42 * s, 0.1 * s); sh.lineTo(0, 0.62 * s);
-  for (const ex of [0.12, -0.12]) { const e = new THREE.Path(); e.absellipse(ex * s, 0.02 * s, 0.055 * s, 0.07 * s, 0, Math.PI * 2, false); sh.holes.push(e); }
+  sh.moveTo(0, 0.58 * s);
+  sh.bezierCurveTo(0.36 * s, 0.48 * s, 0.46 * s, 0.25 * s, 0.42 * s, -0.04 * s);
+  sh.bezierCurveTo(0.39 * s, -0.34 * s, 0.17 * s, -0.52 * s, 0, -0.62 * s);
+  sh.bezierCurveTo(-0.17 * s, -0.52 * s, -0.39 * s, -0.34 * s, -0.42 * s, -0.04 * s);
+  sh.bezierCurveTo(-0.46 * s, 0.25 * s, -0.36 * s, 0.48 * s, 0, 0.58 * s);
+  const g = new THREE.Path();
+  g.moveTo(0.22 * s, 0.12 * s); g.lineTo(0.02 * s, 0.12 * s);
+  g.quadraticCurveTo(-0.18 * s, 0.12 * s, -0.18 * s, -0.08 * s);
+  g.quadraticCurveTo(-0.18 * s, -0.34 * s, 0.04 * s, -0.34 * s);
+  g.quadraticCurveTo(0.18 * s, -0.34 * s, 0.2 * s, -0.2 * s);
+  g.lineTo(0.06 * s, -0.2 * s); g.lineTo(0.06 * s, -0.08 * s);
+  g.lineTo(0.34 * s, -0.08 * s); g.lineTo(0.34 * s, 0.02 * s);
+  g.lineTo(0.22 * s, 0.02 * s); g.lineTo(0.22 * s, 0.12 * s);
+  sh.holes.push(g);
   return sh;
 }
 /** An animated sub-part built from its own Parts, authored in weapon space; re-centred on `pivot` in getWeaponDef. */
