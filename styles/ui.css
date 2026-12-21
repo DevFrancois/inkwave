@@ -1567,6 +1567,7 @@ circle.iw-ico-cut { fill: var(--cut, #fff); }
   mask-image: linear-gradient(90deg, transparent 18%, #000 72%); pointer-events: none; }
 .iw-main--showcase .iw-scrim-left { z-index: 0; width: 52%; background: linear-gradient(90deg, rgba(9,14,22,.98) 0%, rgba(9,14,22,.91) 62%, transparent 100%); }
 .iw-main--showcase .iw-main__logo { z-index: 5; left: calc(var(--u) * 3.8); top: calc(var(--u) * 2.2); width: calc(var(--u) * 30); }
+.iw-main--showcase .iw-main__logo .iw-logo--md { transform: scale(.72); transform-origin: top left; }
 .iw-main--showcase .iw-main__logo svg { width: 100%; }
 .iw-main__eyebrow { position: absolute; z-index: 5; left: calc(var(--u) * 4.2); top: calc(var(--u) * 12.2);
   color: #a9c6e2; font: 900 calc(var(--u) * .85) / 1 'Rubik', sans-serif; letter-spacing: .24em; }
