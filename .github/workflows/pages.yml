@@ -21,12 +21,20 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate JavaScript modules
+        run: npm run check
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.x"
       - name: Build static game
         run: python3 tools/build-dist.py
+      - name: Verify published bundle
+        run: python3 tools/verify-build.py
       - name: Configure Pages
         uses: actions/configure-pages@v5
         with:
