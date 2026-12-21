@@ -81,15 +81,22 @@ export class TouchControls {
       if (m > R) { dx = dx / m * R; dy = dy / m * R; }
       this.knob.style.transform = `translate(${dx}px,${dy}px)`;
       const k = Math.min(1, Math.hypot(dx, dy) / R); const dead = 0.12;
-      const mag = k < dead ? 0 : (k - dead) / (1 - dead);
+      let mag = k < dead ? 0 : (k - dead) / (1 - dead);
+      mag = mag > 0.92 ? 1 : Math.pow(mag, 1.25);   // finer control near the centre, full speed at the rim
       const a = Math.atan2(dy, dx);
       this.input.touchMove.x = Math.cos(a) * mag; this.input.touchMove.y = -Math.sin(a) * mag;
       this.input.lastDevice = 'kbm';
     } else if (e.pointerId === this.look.id) {
       e.preventDefault();
-      const k = 1.5;
-      this.input.mouse.dx += (e.clientX - this.look.x) * k; this.input.mouse.dy += (e.clientY - this.look.y) * k;
-      this.look.x = e.clientX; this.look.y = e.clientY; this.input.lastDevice = 'kbm';
+      // every coalesced touch sample (120 Hz screens) with a light speed curve: slow drags stay precise, fast flicks turn quickly
+      const evs = (e.getCoalescedEvents && e.getCoalescedEvents()) || [];
+      for (const s of (evs.length ? evs : [e])) {
+        const ddx = s.clientX - this.look.x, ddy = s.clientY - this.look.y;
+        const k = 1.25 + Math.min(1.0, Math.hypot(ddx, ddy) * 0.05);
+        this.input.mouse.dx += ddx * k; this.input.mouse.dy += ddy * k;
+        this.look.x = s.clientX; this.look.y = s.clientY;
+      }
+      this.input.lastDevice = 'kbm';
     }
   }
   _end(e) {

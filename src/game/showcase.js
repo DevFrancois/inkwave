@@ -1260,7 +1260,7 @@ export class Showcase {
     a.time = G.time;
     a.grounded = !air; a.vy = vy;
     const sxz = 1 / Math.sqrt(sy);
-    c.root.position.set(0, stageY + PED.ink * 0.5 + y + ((c.style && c.style.glb === 8) ? 0.5 : 0), 0);
+    c.root.position.set(0, stageY + PED.ink * 0.5 + y + ((c.style && c.style.glb === 8) ? 0 : 0), 0);
     c.root.scale.set(sxz, sy, sxz);
     c.root.rotation.y = -0.45 + yawStage + twirl;
     c.update(dt, a);

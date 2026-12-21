@@ -51,6 +51,14 @@ class Game {
     this.settings = G.settings = loadJSON('inkwave.settings', DEFAULT_SETTINGS);
     // v1.1: fov became horizontal — migrate old vertical values once
     if (this.settings.fovMode !== 'h') { this.settings.fov = DEFAULT_SETTINGS.fov; this.settings.fovMode = 'h'; saveJSON('inkwave.settings', this.settings); }
+    // phones/tablets: the 'high' preset (4096 shadow + paint atlases, MSAA x4, AO) exhausts iOS memory and the tab reloads → start on 'medium' once
+    try {
+      if (matchMedia('(pointer:coarse)').matches && !this.settings.qualityAuto) {
+        this.settings.qualityAuto = true;
+        if (this.settings.quality === 'high' || this.settings.quality === 'ultra' || !this.settings.quality) this.settings.quality = 'medium';
+        saveJSON('inkwave.settings', this.settings);
+      }
+    } catch (e) { /* ignore */ }
     this.profile = loadJSON('inkwave.profile', DEFAULT_PROFILE);
     const app = document.getElementById('app');
     this.uiRoot = document.getElementById('ui-root');
