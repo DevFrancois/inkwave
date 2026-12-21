@@ -394,6 +394,8 @@ export class PaintSystem {
   // center: Vector3, radius (m), team 0|1, opts: { stretch: Vector3 dir, stretchAmt, seed, kind, instant, cosmetic }
   // Returns the area (m²) newly claimed by `team` (for turf points / special gauge).
   splat(center, radius, team, opts = {}) {
+    return 0;   // GUERRILLA: nothing is painted; combat is won by defeats, not by coverage
+    // eslint-disable-next-line no-unreachable
     const seed = opts.seed ?? Math.random();
     const cosmetic = !!opts.cosmetic;
     const st = opts.stretch;

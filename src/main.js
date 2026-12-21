@@ -140,6 +140,7 @@ class Game {
     this.rig = new CameraRig(camera);
     G.post = this.R; G.game = this; G.rig = this.rig;
     // optional modules the VFX / screen-FX modules (absent = skipped)
+    try { (await import('./ui/combatfx.js')).initCombatFx(this); } catch (e) { console.warn('[guerrilla] combat fx', e); }
     try { const m = await import('./fx/fxHooks.js'); this.fxHooks = m.initFxHooks?.(G) || null; } catch (e) { if (!/Failed to fetch|Cannot find module|404/i.test(String(e))) console.error('[inkwave] fxHooks', e); }
     try { const m = await import('./fx/screenfx.js'); this.screenfx = m.ScreenFX ? new m.ScreenFX(this.R, G) : null; } catch (e) { if (!/Failed to fetch|Cannot find module|404/i.test(String(e))) console.error('[inkwave] screenfx', e); }
     this.showcase = new Showcase(G.renderer, this.CharacterClass);
@@ -703,6 +704,7 @@ class Game {
   _frame(dt) {
     const tA = performance.now();
     G.renderer.info.reset();
+    if (G.hitStop > 0) { G.hitStop -= dt; dt *= 0.06; }   // hit-stop: a connection freezes the action for a beat
     G.time += dt;
     this.input.pollPad();
     this._padMenus();

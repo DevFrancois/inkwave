@@ -53,7 +53,8 @@ export class Actor {
     if (!isLocal) {
       const mat = new THREE.MeshBasicMaterial({ color: G.teamColors[team].clone(), transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide });
       const ring = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.7, 28), mat); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05;
-      const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.42, 4), mat); arrow.rotation.x = Math.PI; arrow.position.y = 1.55;
+      const drop = [[0,0],[0.04,0.1],[0.12,0.25],[0.19,0.42],[0.21,0.56],[0.17,0.68],[0.09,0.76],[0,0.79]].map(([r, y]) => new THREE.Vector2(r, y));
+      const arrow = new THREE.Mesh(new THREE.LatheGeometry(drop, 16), mat); arrow.position.y = 1.35;   // a team-coloured water drop
       ring.frustumCulled = arrow.frustumCulled = false; ring.renderOrder = arrow.renderOrder = 5;
       this._teamMarker = { ring, arrow, mat };
       this.character.root.add(ring, arrow);

@@ -19,7 +19,7 @@ export const TEAM_NAMES = ['Alpha', 'Bravo'];
 
 // ---- Player physics / feel (meters, seconds) ----
 export const PLAYER = {
-  hp: 100,
+  hp: 220,
   radius: 0.38,
   height: 1.45,          // kid form standing height (feet -> top of head)
   squidHeight: 0.55,

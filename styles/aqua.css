@@ -164,3 +164,26 @@
 .gu-daily-toast.out { opacity: 0; transform: translateX(-50%) translateY(-14px); }
 @keyframes gu-toast-in { from { opacity: 0; transform: translateX(-50%) scale(.7); } }
 @media (orientation:portrait) and (max-aspect-ratio: 4/5) { .iw-main__side .iw-daily { padding: 10px 14px; } .iw-main__side .iw-kitcard { display: none; } }
+
+/* ---- combat feedback (fighting-game style) ---- */
+.cf-layer{position:fixed;inset:0;pointer-events:none;z-index:60;overflow:hidden}
+.cf-num{position:absolute;transform:translate(-50%,-50%);font:900 22px/1 'Baloo 2',system-ui,sans-serif;color:#fff;text-shadow:0 2px 0 #0a4e7a,0 0 10px #35d6ff,2px 2px 0 #0a4e7a,-2px -2px 0 #0a4e7a;animation:cfUp .85s ease-out forwards;letter-spacing:.02em}
+.cf-num.cf-big{font-size:38px;color:#ffe26a;text-shadow:0 3px 0 #b8540a,0 0 16px #ff9d2e,2px 2px 0 #7a2c00,-2px -2px 0 #7a2c00}
+.cf-num.cf-pts{font-size:30px;color:#7dffb2;text-shadow:0 3px 0 #0a6a3a,0 0 14px #2eff8a,2px 2px 0 #06402a}
+@keyframes cfUp{0%{opacity:0;transform:translate(-50%,-30%) scale(.4)}15%{opacity:1;transform:translate(-50%,-70%) scale(1.35)}100%{opacity:0;transform:translate(-50%,-260%) scale(1)}}
+.cf-flash{position:absolute;inset:0;opacity:0}
+.cf-flash.on-ko{background:radial-gradient(circle,rgba(255,255,255,.95),rgba(80,200,255,.5) 60%,transparent 80%);animation:cfFlash .35s ease-out}
+.cf-flash.on-down{background:radial-gradient(circle,transparent 40%,rgba(255,60,80,.55));animation:cfFlash .5s ease-out}
+.cf-flash.on-hurt{background:radial-gradient(circle,transparent 55%,rgba(255,60,80,.38));animation:cfFlash .3s ease-out}
+@keyframes cfFlash{0%{opacity:1}100%{opacity:0}}
+.cf-lines{position:absolute;inset:-20%;opacity:0;background:repeating-conic-gradient(from 0deg,rgba(255,255,255,.0) 0 5deg,rgba(255,255,255,.55) 5.4deg 5.8deg,rgba(255,255,255,0) 6.2deg 9deg);-webkit-mask:radial-gradient(circle,transparent 28%,#000 75%);mask:radial-gradient(circle,transparent 28%,#000 75%)}
+.cf-lines.on-ko,.cf-lines.on-down{animation:cfLines .45s ease-out}
+@keyframes cfLines{0%{opacity:.9;transform:scale(.8)}100%{opacity:0;transform:scale(1.35)}}
+.cf-ko{position:absolute;left:50%;top:34%;font:900 clamp(56px,13vw,150px)/1 'Baloo 2',system-ui,sans-serif;transform:translate(-50%,-50%) rotate(-7deg);letter-spacing:.03em;-webkit-text-stroke:5px #0a2a4a;paint-order:stroke fill;animation:cfKO 1.05s cubic-bezier(.2,1.6,.4,1) forwards}
+.cf-ko.win{color:#ffe26a;text-shadow:0 8px 0 #b8540a,0 0 40px #ff9d2e}
+.cf-ko.lose{color:#ff6b7d;text-shadow:0 8px 0 #7a1020,0 0 40px #ff2e4a}
+@keyframes cfKO{0%{opacity:0;transform:translate(-50%,-50%) rotate(-7deg) scale(3)}18%{opacity:1;transform:translate(-50%,-50%) rotate(-7deg) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-60%) rotate(-7deg) scale(1.15)}}
+.cf-combo{position:absolute;right:5%;top:30%;font:900 clamp(26px,4.4vw,52px)/1 'Baloo 2',system-ui,sans-serif;color:#fff;opacity:0;transform:rotate(6deg);-webkit-text-stroke:3px #0a4e7a;paint-order:stroke fill;text-shadow:0 4px 0 #0a4e7a,0 0 18px #35d6ff;transition:opacity .25s}
+.cf-combo.show{opacity:1}
+.cf-combo.pulse{animation:cfPulse .22s ease-out}
+@keyframes cfPulse{0%{transform:rotate(6deg) scale(1.5)}100%{transform:rotate(6deg) scale(1)}}

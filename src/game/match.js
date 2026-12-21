@@ -157,7 +157,9 @@ export class Match {
   }
 
   _judge() {
-    const cov = G.paint.coverage();
+    const k = [0, 0]; for (const a of this.actors) k[a.team] += a.stats.splats || 0;
+    const tot = k[0] + k[1];
+    const cov = tot ? [k[0] / tot, k[1] / tot] : [0.5, 0.5];
     const win = cov[0] === cov[1] ? (Math.random() < 0.5 ? 0 : 1) : cov[0] > cov[1] ? 0 : 1;
     this.result = { coverage: cov, winner: win };
     this.setState('judge');
