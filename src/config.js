@@ -1,23 +1,23 @@
 // Shared tuning + content definitions. Every module reads from here; nothing here imports anything.
 
 export const GAME_TITLE = 'GUERRILLA';
-export const GAME_SUBTITLE = 'WATERFRONT COMBAT';
+export const GAME_SUBTITLE = 'Skate · Fight · Win';
 export const VERSION = '1.0.0';
 
-// Team water palettes. Team 0 ("Alpha") is always the local player's team; a palette is picked per match.
+// Team ink palettes. Team 0 ("Alpha") is always the local player's team; a palette is picked per match.
 export const TEAM_PALETTES = [
-  { id: 'electric-blue-yellow', a: '#2478ff', b: '#ffd12e', names: ['Blue', 'Yellow'] },
-  { id: 'bubblegum-mint', a: '#ff3f9e', b: '#18d48c', names: ['Bubblegum', 'Mint'] },
-  { id: 'lemon-grape', a: '#f2e312', b: '#8a3cff', names: ['Lemon', 'Grape'] },
-  { id: 'aqua-cherry', a: '#10d2e6', b: '#ff4150', names: ['Aqua', 'Cherry'] },
-  { id: 'lime-magenta', a: '#a6f01a', b: '#e02cd8', names: ['Lime', 'Magenta'] },
+  { id: 'azure-coral', a: '#19b8ff', b: '#ff6b4f', names: ['Azure', 'Coral'] },
+  { id: 'aqua-pink', a: '#10d2e6', b: '#ff7a5c', names: ['Aqua', 'Coral'] },
+  { id: 'cobalt-magenta', a: '#2f6bff', b: '#ff8a3d', names: ['Cobalt', 'Amber'] },
+  { id: 'ocean-coral', a: '#2fa0ff', b: '#ff6a55', names: ['Ocean', 'Coral'] },
+  { id: 'sky-fuchsia', a: '#6fd8ff', b: '#ff9a52', names: ['Sky', 'Sunset'] },
 ];
 // Used instead when settings.colorblind is on (yellow vs blue is safe for all common CVD types).
 export const COLORBLIND_PALETTE = { id: 'cb-yellow-blue', a: '#ffd21a', b: '#2a52ff', names: ['Sun', 'Sea'] };
 
 export const TEAM_NAMES = ['Alpha', 'Bravo'];
 
-// ---- Player physics / feel (meters, seconds). Internal ink resource fields are retained for API compatibility. ----
+// ---- Player physics / feel (meters, seconds) ----
 export const PLAYER = {
   hp: 100,
   radius: 0.38,
@@ -89,8 +89,8 @@ export const PLAYER = {
 // stats.* are 0..1 display bars for the loadout screen.
 export const WEAPONS = {
   shooter: {
-    id: 'shooter', name: 'Hydro Pulse', kind: 'shooter', class: 'Shooter', sub: 'bomb',
-    blurb: 'Rapid-fire all-rounder. Fires a steady stream of pressurized water.',
+    id: 'shooter', name: 'Sprayer', kind: 'shooter', class: 'Shooter', sub: 'bomb',
+    blurb: 'Rapid-fire all-rounder. Sprays a steady stream of water.',
     stats: { range: 0.5, damage: 0.45, rate: 0.85, mobility: 0.7, paint: 0.6 },
     fireInterval: 0.1, damage: 36, inkPerShot: 0.95,
     projSpeed: 34, straightTime: 0.13, range: 12.5,
@@ -100,8 +100,8 @@ export const WEAPONS = {
     special: 'slam', specialCost: 190,
   },
   roller: {
-    id: 'roller', name: 'Torrent Roller', kind: 'roller', class: 'Roller', sub: 'bomb',
-    blurb: 'Spread wide water trails. Flick for a crushing splash.',
+    id: 'roller', name: 'Flood Roller', kind: 'roller', class: 'Roller', sub: 'bomb',
+    blurb: 'Soak wide stripes of ground. Flick for a crushing splash.',
     stats: { range: 0.35, damage: 0.95, rate: 0.3, mobility: 0.55, paint: 0.95 },
     rollSpeed: 4.4, rollWidth: 1.9, rollInkPerMeter: 1.1, rollDamage: 140,
     flickInterval: 0.62, flickWindup: 0.22, flickInk: 9, flickDrops: 9,
@@ -111,8 +111,8 @@ export const WEAPONS = {
     special: 'slam', specialCost: 170,
   },
   charger: {
-    id: 'charger', name: 'Longshot Hydro', kind: 'charger', class: 'Charger', sub: 'bomb',
-    blurb: 'Hold to charge, release a long piercing water lance.',
+    id: 'charger', name: 'Precision', kind: 'charger', class: 'Charger', sub: 'bomb',
+    blurb: 'Hold to charge, release for a long piercing line. Full charge splats.',
     stats: { range: 1.0, damage: 1.0, rate: 0.25, mobility: 0.35, paint: 0.45 },
     chargeTime: 1.0, rangeMin: 11, rangeMax: 27, damageMin: 40, damageMax: 160,
     inkFull: 18, lineSplatEvery: 1.2, lineRadius: 0.55, impactRadius: 1.2,
@@ -120,8 +120,8 @@ export const WEAPONS = {
     special: 'storm', specialCost: 180,
   },
   blaster: {
-    id: 'blaster', name: 'Pressure Blaster', kind: 'blaster', class: 'Blaster', sub: 'bomb',
-    blurb: 'Slow water shots that burst mid-air. Direct hits hit hard.',
+    id: 'blaster', name: 'Blaster', kind: 'blaster', class: 'Blaster', sub: 'bomb',
+    blurb: 'Slow shots that burst mid-air. Direct hits splat instantly.',
     stats: { range: 0.55, damage: 0.9, rate: 0.3, mobility: 0.6, paint: 0.5 },
     fireInterval: 0.78, directDamage: 125, splashDamageMax: 70, splashDamageMin: 30,
     splashRadius: 2.6, inkPerShot: 9, projSpeed: 23, range: 10.5,
@@ -130,7 +130,7 @@ export const WEAPONS = {
     special: 'storm', specialCost: 180,
   },
   dualies: {
-    id: 'dualies', name: 'Twin Jet', kind: 'dualies', class: 'Dualies', sub: 'bomb',
+    id: 'dualies', name: 'Twin Jets', kind: 'dualies', class: 'Dualies', sub: 'bomb',
     blurb: 'Twin pistols, alternating fire. Jump while firing to dodge-roll, then plant and unload.',
     stats: { range: 0.42, damage: 0.4, rate: 0.95, mobility: 0.95, paint: 0.55 },
     fireInterval: 0.083, damage: 30, inkPerShot: 0.85,        // hands alternate: 12 shots/s, 4 hits to splat
@@ -142,8 +142,8 @@ export const WEAPONS = {
     special: 'slam', specialCost: 180,
   },
   slosher: {
-    id: 'slosher', name: 'Hydro Bucket', kind: 'slosher', class: 'Slosher', sub: 'bomb',
-    blurb: 'Heaves a heavy arc of water over cover and ledges, leaving a broad wet trail.',
+    id: 'slosher', name: 'Launcher', kind: 'slosher', class: 'Slosher', sub: 'bomb',
+    blurb: 'Heaves a heavy wave of ink in an arc: over cover, up ledges, a thick stripe where it lands.',
     stats: { range: 0.58, damage: 0.8, rate: 0.4, mobility: 0.6, paint: 0.78 },
     fireInterval: 0.62, windup: 0.13, inkPerShot: 7.5,
     projSpeed: 15, grav: 22, range: 9.5, drops: 8,
@@ -153,8 +153,8 @@ export const WEAPONS = {
     special: 'slam', specialCost: 175,
   },
   splatling: {
-    id: 'splatling', name: 'Storm Splatling', kind: 'splatling', class: 'Splatling', sub: 'bomb',
-    blurb: 'Spin up, then release a high-speed water stream. More charge means a longer burst.',
+    id: 'splatling', name: 'Hydro Gatling', kind: 'splatling', class: 'Splatling', sub: 'bomb',
+    blurb: 'Hold to spin up, release for a long high-speed stream. The more charge, the longer it lasts.',
     stats: { range: 0.78, damage: 0.55, rate: 1.0, mobility: 0.38, paint: 0.7 },
     chargeTime: 0.85, burstMin: 0.3, burstMax: 1.7, fireInterval: 0.066, damage: 28, inkPerShot: 0.6,
     projSpeed: 40, straightTime: 0.16, range: 15,
@@ -168,14 +168,14 @@ export const WEAPON_ORDER = ['shooter', 'dualies', 'splatling', 'roller', 'slosh
 
 export const SUB = {
   bomb: {
-    id: 'bomb', name: 'Pressure Canister', inkCost: 70, throwSpeed: 13.5, fuse: 0.95,
+    id: 'bomb', name: 'Water Bomb', inkCost: 70, throwSpeed: 13.5, fuse: 0.95,
     radius: 3.1, damageMax: 180, damageMin: 35, paintRadius: 2.7,
   },
 };
 
 export const SPECIALS = {
-  slam: { id: 'slam', name: 'Tidal Slam', blurb: 'Leap up and slam down in a huge water shockwave.', rise: 0.55, hang: 0.25, radius: 5.2, killRadius: 3.2, damageMax: 180, damageMin: 55 },
-  storm: { id: 'storm', name: 'Monsoon', blurb: 'Hurl a rain cloud that drenches the arena below.', duration: 6.5, radius: 3.4, dps: 34, throwSpeed: 16, driftSpeed: 1.1 },
+  slam: { id: 'slam', name: 'Tidal Wave', blurb: 'Leap up and slam down in a huge wave.', rise: 0.55, hang: 0.25, radius: 5.2, killRadius: 3.2, damageMax: 180, damageMin: 55 },
+  storm: { id: 'storm', name: 'Storm Surge', blurb: 'Hurl a storm cloud that drenches the ground below.', duration: 6.5, radius: 3.4, dps: 34, throwSpeed: 16, driftSpeed: 1.1 },
 };
 
 // ---- Match ----
@@ -199,14 +199,14 @@ export const DIFFICULTY = {
 export const TIMES = ['day', 'dusk'];
 export const mapTheme = (map, time = 'day') => (map && map.times && map.times[time]) || (map && map.theme) || 'day';
 export const MAPS = [
-  { id: 'tidewater', name: 'Tidewater Plaza', blurb: 'A sun-bleached harbor plaza on the edge of the sea.', theme: 'day', times: { day: 'day', dusk: 'sunset' } },
-  { id: 'kelpline', name: 'Kelpline Terminal', blurb: 'Container yard with grate catwalks, a sunken trench and a steel gantry deck.', theme: 'day', times: { day: 'day', dusk: 'sunset' } },
-  { id: 'halyard', name: 'Halyard Marina', blurb: 'Floating docks, a tug on blocks and a car ferry moored across the middle. Mind the water.', theme: 'golden', times: { day: 'golden', dusk: 'sunset' } },
+  { id: 'tidewater', name: 'Sunset Plaza', blurb: 'A sun-bleached harbor plaza on the edge of the sea.', theme: 'day', times: { day: 'day', dusk: 'sunset' } },
+  { id: 'kelpline', name: 'Downtown Docks', blurb: 'Container yard with grate catwalks, a sunken trench and a steel gantry deck.', theme: 'day', times: { day: 'day', dusk: 'sunset' } },
+  { id: 'halyard', name: 'Sunset Beach Marina', blurb: 'Floating docks, a tug on blocks and a car ferry moored across the middle. Mind the water.', theme: 'golden', times: { day: 'golden', dusk: 'sunset' } },
 ];
 
 export const BOT_NAMES = [
-  'Squiddo', 'Blotch', 'Marlo', 'Inky Vee', 'Pip', 'Coral', 'Riptide', 'Nori', 'Suki', 'Zest',
-  'Kelp', 'Drip', 'Tako', 'Sprinkle', 'Bubbles', 'Moxie', 'Juno', 'Wasabi', 'Fizz', 'Loop',
+  'Raven', 'Cash', 'Pixie', 'Blitz', 'Ryder', 'Nova', 'Zane', 'Marlo', 'Riptide', 'Suki',
+  'Kai', 'Jett', 'Mara', 'Tide', 'Skye', 'Dash', 'Juno', 'Rex', 'Fizz', 'Lena',
 ];
 
 // ---- Progression ----
@@ -215,7 +215,7 @@ export const PROGRESSION = {
   xpWin: 1200, xpLose: 500, xpPerTurfPoint: 1.0, xpPerSplat: 40,
 };
 
-// ---- Settings defaults (persisted in localStorage 'guerrilla.settings') ----
+// ---- Settings defaults (persisted in localStorage 'inkwave.settings') ----
 export const DEFAULT_SETTINGS = {
   sensitivity: 1.0,         // mouse multiplier 0.2..3
   padSensitivity: 1.0,

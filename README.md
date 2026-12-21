@@ -2,15 +2,15 @@
   <img src="assets/stages/halyard-day.webp" alt="Halyard Marina at golden hour" width="100%">
 </p>
 
-<h1 align="center">GUERRILLA</h1>
+<h1 align="center">INKWAVE</h1>
 
 <p align="center">
-  A 3D team-based arena shooter in active development.<br>
-  Control the arena with high-pressure coloured water.
+  An original Splatoon-style 4v4 turf-war shooter that runs in your browser.<br>
+  Paint the ground, swim through your ink, out-turf the other team.
 </p>
 
 <p align="center">
-  <a href="https://brayanheyliger.github.io/guerrilla/"><b>▶ Play GUERRILLA preview</b></a> ·
+  <a href="https://inkwave-aah.pages.dev"><b>▶ Play now</b></a> ·
   <a href="#controls">Controls</a> ·
   <a href="#running-locally">Run locally</a> ·
   <a href="#how-it-works">How it works</a> ·
@@ -18,7 +18,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/jaydendavisnc/waterwave/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/BrayanHeyliger/guerrilla/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://github.com/jaydendavisnc/inkwave/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/jaydendavisnc/inkwave/actions/workflows/ci.yml/badge.svg"></a>
   <img alt="three.js r186" src="https://img.shields.io/badge/three.js-r186-000000?logo=three.js&logoColor=white">
   <img alt="No build step" src="https://img.shields.io/badge/build-none%20needed-2ea44f">
   <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-blue"></a>
@@ -26,19 +26,13 @@
 
 ---
 
-## GUERRILLA preview
-
-The browser preview is built from the `guerrilla-water-foundation` branch. Each push rebuilds and publishes the latest playable build to [GitHub Pages](https://brayanheyliger.github.io/guerrilla/).
-
-This is an in-progress preview: visuals and gameplay systems are being converted from the original ink-based foundation to coloured-water effects.
-
 ## Features
 
 - **Turf war, 4 v 4.** Three minutes, most ground painted wins. Play against bots on three difficulty levels.
 - **Squid form.** Hold to dive into your ink: swim fast, refill your tank, climb inked walls, dolphin-jump water gaps.
 - **Seven weapons**, each with its own feel: Spritzer (shooter), Swell Roller, Glint Charger, Popper Blaster, Twinfin Dualies (dodge roll), Tidebucket Slosher and Gyre Splatling. Every kit comes with Splat Bombs and a special.
 - **Three stages, day or dusk.** Tidewater Plaza, Kelpline Terminal and Halyard Marina, a working marina with a car ferry moored across the middle where the water gaps are the whole point.
-- **Water that behaves like liquid.** Splats spread and settle, fresh ink is glossy and dries, drips run down walls, and swimming leaves a wake in the surface itself.
+- **Ink that behaves like liquid.** Splats spread and settle, fresh ink is glossy and dries, drips run down walls, and swimming leaves a wake in the surface itself.
 - **A map you can actually read.** Hold <kbd>Tab</kbd> and the camera cranes up into a tilt-shift diorama of the live stage, with pins for your team and one-click Super Jumps.
 - **Locker.** Choose your squidkid: tentacle style, headgear, face, outfit.
 - **Everything procedural.** Characters, animation, weapons, textures, props, sound effects and music are all generated in code. There are no downloaded assets except two fonts.
@@ -103,4 +97,4 @@ Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) fo
 
 ## License
 
-[MIT](LICENSE) © 2026 Jayden Davis. GUERRILLA is an independent project and is not affiliated with Nintendo; Splatoon is a trademark of Nintendo.
+[MIT](LICENSE) © 2026 Jayden Davis. INKWAVE is an independent project and is not affiliated with Nintendo; Splatoon is a trademark of Nintendo.

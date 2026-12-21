@@ -38,39 +38,39 @@ const TIME_INFO = {
 };
 
 const TIPS = [
-  "Swim in your team's water to zip around and refill your tank.",
-  'Hold [SHIFT] to dive beneath your team’s water — move fast and stay hidden.',
-  'Rival water slows you down and wears you down. Flood the area with your team’s water!',
-  'Climb any wall coated with your team’s water to reach high ground.',
-  'Only turf counts when time runs out. Splats just buy you space.',
-  'Your special gauge charges as you spread water. Press [F] when it glows!',
-  'A Pressure Canister uses most of your tank — launch it where it controls the most ground.',
-  'Long-range launchers hit hard when fully charged. Keep moving and use cover.',
-  'Rollers spread wide sheets of water. Swing to splash rivals at range.',
-  'Low on water? Dive beneath the surface, refill, then push again.',
-  'Hold [TAB] to open the big map and spot uncovered ground.',
+  'Skate through your own water to zip around and refill your tank.',
+  'Hold [SHIFT] to hop on your board and glide over your water.',
+  'Enemy water slows you down and drains your health. Wash it out!',
+  'Skate up any wall you have soaked to reach high ground.',
+  'Only soaked ground counts when time runs out. Splats just buy you space.',
+  'Your special gauge fills as you soak the arena. Press [F] when it glows!',
+  'A Water Bomb costs most of your tank — throw it where it soaks the most ground.',
+  'Chargers drop a foe in one fully-charged shot. Keep moving and use cover.',
+  'Rollers soak huge stripes. Flick the roller to splash foes at range.',
+  'Low on water? Hop on your board, refill, then push again.',
+  'Hold [TAB] to open the big map and spot dry ground.',
 ];
 const DIFF_INFO = {
   easy: { pips: 1, text: 'Relaxed bots with shaky aim. Great for learning the ropes.' },
   normal: { pips: 2, text: 'Balanced bots that push turf and fight back.' },
   hard: { pips: 3, text: 'Sharp, aggressive bots that punish mistakes. Bring your A-game.' },
 };
-const STAT_LABELS = [['range', 'Range'], ['damage', 'Damage'], ['rate', 'Fire rate'], ['mobility', 'Mobility'], ['paint', 'Water coverage']];
+const STAT_LABELS = [['range', 'Range'], ['damage', 'Damage'], ['rate', 'Fire rate'], ['mobility', 'Mobility'], ['paint', 'Ink coverage']];
 const KIND_LABEL = { shooter: 'Shooter', roller: 'Roller', charger: 'Charger', blaster: 'Blaster', dualies: 'Dualies', slosher: 'Slosher', splatling: 'Splatling' };
 const STAT_ICONS = { range: GLYPHS.target, damage: GLYPHS.bolt, rate: GLYPHS.clock, mobility: GLYPHS.feather, paint: GLYPHS.drop };
 const LOCKER_TABS = [
-  { id: 'kids', label: 'SQUAD', icon: 'users', sections: ['_presets'] },
+  { id: 'kids', label: 'CHARACTERS', icon: 'users', sections: ['_presets'] },
   { id: 'hair', label: 'HAIR', icon: 'hair', sections: ['hair', 'hat'] },
   { id: 'face', label: 'FACE', icon: 'eye', sections: ['eyes', 'brows', 'skin'] },
   { id: 'outfit', label: 'OUTFIT', icon: 'shirt', sections: ['outfit'] },
 ];
 const MENU_DESC = {
-  play: 'Pick a stage, day or dusk, and jump into a 4 v 4 Turf War',
-  loadout: 'Choose your water launcher, compare its stats and equip your kit',
-  locker: 'Choose your fighter and customize their face, hair and streetwear',
+  play: 'Pick a stage, day or dusk, and jump into a 4 v 4 Water Rush',
+  loadout: 'Choose your weapon: stats, sub and special for every kind',
+  locker: 'Choose your character — hair, headgear, eyes, skin and outfit',
   settings: 'Controls, video, audio and gameplay options',
   howto: 'The rules in 30 seconds, plus every control',
-  credits: 'The GUERRILLA squad and development team',
+  credits: 'The people and code behind GUERRILLA',
 };
 
 const pctFmt = (v) => Math.round(v * 100) + '%';
@@ -87,7 +87,7 @@ const SETTINGS_TABS = [
     { key: 'quality', label: 'Graphics quality', type: 'seg', options: [['low', 'Low'], ['medium', 'Med'], ['high', 'High'], ['ultra', 'Ultra']], help: 'Resolution scale, shadow detail, anti-aliasing and particle counts.' },
     { key: 'fov', label: 'Field of view', type: 'slider', min: 65, max: 100, step: 1, fmt: (v) => Math.round(v) + '°', help: 'Wider shows more of the turf around you.' },
     { key: 'shadows', label: 'Shadows', type: 'toggle', help: 'Soft sun shadows. Turn off for extra speed on older machines.' },
-    { key: 'bloom', label: 'Bloom glow', type: 'toggle', help: 'A soft glow around bright water and specials.' },
+    { key: 'bloom', label: 'Bloom glow', type: 'toggle', help: 'A soft glow around bright ink and specials.' },
     { key: 'showFps', label: 'Show FPS counter', type: 'toggle', help: 'Displays frames per second in the corner during matches.' },
   ] },
   { id: 'audio', label: 'Audio', icon: 'speaker', rows: [
@@ -98,10 +98,10 @@ const SETTINGS_TABS = [
   { id: 'gameplay', label: 'Gameplay', icon: 'swords', rows: [
     { key: 'cameraShake', label: 'Camera shake', type: 'slider', min: 0, max: 1, step: 0.05, fmt: pctFmt, help: 'Screen shake from explosions, slams and hits.' },
     { key: 'rumble', label: 'Vibration', type: 'slider', min: 0, max: 1, step: 0.05, fmt: pctFmt, help: 'Controller rumble for hits, splats, bombs and specials. Only while you play with a controller.' },
-    { key: 'colorblind', label: 'Colorblind-safe team colours', type: 'toggle', help: 'Always use high-contrast yellow vs. blue team water.' },
+    { key: 'colorblind', label: 'Colorblind-safe inks', type: 'toggle', help: 'Always use high-contrast yellow vs. blue team inks.' },
     { key: 'minimap', label: 'Minimap', type: 'toggle', help: 'Show the turf minimap in the corner during matches.' },
     { key: 'difficulty', label: 'Default bot skill', type: 'seg', options: null, help: 'Starting difficulty for new matches.' },
-    { key: 'matchLength', label: 'Default match length', type: 'seg', options: null, help: 'How long each Turf War lasts.' },
+    { key: 'matchLength', label: 'Default match length', type: 'seg', options: null, help: 'How long each Water Rush lasts.' },
   ] },
 ];
 const TAB_BLURB = {
@@ -135,7 +135,7 @@ export class Menus {
     this._focusMem = {};
     this._binds = new WeakMap();
     this._modal = null;
-    this._loading = { target: 0, shown: 0, label: 'Pressurizing water…' };
+    this._loading = { target: 0, shown: 0, label: 'Mixing the ink…' };
     this._results = null;
     this._resultsDirty = false;
     this._input = 'kbm';
@@ -375,13 +375,7 @@ export class Menus {
     this.el.classList.toggle('is-ingame', this._stack[0] === 'pause');
     if (!name) { this._scr = null; return; }
     if (name === 'results') this._resultsDirty = false;
-    let scr;
-    try {
-      scr = this['_scr_' + name](opts);
-    } catch (error) {
-      console.error('[GUERRILLA] Menu screen failed to render:', name, error);
-      scr = this._scr_emergency(name, error);
-    }
+    const scr = this['_scr_' + name](opts);
     scr.name = name;
     this._scr = scr;
     if (opts.back) scr.el.classList.add('is-back');
@@ -691,12 +685,27 @@ export class Menus {
     const label = h('div', { class: 'iw-loading__label' }, this._loading.label);
     const tipText = h('div', { class: 'iw-tip__text' });
     const tip = h('div', { class: 'iw-tip iw-in iw-in--up' }, h('span', { class: 'iw-tip__tag' }, 'TIP'), tipText);
-    const blobs = h('div', { class: 'iw-loading__bg' }, [0, 1, 2, 3, 4, 5].map((i) => h('i', { class: `iw-bgblob iw-bgblob--${i}` })));
-    const el = h('div', { class: 'iw-screen iw-loading' }, blobs,
+    // GUERRILLA: a water drop that fills up as the game loads, rising bubbles and rolling waves
+    const DROP = 'M125 8 C130 50 235 130 235 215 C235 280 185 322 125 322 C65 322 15 280 15 215 C15 130 120 50 125 8Z';
+    const wavePath = (y, a) => `M-250 ${y} Q-218.75 ${y - a} -187.5 ${y}` + Array.from({ length: 11 }, (_, i) => ` T${-125 + 62.5 * i} ${y}`).join('') + ' V420 H-250Z';
+    const dropSvg = h('div', { class: 'iw-drop iw-in iw-in--pop', html: `<svg viewBox="0 0 250 330" aria-hidden="true"><defs><clipPath id="iwdc"><path d="${DROP}"/></clipPath>
+      <linearGradient id="iwdw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9ff6ff"/><stop offset=".5" stop-color="#27b8ff"/><stop offset="1" stop-color="#0b5fd0"/></linearGradient></defs>
+      <path d="${DROP}" fill="rgba(255,255,255,.08)"/>
+      <g clip-path="url(#iwdc)"><g class="iw-drop__water"><g class="iw-drop__wave iw-drop__wave--b"><path d="${wavePath(8, 12)}" fill="#fff" fill-opacity=".28"/></g><g class="iw-drop__wave"><path d="${wavePath(14, 14)}" fill="url(#iwdw)"/></g>
+      <circle class="iw-drop__bub" cx="70" cy="120" r="8"/><circle class="iw-drop__bub" cx="170" cy="150" r="5" style="animation-delay:-1.2s"/><circle class="iw-drop__bub" cx="120" cy="100" r="4" style="animation-delay:-2.1s"/></g></g>
+      <path d="${DROP}" fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round"/><path d="M58 150 Q48 190 58 222" stroke="#fff" stroke-opacity=".65" stroke-width="7" fill="none" stroke-linecap="round"/></svg>` });
+    const waterEl = dropSvg.querySelector('.iw-drop__water');
+    const bubbles = h('div', { class: 'iw-loading__bg' }, Array.from({ length: 26 }, (_, i) => {
+      const sz = 6 + ((i * 37) % 30), el2 = h('i', { class: 'iw-bubble' });
+      el2.style.cssText = `left:${(i * 53) % 100}%;width:${sz}px;height:${sz}px;animation-duration:${7 + ((i * 11) % 9)}s;animation-delay:${-((i * 7) % 14)}s;--sw:${(i % 2 ? 1 : -1) * (10 + (i % 5) * 6)}px`;
+      return el2;
+    }));
+    const sea = h('div', { class: 'iw-sea' }, h('i', { class: 'iw-sea__w iw-sea__w--1' }), h('i', { class: 'iw-sea__w iw-sea__w--2' }), h('i', { class: 'iw-sea__w iw-sea__w--3' }));
+    const el = h('div', { class: 'iw-screen iw-loading' }, bubbles, sea,
       h('div', { class: 'iw-loading__center' },
-        h('div', { class: 'iw-in iw-in--pop', html: logoMarkup(GAME_TITLE, GAME_SUBTITLE, 'md') }),
-        h('div', { class: 'iw-progress iw-in iw-in--up' }, h('div', { class: 'iw-progress__track' }, fill), pctEl),
-        h('div', { class: 'iw-in iw-in--up' }, label)),
+        dropSvg,
+        h('div', { class: 'iw-in iw-in--up' }, label),
+        h('div', { class: 'iw-progress iw-in iw-in--up' }, h('div', { class: 'iw-progress__track' }, fill), pctEl)),
       tip,
       h('div', { class: 'iw-corner iw-corner--br iw-in' }, `v${this._version()}`));
     let tipIdx = Math.floor(Math.random() * TIPS.length), tipT = 0, lastPct = -1;
@@ -708,6 +717,7 @@ export class Menus {
       tick: (dt) => {
         const p = this._loading.shown;
         fill.style.transform = `translateX(${(-100 + p * 100).toFixed(2)}%)`;
+        waterEl.style.transform = `translateY(${(330 - p * 310).toFixed(1)}px)`;
         const pr = Math.round(p * 100);
         if (pr !== lastPct) { pctEl.textContent = pr + '%'; lastPct = pr; }
         tipT += dt;
@@ -725,7 +735,7 @@ export class Menus {
       h('div', { class: 'iw-title__scrim' }),
       h('div', { class: 'iw-title__logo iw-in iw-in--logo' }, h('i', { class: 'iw-title__shock' }), h('div', { class: 'iw-title__logoin', html: logoMarkup(GAME_TITLE, GAME_SUBTITLE, 'xl') })),
       press,
-      h('div', { class: 'iw-corner iw-corner--bl iw-in' }, h('b', null, GAME_TITLE), ' · an original turf-war shooter'),
+      h('div', { class: 'iw-corner iw-corner--bl iw-in' }, h('b', null, GAME_TITLE), ' · a water-skating shooter'),
       h('div', { class: 'iw-corner iw-corner--br iw-in' }, `v${this._version()}`));
     return {
       el, noCursor: true,
@@ -736,45 +746,6 @@ export class Menus {
     };
   }
 
-  // Last-resort UI: a render error in one screen must never leave the player with an empty overlay.
-  _scr_emergency(name, error) {
-    const title = name === 'loadout' ? 'CHOOSE YOUR WATER LAUNCHER'
-      : name === 'locker' ? 'CHOOSE YOUR FIGHTER'
-      : name === 'setup' ? 'MATCH SETUP' : 'GUERRILLA';
-    const el = h('div', { class: 'iw-screen iw-emergency' },
-      h('div', { class: 'iw-emergency__brand' }, 'GUERRILLA'),
-      h('div', { class: 'iw-emergency__title' }, title),
-      h('div', { class: 'iw-emergency__error' }, 'MENU RECOVERY MODE'));
-    const add = (label, id, action, primary = false) => {
-      const b = h('button', { class: 'iw-emergency__button' + (primary ? ' is-primary' : ''), type: 'button' }, label);
-      b.addEventListener('click', action);
-      b.dataset.id = id;
-      el.appendChild(b);
-      return b;
-    };
-    if (name === 'loadout') {
-      for (const id of this._weaponOrder()) {
-        const w = this._weapons()[id];
-        if (!w) continue;
-        add(w.name || id, 'weapon-' + id, () => {
-          safeCall(() => this.api.setLoadout && this.api.setLoadout({ weapon: id }));
-          this.show('main', { back: true });
-        }, this._loadout().weapon === id);
-      }
-    } else if (name === 'locker') {
-      const presets = (Array.isArray(LOOK.PRESETS) ? LOOK.PRESETS : []).filter(p => p && p.style);
-      presets.slice(-8).forEach((p, i) => add(p.name || ('FIGHTER ' + (i + 1)), 'fighter-' + p.id, () => {
-        safeCall(() => this.api.setProfileStyle && this.api.setProfileStyle(p.style));
-        this.show('main', { back: true });
-      }));
-    }
-    add('PLAY', 'play', () => this.show('setup', { push: true }), true);
-    add('CHARACTERS', 'characters', () => this.show('locker', { push: true }));
-    add('WEAPONS', 'weapons', () => this.show('loadout', { push: true }));
-    add('BACK TO MAIN', 'back-main', () => this.show('main', { wipe: false }));
-    return { el, initial: '[data-id="play"]' };
-  }
-
   // ================================================================ SCREEN: main
   _scr_main() {
     const prof = this._profile();
@@ -783,12 +754,12 @@ export class Menus {
     const sp = this._specials()[W.special] || Object.values(this._specials())[0];
     const sub = this._sub();
     const items = [
-      { id: 'play', label: 'PLAY', sub: 'Turf War · 4 v 4', icon: GLYPHS.play, cls: 'iw-btn--menu iw-btn--xl iw-btn--primary', accept: () => this._go('setup'), sound: 'ui_confirm' },
-      { id: 'locker', label: 'PERSONAJES', icon: GLYPHS.hanger, cls: 'iw-btn--menu', accept: () => this._go('locker') },
-      { id: 'loadout', label: 'ARMAS', icon: weaponIcon(W.kind || lo.weapon), cls: 'iw-btn--menu', accept: () => this._go('loadout') },
-      { id: 'settings', label: 'CONFIGURACIÓN', icon: GLYPHS.gear, cls: 'iw-btn--menu', accept: () => this._go('settings') },
-      { id: 'howto', label: 'CÓMO JUGAR', icon: GLYPHS.question, cls: 'iw-btn--menu', accept: () => this._go('howto') },
-      { id: 'credits', label: 'CRÉDITOS', icon: GLYPHS.star, cls: 'iw-btn--menu', accept: () => this._go('credits') },
+      { id: 'play', label: 'PLAY', sub: 'Water Rush · 4 v 4', icon: GLYPHS.play, cls: 'iw-btn--menu iw-btn--xl iw-btn--primary', accept: () => this._go('setup'), sound: 'ui_confirm' },
+      { id: 'loadout', label: 'LOADOUT', icon: weaponIcon(W.kind || lo.weapon), cls: 'iw-btn--menu', accept: () => this._go('loadout') },
+      { id: 'locker', label: 'LOCKER', icon: GLYPHS.hanger, cls: 'iw-btn--menu', accept: () => this._go('locker') },
+      { id: 'settings', label: 'SETTINGS', icon: GLYPHS.gear, cls: 'iw-btn--menu', accept: () => this._go('settings') },
+      { id: 'howto', label: 'HOW TO PLAY', icon: GLYPHS.question, cls: 'iw-btn--menu', accept: () => this._go('howto') },
+      { id: 'credits', label: 'CREDITS', icon: GLYPHS.star, cls: 'iw-btn--menu', accept: () => this._go('credits') },
     ];
     const tilts = [-2.2, 1.4, -1.1, 1.6, -1.3, 1.1];
     const btns = items.map((it, i) => { const b = this._btn({ ...it, tilt: tilts[i % tilts.length] }); b.classList.add('iw-in', 'iw-in--left'); return b; });
@@ -822,42 +793,9 @@ export class Menus {
       h('div', { class: 'iw-kitcard__chips' },
         h('span', { class: 'iw-chip' }, h('i', { html: SUB_ICONS.bomb }), sub.name),
         h('span', { class: 'iw-chip' }, h('i', { html: specialIcon(sp.id) }), sp.name)));
-    // Three named squad members are rendered by the same live 3D showcase used by the locker.
-    // The menu therefore features actual in-game character models, not flat promotional placeholders.
-    const featured = ['tidal', 'coral', 'volt']
-      .map((id) => LOOK.PRESETS.find((p) => p.id === id))
-      .filter(Boolean);
-    const squadFigures = featured.map((member, i) => {
-      const portrait = h('span', { class: 'iw-main__fighter-art' });
-      const figure = h('figure', { class: `iw-main__fighter iw-main__fighter--${i + 1}` },
-        h('span', { class: 'iw-main__fighter-glow' }),
-        portrait,
-        h('figcaption', { class: 'iw-main__fighter-name' }, member.name),
-        h('span', { class: 'iw-main__fighter-role' }, ['CAPTAIN', 'STRIKER', 'SCOUT'][i]));
-      this._portraitInto(portrait, { kind: 'body', size: 512, style: member.style });
-      return figure;
-    });
-    const hero = h('section', { class: 'iw-main__hero', 'aria-label': 'GUERRILLA featured squad' },
-      h('div', { class: 'iw-main__hero-kicker' }, h('i'), 'THE WATERFRONT SQUAD'),
-      h('div', { class: 'iw-main__hero-word' }, 'OWN THE', h('b', null, 'TIDE')),
-      h('div', { class: 'iw-main__hero-stage' },
-        h('span', { class: 'iw-main__hero-ring iw-main__hero-ring--one' }),
-        h('span', { class: 'iw-main__hero-ring iw-main__hero-ring--two' }),
-        squadFigures),
-      h('div', { class: 'iw-main__hero-foot' },
-        h('span', null, 'EQUIPO AZUL', h('i')),
-        h('span', null, '4 V 4  /  CONTROL DEL TERRITORIO')),
-      h('div', { class: 'iw-main__water-badge' },
-        h('span', { class: 'iw-main__water-drop', 'aria-hidden': 'true' }, '◆'),
-        h('span', null, h('b', null, 'EL AGUA'), h('small', null, 'ES NUESTRA ARMA'))),
-      h('div', { class: 'iw-main__squad-banner' },
-        h('span', { 'aria-hidden': 'true' }, '★'),
-        h('b', null, '¡DIVERSIÓN EN EQUIPO!')));
-    const el = h('div', { class: 'iw-screen iw-main iw-main--showcase' },
+    const el = h('div', { class: 'iw-screen iw-main' },
       h('div', { class: 'iw-scrim-left' }),
-      h('div', { class: 'iw-main__logo iw-in iw-in--down', html: logoMarkup(GAME_TITLE, GAME_SUBTITLE, 'md') }),
-      h('div', { class: 'iw-main__eyebrow' }, 'URBAN WATERFRONT COMBAT'),
-      hero,
+      h('div', { class: 'iw-main__logo iw-in iw-in--down', html: logoMarkup(GAME_TITLE, GAME_SUBTITLE, 'sm') }),
       h('nav', { class: 'iw-main__menu' }, btns),
       desc,
       h('div', { class: 'iw-main__side' }, profile, kit),
@@ -1091,7 +1029,7 @@ export class Menus {
     const prof = this._profile();
     const lookAv = h('span', { class: 'iw-lchip__av' }, h('span', { class: 'iw-lchip__blob', html: splatSVG({ seed: 17, cls: 'iw-fa', r: 62, arms: 8, drops: 0 }) }), h('span', { class: 'iw-lchip__squid', html: SQUID }));
     const lookChip = h('button', { class: 'iw-wchip iw-lchip iw-in' }, lookAv,
-      h('span', { class: 'iw-wchip__text' }, h('small', null, 'FIGHTER'), h('b', null, prof.name)),
+      h('span', { class: 'iw-wchip__text' }, h('small', null, 'PLAYER'), h('b', null, prof.name)),
       h('span', { class: 'iw-wchip__edit' }, h('i', { html: GLYPHS.hanger })));
     this._fx(lookChip);
     this._bind(lookChip, { id: 'look', accept: () => { this._sfx('ui_click'); this._go('locker'); } });
@@ -1231,7 +1169,7 @@ export class Menus {
     });
   }
 
-  /** Put a live 3D portrait of the player's fighter into `host` (replacing its fallback squid glyph) when the
+  /** Put a live 3D portrait of the player's squidkid into `host` (replacing its fallback squid glyph) when the
    *  showcase can render one (the UI lab can't → the glyph stays). */
   _portraitInto(host, { kind = 'head', size = 128, style = null } = {}) {
     const sc = G.game && G.game.showcase;
@@ -1271,7 +1209,7 @@ export class Menus {
     const L = LOOK;
     const n = (x) => (Array.isArray(x) ? x.length : Math.max(0, x | 0));
     return {
-      hair: { key: 'hair', title: 'TENTACLE STYLE', count: n(L.HAIR_STYLES), names: L.HAIR_STYLE_NAMES || L.HAIR_NAMES, art: 'portrait', kind: 'head', cause: 'hair' },
+      hair: { key: 'hair', title: 'HAIRSTYLE', count: n(L.HAIR_STYLES), names: L.HAIR_STYLE_NAMES || L.HAIR_NAMES, art: 'portrait', kind: 'head', cause: 'hair' },
       hat: { key: 'hat', title: 'HEADGEAR', count: n(L.HATS), names: L.HAT_NAMES, art: 'portrait', kind: 'head', cause: 'hair' },
       eyes: { key: 'eyes', title: 'EYES', count: n(L.IRIS), names: L.IRIS_NAMES, art: 'iris', cause: 'eyes' },
       brows: { key: 'brows', title: 'BROWS', count: n(L.BROWS), names: L.BROW_NAMES, art: 'portrait', kind: 'face', cause: 'eyes' },
@@ -1360,7 +1298,7 @@ export class Menus {
 
     const el = h('div', { class: 'iw-screen iw-locker' },
       h('div', { class: 'iw-scrim-left' }),
-      this._header('LOCKER', { sub: 'Choose your fighter, then make them yours' }),
+      this._header('LOCKER', { sub: 'Choose your character, then make it yours' }),
       body, tag, spinHint,
       this._prompts([['Enter', 'A', 'Wear'], [['Q', 'E'], null, 'Tabs'], ['R', null, 'Shuffle'], ['Esc', 'B', 'Done']]));
     el.querySelector('.iw-prompts').children[1].querySelector('.iw-padg').innerHTML = padGlyph('LB') + padGlyph('RB');
@@ -1381,7 +1319,7 @@ export class Menus {
     const makeTile = (sec, i, n) => {
       const t = h('button', { class: `iw-ltile iw-ltile--${sec.art === 'portrait' ? sec.kind : sec.art} iw-rowin`, style: { '--i': n, '--tilt': `${[-1.4, 1, -0.6, 1.3, -1, 0.7][n % 6]}deg` } },
         h('span', { class: 'iw-ltile__blob', html: splatSVG({ seed: 90 + n * 7, cls: 'iw-fa', r: 58, arms: 8, drops: 0 }) }),
-        h('span', { class: 'iw-ltile__art', html: fallbackArt(sec, i) }),
+        h('span', { class: 'iw-ltile__art', html: sec.key === '_presets' && presets[i].art ? `<img class="iw-ltile__img" src="${new URL(`../../${presets[i].art}`, import.meta.url).href}" alt="">` : fallbackArt(sec, i) }),
         sec.art === 'portrait' || sec.key === '_presets' ? h('span', { class: 'iw-ltile__name' }, optName(sec, i)) : null,
         h('span', { class: 'iw-ltile__eq', html: GLYPHS.check }));
       t._sec = sec; t._i = i;
@@ -1398,7 +1336,7 @@ export class Menus {
       tiles = [];
       const tab = tabs[tabIdx];
       for (const k of tab.sections) {
-        const sec = k === '_presets' ? { key: '_presets', title: 'CHOOSE YOUR FIGHTER', count: presets.length, art: 'portrait', kind: 'bust', cause: 'preset' } : slots[k];
+        const sec = k === '_presets' ? { key: '_presets', title: 'CHOOSE YOUR CHARACTER', count: presets.length, art: 'portrait', kind: 'bust', cause: 'preset' } : slots[k];
         const grid = h('div', { class: `iw-lgrid iw-lgrid--${sec.art === 'portrait' ? sec.kind : 'swatch'}`, style: { '--cols': cols(sec) } });
         for (let i = 0; i < sec.count; i++) { const t = makeTile(sec, i, tiles.length); tiles.push(t); grid.appendChild(t); }
         gridWrap.appendChild(h('section', { class: 'iw-lsec', style: { '--dir': dirSign } },
@@ -1421,6 +1359,7 @@ export class Menus {
       for (const t of tiles) {
         const sec = t._sec;
         if (sec.art !== 'portrait') continue;
+        if (sec.key === '_presets' && presets[t._i].art) continue;
         const hd = safeCall(() => sc.portrait({ style: tileStyle(t), color: col, kind: sec.kind, size: sec.kind === 'body' ? 224 : 176, weapon: this._loadout().weapon }, (cv) => {
           if (!cv || g !== gen || !t.isConnected) return;
           const art = t.querySelector('.iw-ltile__art');
@@ -1436,7 +1375,7 @@ export class Menus {
     };
     const showInfo = (t) => {
       const sec = t._sec, i = t._i;
-      infoSub.textContent = sec.key === '_presets' ? 'FIGHTER' : sec.title;
+      infoSub.textContent = sec.key === '_presets' ? 'CHARACTER' : sec.title;
       infoName.textContent = optName(sec, i);
       infoText.textContent = sec.key === '_presets' ? (presets[i].blurb || '') : `${i + 1} of ${sec.count}`;
       info.classList.toggle('is-on', isOn(t));
@@ -1651,7 +1590,7 @@ export class Menus {
     const prof = this._profile();
     const lookAv = h('span', { class: 'iw-lchip__av' }, h('span', { class: 'iw-lchip__blob', html: splatSVG({ seed: 17, cls: 'iw-fa', r: 62, arms: 8, drops: 0 }) }), h('span', { class: 'iw-lchip__squid', html: SQUID }));
     const lookChip = h('button', { class: 'iw-wchip iw-lchip iw-lchip--sm iw-in iw-in--down' }, lookAv,
-      h('span', { class: 'iw-wchip__text' }, h('small', null, 'FIGHTER'), h('b', null, prof.name)),
+      h('span', { class: 'iw-wchip__text' }, h('small', null, 'PLAYER'), h('b', null, prof.name)),
       h('span', { class: 'iw-wchip__edit' }, h('i', { html: GLYPHS.hanger }), 'LOCKER'));
     this._fx(lookChip);
     this._bind(lookChip, { id: 'look', accept: () => { this._sfx('ui_click'); this._go('locker'); } });
@@ -1983,9 +1922,9 @@ export class Menus {
 
   _scr_howto() {
     const rules = [
-      ['turf', 'Control the ground', 'Spread your team’s coloured water across the arena. When time runs out, the team controlling the most ground wins.'],
-      ['swim', 'Swim to refill', 'Dive into your own ink as a squid to move fast, hide and refill your ink tank.'],
-      ['enemy', 'Avoid rival water', 'Rival water slows you down and hurts. Cover it with your team’s water to take the ground back.'],
+      ['turf', 'Ink the turf', 'Paint the ground in your team’s color. When time runs out, the team with the most turf wins.'],
+      ['swim', 'Skate to refill', 'Hop on your board over your own water to move fast and refill your tank.'],
+      ['enemy', 'Avoid enemy ink', 'Enemy ink slows you down and hurts. Paint over it to take the ground back.'],
       ['climb', 'Climb inked walls', 'Ink a wall, then swim straight up it as a squid to reach high ground.'],
     ];
     const cards = rules.map(([art, title, text], i) => h('div', { class: 'iw-rule iw-in iw-in--pop', style: { '--tilt': `${[-1.2, 1, 0.8, -1][i]}deg` } },
@@ -2002,7 +1941,7 @@ export class Menus {
     renderList();
     const el = h('div', { class: 'iw-screen iw-howto' },
       h('div', { class: 'iw-scrim-full' }),
-      this._header('HOW TO PLAY', { sub: 'Turf War in 30 seconds' }),
+      this._header('HOW TO PLAY', { sub: 'Water Rush in 30 seconds' }),
       h('div', { class: 'iw-howto__body' },
         h('div', { class: 'iw-howto__rules' }, cards),
         this._panel('iw-howto__ctl iw-in iw-in--right', h('div', { class: 'iw-seclabel' }, h('i', { html: GLYPHS.gamepad }), 'CONTROLS'), segRow, listWrap)),
@@ -2024,11 +1963,11 @@ export class Menus {
     const roll = h('div', { class: 'iw-cred__roll' },
       h('div', { class: 'iw-cred__logo', html: logoMarkup(GAME_TITLE, GAME_SUBTITLE, 'md') }),
       h('p', { class: 'iw-cred__lead' }, 'An original 4 v 4 turf-war shooter.'),
-      sec('Made with', 'Procedural everything — fighters, water weapons, stages, water effects, music and sound are generated in code.'),
+      sec('Made with', 'Procedural everything — skaters, weapons, stage, ink, music and sound are all generated in code.'),
       sec('Rendering', 'three.js', h('p', { class: 'dim' }, 'by the three.js authors & contributors')),
       sec('Typography', 'Titan One — Font Diner', 'Rubik — Hubert & Fischer', h('p', { class: 'dim' }, 'SIL Open Font License')),
-      sec('Starring the squidkids', cast),
-      sec('Special thanks', 'Everyone who ever flooded an arena', 'Every bot that got splatted in testing', 'And you, for playing'),
+      sec('Starring the crew', cast),
+      sec('Special thanks', 'Everyone who ever painted a wall', 'Every bot that got splatted in testing', 'And you, for playing'),
       h('div', { class: 'iw-cred__end' }, h('div', { class: 'iw-cred__endsplat', html: splatSVG({ seed: 77, cls: 'iw-fa' }) }), h('span', { class: 'iw-display' }, 'STAY FRESH!')));
     const viewport = h('div', { class: 'iw-cred__view' }, roll);
     const el = h('div', { class: 'iw-screen iw-credits' },
@@ -2109,7 +2048,7 @@ export class Menus {
       { id: 'settings', label: 'SETTINGS', icon: GLYPHS.gear, cls: 'iw-btn--menu', accept: () => this._go('settings') },
       { id: 'howto', label: 'HOW TO PLAY', icon: GLYPHS.question, cls: 'iw-btn--menu', accept: () => this._go('howto') },
       { id: 'quit', label: 'QUIT MATCH', icon: GLYPHS.close, cls: 'iw-btn--menu iw-btn--danger', accept: () => this._openModal({
-        title: 'QUIT MATCH?', text: 'You will leave this Turf War and head back to the lobby. Your turf will not count.', danger: true,
+        title: 'QUIT MATCH?', text: 'You will leave this Water Rush and head back to the lobby. Your soaked ground will not count.', danger: true,
         buttons: [
           { label: 'KEEP PLAYING', accept: () => this._closeModal(), sound: null },
           { label: 'QUIT', cls: 'iw-btn--danger', sound: 'ui_confirm', accept: () => {
@@ -2161,7 +2100,7 @@ export class Menus {
       h('div', { class: 'iw-pmatch__top' },
         h('div', { class: 'iw-pmatch__info' },
           h('div', { class: 'iw-pmatch__mode' }, h('span', { class: 'iw-pmatch__tag' }, 'TURF WAR'), diff ? h('span', { class: 'iw-pmatch__diff' }, h('i', { html: GLYPHS.bot }), `${diff.name} bots`) : null),
-          h('div', { class: 'iw-pmatch__map' }, h('i', { html: GLYPHS.map }), snap.map || 'Turf War')),
+          h('div', { class: 'iw-pmatch__map' }, h('i', { html: GLYPHS.map }), snap.map || 'Water Rush')),
         clock),
       you, teams, ctlWrap);
     colorVars(matchPanel, 'ta', snap.colors[0]);
@@ -2241,7 +2180,7 @@ export class Menus {
     const head = h('div', { class: 'iw-res__head iw-in iw-in--pop' + (win ? ' is-win' : ' is-lose') },
       h('div', { class: 'iw-res__splat', html: splatSVG({ seed: win ? 9 : 14, cls: 'iw-fta', r: 60, arms: 10, drops: 4 }) }),
       titleEl,
-      h('div', { class: 'iw-res__metarow' }, h('div', { class: 'iw-res__meta' }, h('i', { html: GLYPHS.map }), `${d.mapName || 'Turf War'} · Turf War`), tags),
+      h('div', { class: 'iw-res__metarow' }, h('div', { class: 'iw-res__meta' }, h('i', { html: GLYPHS.map }), `${d.mapName || 'Water Rush'} · Water Rush`), tags),
       medalRow);
 
     // ---- coverage bar (JS-driven growth so the numbers + sound land together)

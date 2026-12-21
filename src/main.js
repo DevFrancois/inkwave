@@ -1,4 +1,6 @@
 // INKWAVE — boot, main loop and game-flow orchestration (menus ⇄ attract mode ⇄ matches ⇄ results).
+import { loadGlbKids } from './game/glb-kids.js';
+import { TouchControls } from './core/touch.js';
 import * as THREE from 'three';
 import { G, on, emit, clamp, damp } from './core/ctx.js';
 import { Renderer } from './core/renderer.js';
@@ -23,7 +25,6 @@ import { CameraRig } from './game/cameraRig.js';
 import { Match } from './game/match.js';
 import { Minimap } from './game/minimap.js';
 import { Showcase } from './game/showcase.js';
-import * as CHARACTER_LOOK from './game/character-style.js';
 
 const params = new URLSearchParams(location.search);
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
@@ -31,85 +32,12 @@ const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
 // ------------------------------------------------------------------------------------------ persistence
 function loadJSON(key, def) { try { const v = JSON.parse(localStorage.getItem(key)); return v ? { ...def, ...v } : { ...def }; } catch { return { ...def }; } }
 function saveJSON(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* private mode */ } }
-const DEFAULT_PROFILE = { name: 'Player', level: 1, xp: 0, wins: 0, matches: 0, totalTurf: 0, weapon: 'shooter' };
-
-class EmergencyMenus {
-  constructor(root, api = {}) {
-    this.root = root || document.body;
-    this.api = api;
-    this.current = null;
-    this.el = document.createElement('div');
-    this.el.className = 'iw-ui is-active';
-    this.layer = document.createElement('div');
-    this.layer.className = 'iw-ui__layer';
-    this.el.appendChild(this.layer);
-    this.root.appendChild(this.el);
-    this.show('main');
-  }
-  _button(label, action, primary = false) {
-    const b = document.createElement('button');
-    b.className = 'iw-emergency__button' + (primary ? ' is-primary' : '');
-    b.type = 'button'; b.textContent = label; b.addEventListener('click', action);
-    this.layer.firstChild.appendChild(b); return b;
-  }
-  show(name = 'main') {
-    this.current = name;
-    if (!name) {
-      this.layer.replaceChildren();
-      this.el.classList.remove('is-active');
-      return;
-    }
-    this.el.classList.add('is-active');
-    const screen = document.createElement('section');
-    screen.className = 'iw-screen iw-emergency';
-    this.layer.replaceChildren(screen);
-    const brand = document.createElement('div');
-    brand.className = 'iw-emergency__brand'; brand.textContent = 'GUERRILLA';
-    const title = document.createElement('div');
-    title.className = 'iw-emergency__title';
-    title.textContent = name === 'loadout' ? 'CHOOSE YOUR WATER LAUNCHER' : name === 'locker' ? 'CHOOSE YOUR FIGHTER' : name === 'setup' ? 'MATCH SETUP' : 'DIVE · FIGHT · WIN';
-    screen.append(brand, title);
-    const add = (label, action, primary = false) => {
-      const b = document.createElement('button');
-      b.className = 'iw-emergency__button' + (primary ? ' is-primary' : '');
-      b.type = 'button'; b.textContent = label; b.addEventListener('click', action); screen.appendChild(b);
-    };
-    if (name === 'loadout') {
-      Object.entries(this.api.weapons || {}).forEach(([id,w]) => add((w.name || id) + (id === (this.api.getLoadout?.().weapon) ? '  ✓' : ''), () => {
-        this.api.setLoadout?.({weapon:id}); this.show('main');
-      }, id === (this.api.getLoadout?.().weapon)));
-    } else if (name === 'locker') {
-      const presets = this.api.characterPresets || [];
-      presets.slice(0,8).forEach((p,i) => add(p.name || ('FIGHTER '+(i+1)), () => {
-        if (p.style) this.api.setProfileStyle?.(p.style);
-        this.show('main');
-      }));
-      if (!presets.length) add('CUSTOMIZE YOUR FIGHTER', () => this.show('main'));
-    } else if (name === 'setup') {
-      add('START MATCH', () => this.api.startMatch?.({mapId:(this.api.maps || [])[0]?.id}), true);
-    }
-    if (name === 'main' || name === 'loading') {
-      add('PLAY', () => this.show('setup'), true);
-      add('CHARACTERS', () => this.show('locker'));
-      add('WEAPONS', () => this.show('loadout'));
-    }
-    if (name !== 'main') add('BACK TO MAIN', () => this.show('main'));
-    const note = document.createElement('div');
-    note.className = 'iw-emergency__error'; note.textContent = 'SAFE MENU MODE';
-    screen.appendChild(note);
-  }
-  setLoading() {}
-  update() {}
-  handleKey(e) { if (e?.key === 'Escape') { this.show('main'); return true; } return false; }
-  showResults() { this.show('main'); }
-  dispose() { this.el.remove(); }
-}
+const DEFAULT_PROFILE = { name: 'Player', level: 1, xp: 0, wins: 0, matches: 0, totalTurf: 0, weapon: 'shooter', style: { glb: 7, hat: 0, hair: 8, hairCol: 0, skin: 1, outfit: 0, eyes: 0, brows: 2 } };
 
 async function loadModule(path, stubName) {
   try { return await import(path); }
   catch (e) {
     console.error(`[inkwave] failed to load ${path} — using stub`, e);
-    if (path === './ui/menus.js') return { Menus: EmergencyMenus };
     const stubs = await import('./dev/stubs.js');
     return stubName ? stubs : {};
   }
@@ -148,6 +76,7 @@ class Game {
     camera.position.set(0, 40, -60);
     this.R.setScene(scene, camera);
     this.input = G.input = new Input(this.R.renderer.domElement);
+    this.touch = new TouchControls(this.input);
     this.input.onKey = (e, repeat) => this._onKey(e, repeat);
     this.input.onUnlock = () => this._onPointerUnlock();
     // after a focus steal while the map was held, the next click on the game takes the mouse back (no pause detour)
@@ -186,7 +115,8 @@ class Game {
     scene.environmentIntensity = 0.66;
     G.renderer.toneMappingExposure = 0.94;
     if (G.env.hemi) G.env.hemi.intensity = Math.max(G.env.hemi.intensity, 0.38);
-    await progress(0.55, 'Teaching squids to swim…');
+    await loadGlbKids().catch(() => {});
+    await progress(0.55, 'Waxing the boards…');
     G.projectiles = new Projectiles(scene);
     G.fx = new fxMod.FX(scene, { quality: q });
     G.fx.setLighting?.(G.env.getSkyColors?.());
@@ -222,7 +152,7 @@ class Game {
     this.timer = new THREE.Timer(); this.timer.connect?.(document);
     this.fpsAcc = 0; this.fpsN = 0; this.fps = 60;
     G.mode = 'menu';
-    this.menus?.show('main'); // GUERRILLA opens on the playable main menu; no hidden title-screen gate.
+    this.menus?.show(params.has('skipTitle') ? 'main' : 'title');
     this._applyAudioVolumes();
     requestAnimationFrame(() => this._loop());
     if (params.has('autostart')) this.api.startMatch({ mapId: map.id, difficulty: this.settings.difficulty, duration: +params.get('autostart') || this.settings.matchLength });
@@ -365,7 +295,6 @@ class Game {
     const api = (this.api = {
       version: VERSION,
       weapons: WEAPONS, weaponOrder: WEAPON_ORDER, specials: SPECIALS, sub: SUB.bomb, maps: MAPS, difficulties: DIFFICULTY,
-      characterPresets: CHARACTER_LOOK.PRESETS || [],
       getSettings: () => ({ ...self.settings }),
       setSettings: (partial) => self._setSettings(partial),
       getProfile: () => {
@@ -828,6 +757,7 @@ class Game {
     // HUD
     if (m && !m.attract && this.hud && (m.state === 'playing' || m.state === 'intro' || m.state === 'finish')) this._updateHud(dt);
     this.menus?.update?.(dt);
+    this.touch?.update(G.mode === 'match' && this.match && !this.match.paused && !this.menus?.current);
     this.input.endFrame();
   }
 
@@ -953,7 +883,7 @@ class Game {
       else if (this._lowInkFlash > 0) { this._lowInkFlash -= dt; prompt = 'Low ink! Hold SHIFT in your ink to refill'; }
       else if (a.specialReady() && (this._hints.specialT = (this._hints.specialT || 0) + dt) > 2) prompt = `Special ready! Press F`;
       else if (inkF < 0.25 && a.form !== 'squid') prompt = 'Hold SHIFT to swim in your ink and refill';
-      else if (m.duration - m.time < 8 && !this._hints.shot) prompt = 'Paint the ground — most turf wins!';
+      else if (m.duration - m.time < 8 && !this._hints.shot) prompt = 'Soak the ground — most ground wins!';
       if (!a.specialReady()) this._hints.specialT = 0;
       if (a.intent.fire) this._hints.shot = true;
     }

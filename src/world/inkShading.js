@@ -1,4 +1,4 @@
-// GUERRILLA — the coloured-water surface layer of the level surface shader (ink VFX stream). levelMaterial.js splices these GLSL chunks
+// INKWAVE — the wet-ink layer of the level surface shader (ink VFX stream). levelMaterial.js splices these GLSL chunks
 // into its MeshPhysicalMaterial at the `${INK_*}` markers and merges inkUniforms() / calls inkBeforeRender().
 //
 // Paint atlas (src/world/paint.js), premultiplied by coverage — divide by A to read a channel:
@@ -9,14 +9,14 @@
 // Per pixel the layer
 //  * rebuilds the atlas with a cubic B-spline close up (round outlines + a C2 height field with analytic gradients of
 //    all four channels), mip-filtered far away;
-//  * builds the water surface: a meniscus lip at every edge (taller while wet), an overlap lip where the two teams meet
-//    (the wetter = newer ink rides over the older one; two settled waters meet in a crease between their rounded edges),
-//    expanding ripples from impacts / footsteps / dives (paint.ripple) and the water micro-surface (smooth while fresh,
+//  * builds the ink surface: a meniscus lip at every edge (taller while wet), an overlap lip where the two teams meet
+//    (the wetter = newer ink rides over the older one; two dry inks meet in a crease between their rounded edges),
+//    expanding ripples from impacts / footsteps / dives (paint.ripple) and the gel micro-surface (smooth while fresh,
 //    a little textured once dry);
 //  * colours it: team colour × per-splat tone, a lighter translucent lip, a deeper body, a wet sheen; floors get a
 //    contact shadow thrown away from the sun by the lip, walls a damp halo where the ink soaks into the surface;
 //  * lights it: a clear wet coat (sharp while fresh, satin once dry) with a tamed grazing Fresnel so a low camera still
-//    sees the team colour, and a lifted, richer fill in shade — water keeps its team tint without muddying.
+//    sees the team colour, and a lifted, richer fill in shade — ink never turns brown or muddy.
 import * as THREE from 'three';
 
 export const INK_RIPPLES = 24;
@@ -55,7 +55,7 @@ float gInkKeep = 0.0;      // share of the surface relief that still shows throu
 // distance) while never reaching mip levels coarse enough to bleed across the 8-texel face padding.
 vec2 gPdx = vec2(0.0), gPdy = vec2(0.0);
 vec4 paintAt(vec2 uv) { return textureGrad(uPaint, uv, gPdx, gPdy); }
-// Close-up reconstruction of the paint atlas with a cubic B-spline (C2: smooth, round water outlines and a smooth height
+// Close-up reconstruction of the paint atlas with a cubic B-spline (C2: smooth, round ink outlines and a smooth height
 // field at any magnification) plus its analytic gradient — 12 bilinear taps inside one 4×4 texel footprint.
 void inkBspl(float t, out vec4 w, out vec4 dw) {
   float t2 = t * t, t3 = t2 * t, it = 1.0 - t;
@@ -140,11 +140,10 @@ export const INK_COLOR = /* glsl */`
     float s = clamp((amt - 0.5) * 1.7, 0.0, 1.0);
     float hs = 1.0 - (1.0 - s) * (1.0 - s);
     gInkS = hs;
-    // Water leaves a very shallow film; keep the floor geometry visible and avoid raised paint-like blobs.
-    float thick = (wallF ? 0.10 : 0.16) * (1.0 + 0.12 * fresh);
+    float thick = (wallF ? 0.6 : 1.0) * (1.0 + 0.5 * fresh);
     gInkKeep = wallF ? 0.32 * (1.0 - 0.5 * fresh) : 0.0;
     vec2 gradA = vec2(gX.a, gY.a);
-    gInkD = gradA * 2.0 * (1.0 - s) * 1.7 * 0.62 * gInk * thick;
+    gInkD = gradA * 2.0 * (1.0 - s) * 1.7 * 1.9 * gInk * thick;
     // where the two teams' inks meet: the newer (wetter) ink rides over the older one on a rounded lip; two inks of
     // the same age meet in a soft crease between their rounded edges
     vec2 gT = (vec2(gX.r, gY.r) - tRaw * gradA) * ia;       // d(team share) per texel
@@ -158,7 +157,7 @@ export const INK_COLOR = /* glsl */`
       vec2 gW = (vec2(gX.g, gY.g) - wet * gradA) * ia;
       float newer = clamp(dot(gW, sn) / gTl * 1.6, -1.0, 1.0);   // +1: team B's side is the newer, wetter ink
       float dh = newer * 2.4 * e1 / 2.3 + 0.9 * 2.0 * x / 0.8 * e2 * (1.0 - 0.6 * abs(newer));
-      gInkD += sn * dh * seam * gInk * thick * 0.22;
+      gInkD += sn * dh * seam * gInk * thick;
       // the lower (older) side sits in the lip's shadow; the crease itself is a thin dark line
       seamShadow = seam * (0.45 * max(0.0, -x * newer) * e1 + 0.55 * e2 * (1.0 - 0.7 * abs(newer)));
     }
@@ -166,38 +165,36 @@ export const INK_COLOR = /* glsl */`
     vec3 inkCol = team * (0.93 + 0.13 * tone);
     // translucent thin lip reads lighter and a touch more saturated; the thick body a little deeper
     float lip = (1.0 - hs) * near;
-    inkCol = mix(inkCol, inkCol * 1.16 + team * 0.05, lip * 0.35);
+    inkCol = mix(inkCol, inkCol * 1.2 + vec3(0.22), lip * 0.6);   // foamy, brighter water edge
     inkCol *= 1.0 - 0.05 * hs;
     inkCol *= 1.0 - 0.3 * seamShadow * gInk;
-    // fresh water: a touch brighter + richer for the first moments, settling to its dry colour
+    // fresh ink: a touch brighter + richer for the first moments, settling to its dry colour
     inkCol *= 1.0 + 0.07 * fresh * fresh;
     gInkCol = inkCol;
     float halo = smoothstep(0.06, 0.5, amt) * (1.0 - gInk) * near;
     if (!wallF) {
-      // water film sits ON the ground: the lip throws a soft contact shadow, heavier on the side away from the sun
+      // ink sits ON the ground: the lip throws a soft contact shadow, heavier on the side away from the sun
       vec2 outN = -gradA / max(length(gradA), 1e-4);
       float away = clamp(0.55 - 0.9 * dot(outN, normalize(sunF + 1e-4)) * length(sunF), 0.25, 1.3);
       halo *= smoothstep(0.4, 0.85, vWNorm.y) * away;
       base *= mix(vec3(1.0), team * 0.45 + 0.3, halo * 0.5);
     } else {
-      // walls: the water edge clings to the surface with a thin damp halo
+      // walls: the edge soaks into the surface — a damp, slightly tinted halo instead of a shadow
       base *= mix(vec3(1.0), team * 0.35 + 0.5, halo * 0.55);
     }
-    // Translucent dyed water: retain the underlying concrete / metal / timber texture.
-    // The clearcoat and animated ripples provide the wet read; colour is a translucent water volume, not opaque paint.
-    vec3 waterBody = mix(base, gInkCol, 0.24);
-    base = mix(base, waterBody, gInk);
+    // water, not paint: the ground shows through a tinted, translucent film
+    base = mix(base, mix(base * (team * 0.55 + 0.5), gInkCol, wallF ? 0.7 : 0.6), gInk);
   }`;
 
 // roughness of the pigment layer under the coat
 export const INK_ROUGH = /* glsl */`
-roughnessFactor = mix(gBaseRough, mix(0.26, 0.14, gFresh), gInk);`;
+roughnessFactor = mix(gBaseRough, mix(0.12, 0.05, gFresh), gInk);`;
 
 // ---------------------------------------------------------------------------------------------------- normal
 // Inside levelMaterial's normal block before the face frame is built: adds the gel micro-surface to \`slope\`.
 export const INK_GEL = /* glsl */`
   if (gInk > 0.01) {
-    // water micro-surface: soft swells so reflections break into wet highlights. Mip-filtered (fades to flat by itself
+    // gel micro-surface: soft swells so reflections break into wet highlights. Mip-filtered (fades to flat by itself
     // at distance). Walls stretch it vertically. Fresh ink is smoother (surface tension) and sways very gently while it
     // settles; dry ink shows a little more texture.
     vec2 gp = vFaceUv * (abs(vWNorm.y) < 0.5 ? vec2(0.9, 0.42) : vec2(0.75));
@@ -207,7 +204,7 @@ export const INK_GEL = /* glsl */`
     if (uGel >= 0.0) {
       vec2 gx = dFdx(gp), gy = dFdy(gp);
       vec3 gn = textureGrad(tNormal, vec3(gp, uGel), gx, gy).xyz * 2.0 - 1.0;
-      slope += -gn.xy / max(gn.z, 0.3) * (0.42 - 0.18 * gFresh) * gInk * gInkS;
+      slope += -gn.xy / max(gn.z, 0.3) * (0.95 - 0.5 * gFresh) * gInk * gInkS;
     }
 #else
     {
@@ -216,7 +213,7 @@ export const INK_GEL = /* glsl */`
       float hx = vnoise(q + vec2(e, 0.0)) - vnoise(q - vec2(e, 0.0));
       float hy = vnoise(q + vec2(0.0, e)) - vnoise(q - vec2(0.0, e));
       float gf = 1.0 - smoothstep(0.03, 0.12, length(fwidth(vWPos)));
-      slope += vec2(hx, hy) / (2.0 * e) * 0.055 * gf * gInk;
+      slope += vec2(hx, hy) / (2.0 * e) * 0.035 * gf * gInk;
     }
 #endif
   }`;
@@ -259,33 +256,32 @@ export const INK_SLOPE = /* glsl */`
 // ---------------------------------------------------------------------------------------------------- lighting
 // a little self-light keeps ink loud in shadow and at dusk (subsurface-ish glow, stronger in the thick body)
 export const INK_EMISSIVE = /* glsl */`
-// Water is reflective, not self-illuminated: retain only a restrained colour lift.
-totalEmissiveRadiance += gInkCol * gInk * uInkGlow * 0.16 * (0.75 + 0.2 * gInkS);`;
+totalEmissiveRadiance += gInkCol * gInk * uInkGlow * (0.75 + 0.35 * gInkS);`;
 
 // after lights_physical_fragment: the wet coat
 export const INK_LIGHTS = /* glsl */`
 {
-  // glossy clear-water coat (sharp while fresh, satin once dry); roughness widened where the ink normal varies faster
+  // glossy wet coat on ink (sharp while fresh, satin once dry); roughness widened where the ink normal varies faster
   // than the pixel grid (no sparkle)
   vec3 cdu = dFdx(normal), cdv = dFdy(normal);
   float kern = min(0.3 * (dot(cdu, cdu) + dot(cdv, cdv)), 0.18);
-  float cr = mix(mix(0.075, 0.035, gFresh), 0.022, gWake);
+  float cr = mix(mix(0.06, 0.028, gFresh), 0.022, gWake);
   material.clearcoat = gInk;
   material.clearcoatRoughness = min(sqrt(sqrt(cr * cr * cr * cr + kern)), 1.0);
   material.roughness = mix(material.roughness, min(sqrt(sqrt(pow(material.roughness, 4.0) + kern)), 1.0), gInk);
-  // the clear coat carries the wet reflections; a restrained tint underneath preserves team ownership
-  material.specularColor *= 1.0 - 0.22 * gInk;
-  material.specularColorBlended *= 1.0 - 0.22 * gInk;
-  material.specularF90 = mix(material.specularF90, 0.72, gInk);
+  // the coat carries the gloss; the pigment layer underneath only adds a soft sheen (keeps the hue pure)
+  material.specularColor *= 1.0 - 0.7 * gInk;
+  material.specularColorBlended *= 1.0 - 0.7 * gInk;
+  material.specularF90 = mix(material.specularF90, 0.35, gInk);
   // flatter Fresnel on the coat: a little more reflection head-on, far less at grazing angles, so the team colour
   // survives a low gameplay camera instead of washing out to sky-white
   material.clearcoatF0 = vec3(mix(0.04, 0.055 + 0.015 * gFresh, gInk));
-  material.clearcoatF90 = mix(1.0, 0.78, gInk);
+  material.clearcoatF90 = mix(1.0, 0.3, gInk);
 }`;
 
 // after lights_fragment_maps: ambient / reflection treatment
 export const INK_LIGHT_MAPS = /* glsl */`
-// water keeps its team tint in shade: the blue sky's ambient is applied hue-neutral to the pigment
+// ink keeps its hue in shade: the blue sky's ambient is applied hue-neutral to the pigment
 if (gInk > 0.0) {
   const vec3 LW = vec3(0.2126, 0.7152, 0.0722);
   irradiance = mix(irradiance, vec3(dot(irradiance, LW)), 0.7 * gInk);
@@ -294,7 +290,7 @@ if (gInk > 0.0) {
   #endif
 }
 #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular ) && defined( USE_CLEARCOAT )
-  // stylised water reflections: pushed toward a neutral sheen so a blue sky never turns yellow ink olive, then tinted a
+  // stylised wet reflections: pushed toward a neutral sheen so a blue sky never turns yellow ink olive, then tinted a
   // little by the pigment underneath (a thick coloured gel) so a grazing view keeps the team hue
   {
     float cl = dot(clearcoatRadiance, vec3(0.2126, 0.7152, 0.0722));
@@ -304,7 +300,7 @@ if (gInk > 0.0) {
   }
 #endif`;
 
-// after lights_fragment_end: team-tinted water retains colour in shade — more fill, and a richer (never browner) hue
+// after lights_fragment_end: pigment in shade glows through its own body — more fill, and a richer (never browner) hue
 export const INK_SHADE = /* glsl */`
 if (gInk > 0.0) {
   const vec3 LW = vec3(0.2126, 0.7152, 0.0722);

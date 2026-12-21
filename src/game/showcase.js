@@ -1086,7 +1086,7 @@ export class Showcase {
   // ---------------------------------------------------------------------------------------------- update
   update(dt) {
     dt = Math.min(dt || 0, 0.1);
-    if (!this._warmState) this._warmup(); // Portrait studio must warm even on the main menu, where no pedestal mode is active.
+    if (!this._warmState && G.env) this._warmup();
     let mode = this.mode;
     if (!mode && this._out > 0) {
       this._out -= dt;

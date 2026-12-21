@@ -1,0 +1,107 @@
+/* =====================================================================================
+   GUERRILLA — aqua skin. Loaded after ui.css / hud.css: glass panels, water-filled buttons, liquid logo, loading drop.
+   ===================================================================================== */
+:root { --k: #04163a; --k2: #0a2a62; --k3: #123b82; --glass: linear-gradient(160deg, rgba(255,255,255,.22), rgba(255,255,255,.06)); }
+
+/* ---- liquid-glass logo ---- */
+.iw-logo .iw-logo__splat { display: none !important; }
+.iw-logo__word { position: relative; }
+.iw-logo__l {
+  color: transparent !important; -webkit-text-stroke: 0; paint-order: normal; text-shadow: none; padding: 0 .01em;
+  background: linear-gradient(180deg, #fff 0%, #e8fcff 26%, #9be9ff 44%, #2ab0ff 58%, #7fdcff 72%, #f2feff 88%, #fff 100%);
+  background-size: 100% 260%; -webkit-background-clip: text; background-clip: text;
+  filter: drop-shadow(0 .05em .09em rgba(10, 120, 255, .55)) drop-shadow(0 0 .02em rgba(255, 255, 255, .9));
+  transform: none !important;
+  animation: iw-letter 3.6s ease-in-out infinite, iw-water 4.2s ease-in-out infinite;
+  animation-delay: calc(var(--i) * -.28s), calc(var(--i) * -.34s);
+}
+.iw-logo__l:nth-child(n) { --r: 0deg; }
+@keyframes iw-letter { 0%, 100% { translate: 0 .012em; } 50% { translate: 0 -.04em; } }
+@keyframes iw-water { 0%, 100% { background-position: 0 0%; } 50% { background-position: 0 100%; } }
+.iw-logo__word::after { content: ''; position: absolute; left: 0; right: 0; bottom: .02em; height: .13em; pointer-events: none; opacity: .75;
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 12' preserveAspectRatio='none'><path d='M0 6 Q12.5 0 25 6 T50 6 T75 6 T100 6' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round'/></svg>") 0 0 / 25% 100% repeat-x;
+  animation: iw-logo-wave 3.2s linear infinite; filter: drop-shadow(0 0 6px rgba(120, 220, 255, .9)); }
+@keyframes iw-logo-wave { to { background-position-x: 25%; } }
+.iw-logo__sub span { background: linear-gradient(160deg, rgba(10, 70, 160, .7), rgba(4, 36, 100, .65)); color: #d8f9ff; text-shadow: 0 0 10px rgba(80, 210, 255, .8); transform: none; border-radius: 999px; padding: .2em .9em .24em; letter-spacing: .18em;
+  backdrop-filter: blur(10px) saturate(1.4); box-shadow: inset 0 1px 0 rgba(255,255,255,.7), inset 0 0 0 1px rgba(255,255,255,.28), 0 .12em .4em rgba(0, 40, 120, .45); }
+
+/* ---- water buttons ---- */
+.iw-btn { --bg: linear-gradient(160deg, rgba(255,255,255,.2), rgba(255,255,255,.05)); border-radius: 999px; transform: none;
+  backdrop-filter: blur(12px) saturate(1.4); -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.6), inset 0 0 0 1px rgba(255,255,255,.26), 0 calc(var(--u) * .7) calc(var(--u) * 1.8) rgba(0, 30, 100, .38);
+  background: var(--bg); }
+.iw-btn__blob { background: linear-gradient(180deg, #a6f7ff 0%, #34c3ff 45%, #0d7ae8 100%); border-radius: 50%; width: 220%;
+  transform: translate(-50%, 130%) scale(1); transition: transform .7s cubic-bezier(.2,.9,.25,1); }
+.iw-btn__blob::after { background: radial-gradient(circle at 30% 20%, rgba(255,255,255,.6), transparent 45%); }
+.iw-btn.is-focus { transform: translateX(calc(var(--u) * .9)) scale(1.04); color: #04264d;
+  box-shadow: inset 0 2px 0 rgba(255,255,255,.8), 0 0 0 2px rgba(255,255,255,.55), 0 calc(var(--u) * 1) calc(var(--u) * 2.4) rgba(20, 160, 255, .55); }
+.iw-btn.is-focus .iw-btn__blob { transform: translate(-50%, -50%) scale(1); animation: iw-blob-slosh 2.6s ease-in-out infinite .7s; }
+@keyframes iw-blob-slosh { 50% { border-radius: 46% 54% 42% 58% / 52% 44% 56% 48%; rotate: 8deg; } }
+.iw-btn::after { content: ''; position: absolute; top: 0; bottom: 0; left: -40%; width: 30%; z-index: 1; pointer-events: none; opacity: 0;
+  background: linear-gradient(100deg, transparent, rgba(255,255,255,.75), transparent); transform: skewX(-20deg); }
+.iw-btn.is-focus::after { animation: iw-sheen 1.1s ease-out .15s 1; }
+@keyframes iw-sheen { 0% { left: -40%; opacity: 0; } 20% { opacity: 1; } 100% { left: 130%; opacity: 0; } }
+.iw-btn.is-down { scale: .95; }
+.iw-btn.is-down .iw-btn__blob { animation: iw-ripple .5s ease-out; }
+@keyframes iw-ripple { 0% { box-shadow: 0 0 0 0 rgba(255,255,255,.8); } 100% { box-shadow: 0 0 0 calc(var(--u) * 2.4) rgba(255,255,255,0); } }
+.iw-btn--primary { --bg: linear-gradient(180deg, #7ff2ff, #1ca9ff 55%, #0a6fe0); color: #04264d;
+  box-shadow: inset 0 2px 0 rgba(255,255,255,.75), inset 0 -8px 14px rgba(0, 60, 160, .35), 0 calc(var(--u) * .9) calc(var(--u) * 2.2) rgba(0, 150, 255, .5); }
+.iw-btn--primary::before { opacity: .9; z-index: -2; background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 20' preserveAspectRatio='none'><path d='M0 11 Q7.5 5 15 11 T30 11 T45 11 T60 11 V20 H0Z' fill='white' fill-opacity='.35'/></svg>") 0 100% / 50% 60% repeat-x;
+  animation: iw-wavex 2.2s linear infinite; }
+@keyframes iw-wavex { to { background-position-x: -100%; } }
+.iw-btn--primary .iw-btn__blob { background: #fff; }
+.iw-btn--ghost { --bg: linear-gradient(160deg, rgba(255,255,255,.12), rgba(255,255,255,.03)); }
+.iw-btn--danger { --fill: #ff6b4f; }
+
+/* ---- glass panels ---- */
+.iw-panel { background: linear-gradient(160deg, rgba(14, 60, 130, .62), rgba(6, 30, 80, .55)) !important; backdrop-filter: blur(16px) saturate(1.5); -webkit-backdrop-filter: blur(16px) saturate(1.5);
+  border-radius: calc(var(--u) * 1.8); box-shadow: inset 0 1px 0 rgba(255,255,255,.5), inset 0 0 0 1px rgba(255,255,255,.2), 0 calc(var(--u) * 1) calc(var(--u) * 3) rgba(0, 20, 70, .45) !important; }
+.iw-panel::before { opacity: .35; }
+
+/* ---- loading: deep water, filling drop, bubbles and rolling waves ---- */
+.iw-loading { background: radial-gradient(120% 90% at 50% 38%, #0d63b4 0%, #07408a 40%, #031a40 85%); overflow: hidden; }
+.iw-loading::after { background: radial-gradient(ellipse at 50% 0%, rgba(120, 220, 255, .25), transparent 60%); mask-image: none; -webkit-mask-image: none; animation: iw-rays 6s ease-in-out infinite alternate; }
+@keyframes iw-rays { to { opacity: .45; } }
+.iw-loading__center { top: 43%; gap: calc(var(--u) * 1.6); }
+.iw-drop { width: calc(var(--u) * 20); height: calc(var(--u) * 26.4); filter: drop-shadow(0 0 calc(var(--u) * 2) rgba(60, 200, 255, .55)); animation: iw-drop-bob 3.4s ease-in-out infinite; }
+.iw-drop svg { width: 100%; height: 100%; overflow: visible; }
+@keyframes iw-drop-bob { 50% { translate: 0 calc(var(--u) * -.8); } }
+.iw-drop__water { transform: translateY(330px); transition: transform .5s cubic-bezier(.3,.8,.3,1); }
+.iw-drop__wave { animation: iw-wavex-svg 2.4s linear infinite; }
+.iw-drop__wave--b { animation-duration: 3.6s; animation-direction: reverse; }
+@keyframes iw-wavex-svg { from { transform: translateX(0); } to { transform: translateX(125px); } }
+.iw-drop__bub { fill: none; stroke: #fff; stroke-opacity: .75; stroke-width: 2; animation: iw-dropbub 3.2s ease-in infinite; }
+@keyframes iw-dropbub { 0% { transform: translateY(40px); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(-70px); opacity: 0; } }
+.iw-bubble { position: absolute; bottom: -40px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.7);
+  background: radial-gradient(circle at 30% 30%, rgba(255,255,255,.75), rgba(255,255,255,.06) 60%); opacity: .7; animation: iw-rise linear infinite; }
+@keyframes iw-rise { 0% { transform: translate(0, 0); opacity: 0; } 10% { opacity: .75; } 50% { transform: translate(var(--sw), -55vh); } 100% { transform: translate(calc(var(--sw) * -.5), -115vh); opacity: .1; } }
+.iw-sea { position: absolute; left: 0; right: 0; bottom: 0; height: 22vh; pointer-events: none; }
+.iw-sea__w { position: absolute; left: 0; right: 0; bottom: 0; background-repeat: repeat-x; }
+.iw-sea__w--1 { height: 100%; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 40' preserveAspectRatio='none'><path d='M0 18 Q25 4 50 18 T100 18 T150 18 T200 18 V40 H0Z' fill='%2332b4ff' fill-opacity='.3'/></svg>"); background-size: 50% 100%; animation: iw-sea 9s linear infinite; }
+.iw-sea__w--2 { height: 78%; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 40' preserveAspectRatio='none'><path d='M0 18 Q25 4 50 18 T100 18 T150 18 T200 18 V40 H0Z' fill='%2378e0ff' fill-opacity='.26'/></svg>"); background-size: 40% 100%; animation: iw-sea 6.5s linear infinite reverse; }
+.iw-sea__w--3 { height: 52%; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 40' preserveAspectRatio='none'><path d='M0 18 Q25 4 50 18 T100 18 T150 18 T200 18 V40 H0Z' fill='%23041e4a' fill-opacity='.55'/></svg>"); background-size: 30% 100%; animation: iw-sea 4.5s linear infinite; }
+@keyframes iw-sea { to { background-position-x: 100%; } }
+.iw-progress__track { background: rgba(255,255,255,.14); box-shadow: inset 0 0 0 1px rgba(255,255,255,.35), inset 0 3px 6px rgba(0,30,90,.4); height: calc(var(--u) * 1.3); }
+.iw-progress__fill { background: linear-gradient(90deg, #1b8fe0, #59e0ff 75%, #fff); box-shadow: 0 0 14px #59e0ff; }
+.iw-progress__wave { background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 10' preserveAspectRatio='none'><path d='M0 5 Q5 0 10 5 T20 5 T30 5 T40 5' fill='none' stroke='white' stroke-opacity='.6' stroke-width='1.6'/></svg>") 0 50% / 40px 100% repeat-x; animation: iw-wavex-px 1s linear infinite; }
+@keyframes iw-wavex-px { to { background-position-x: 40px; } }
+.iw-progress__pct { -webkit-text-stroke: 0; color: #fff; text-shadow: 0 0 12px rgba(80, 210, 255, .8); }
+.iw-tip { background: var(--glass); backdrop-filter: blur(12px); box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 0 0 1px rgba(255,255,255,.22); border-radius: 999px; }
+.iw-tip__tag { background: #59e0ff; color: #04264d; transform: none; box-shadow: none; border-radius: 999px; }
+.iw-tip__text { color: #eafcff; }
+.iw-loading__label { color: #9fe9ff; letter-spacing: .22em; }
+
+/* ---- title screen scrim and press-any-key ---- */
+.iw-title__scrim { background: radial-gradient(ellipse at 50% 45%, rgba(4, 40, 110, .15), rgba(2, 16, 50, .7)) !important; }
+.iw-title__presstext { color: #dff9ff; -webkit-text-stroke: 0; text-shadow: 0 0 14px rgba(90, 220, 255, .9); }
+
+@media (prefers-reduced-motion: reduce) { .iw-sea__w, .iw-bubble, .iw-drop, .iw-drop__wave, .iw-drop__bub, .iw-logo__word::after, .iw-logo__l { animation: none !important; } }
+
+/* ---- HUD: glass timer, glass squad badges, water special ---- */
+.iw-timer__blob { background: linear-gradient(160deg, rgba(40, 140, 230, .7), rgba(6, 50, 130, .7)) !important; border-radius: 999px; backdrop-filter: blur(10px);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.65), inset 0 0 0 1px rgba(255,255,255,.3), 0 6px 18px rgba(0, 30, 90, .45); }
+.iw-timer__drip { display: none; }
+.iw-timer.is-last .iw-timer__blob { background: linear-gradient(160deg, #ff9a52, #d8472f) !important; }
+.iw-timer.is-final .iw-timer__blob { background: linear-gradient(160deg, #ff6b4f, #b52a1a) !important; }
+.iw-feed__item { backdrop-filter: blur(8px); border-radius: 999px; }
+.iw-turf, .iw-map { backdrop-filter: blur(10px); }
