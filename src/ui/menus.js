@@ -742,7 +742,7 @@ export class Menus {
       : name === 'locker' ? 'CHOOSE YOUR FIGHTER'
       : name === 'setup' ? 'MATCH SETUP' : 'GUERRILLA';
     const el = h('div', { class: 'iw-screen iw-emergency' },
-      h('div', { class: 'iw-emergency__brand', html: logoMarkup(GAME_TITLE, 'DIVE · FIGHT · WIN', 'xl') }),
+      h('div', { class: 'iw-emergency__brand' }, 'GUERRILLA'),
       h('div', { class: 'iw-emergency__title' }, title),
       h('div', { class: 'iw-emergency__error' }, 'MENU RECOVERY MODE'));
     const add = (label, id, action, primary = false) => {
