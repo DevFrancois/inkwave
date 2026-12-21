@@ -33,13 +33,13 @@ for base, _, files in os.walk(os.path.join(ROOT, "src")):
             continue
         path = os.path.join(base, name)
         source = open(path, encoding="utf-8").read()
-        for spec in re.findall(r"""(?:from\\s*|import\\s*\\()(['"])(\\.{1,2}/[^'"]+)\\1""", source):
+        for spec in re.findall(r"""(?:from\s*|import\s*\()(['"])(\.{1,2}/[^'"]+)\1""", source):
             rel = spec[1]
             target = os.path.normpath(os.path.join(base, rel))
             if not os.path.isfile(target):
                 unresolved.append(f"{path}: {rel}")
 if unresolved:
-    sys.exit("Unresolved relative imports:\\n" + "\\n".join(unresolved))
+    sys.exit("Unresolved relative imports:\n" + "\n".join(unresolved))
 
 # Ensure the uploaded bundle is the exact source snapshot built by this job.
 for rel in required:
