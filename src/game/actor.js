@@ -269,7 +269,7 @@ export class Actor {
 
     // ---- surface under feet (from last frame's ground probe; position hasn't moved since)
     this._surface();
-    this.submerged = isSquid && this.grounded && this.groundTeam === 1;
+    this.submerged = isSquid && this.grounded;   // no paint in this game: hold the skate button to glide on any floor
     const onEnemy = this.grounded && this.groundTeam === 2 && !this.submerged;
     this.onEnemy = onEnemy;
 
@@ -523,7 +523,7 @@ export class Actor {
     if (speed > 3) {
       this.character.trigger('land', speed);
       this.grounded = true; this._surface();
-      const swim = isSquid && this.groundTeam === 1;
+      const swim = isSquid;
       if (!this.specialActive && (this.isLocal || this._nearCamera())) G.audio?.play(swim ? 'swim_splash' : 'land', { pos: this.pos, volume: clamp(speed / 14, 0.25, 0.9) });
       emit('actor:land', { actor: this, speed, surface: this.groundTeam, pos: this.pos.clone() });
       if (this.isLocal && speed > 7) rumble(this, clamp((speed - 7) / 14, 0.05, 0.5), clamp(speed / 22, 0.1, 0.55), 70 + Math.min(90, speed * 4));

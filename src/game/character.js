@@ -308,6 +308,9 @@ const FINGER_SPREAD = [-0.1, -0.03, 0.04, 0.11]; // index … pinky, about local
 // ------------------------------------------------------------------------------------------------
 // Character
 // ------------------------------------------------------------------------------------------------
+// test hook: ?head=x,y,z reshapes the head of the non-plush kids (for proposals)
+function _headShape() { try { const h = new URLSearchParams(location.search).get('head'); return h ? h.split(',').map(Number) : null; } catch (e) { return null; } }
+
 export class Character {
   /**
    * @param {{color?: THREE.Color|string, weapon?: string, style?: {hair?: number, skin?: number, outfit?: number, eyes?: number}, name?: string, isLocal?: boolean}} opts
@@ -807,7 +810,8 @@ export class Character {
         this.bones.head.scale.set(hs, hs / ph, hs);
       } else {
         this.model.scale.setScalar(1.12);
-        this.bones.head.scale.setScalar(this.style.glbHead ?? (gi === 8 ? 1.12 : 1.3));
+        const hsc = this.style.glbHead ?? (gi === 8 ? 1.12 : 1.3), sh = _headShape();
+        if (sh) this.bones.head.scale.set(hsc * sh[0], hsc * sh[1], hsc * sh[2]); else this.bones.head.scale.setScalar(hsc);
       }
       const nk = gi === 8 ? buildCartoonKid(this.rest, BONE_INDEX, kidSpec) : buildNico(this.rest, BONE_INDEX);
       const sm = new THREE.SkinnedMesh(nk.body, smoothKidMaterial); sm.bind(this.skeleton, IDENT);
@@ -821,7 +825,7 @@ export class Character {
     this._glbDone = true;
     for (const k in this.meshes) this.meshes[k].visible = false;
     for (const g of this._gear || []) g.visible = false;
-    this.bones.head.scale.setScalar(this.style.glbHead ?? 0.8);
+    { const hsc = this.style.glbHead ?? 0.8, sh = _headShape(); if (sh) this.bones.head.scale.set(hsc * sh[0], hsc * sh[1], hsc * sh[2]); else this.bones.head.scale.setScalar(hsc); }
     this.model.scale.setScalar(1.06);
     this.glbParts = [];
     for (const part of kid.parts) {

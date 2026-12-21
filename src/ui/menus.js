@@ -1263,7 +1263,7 @@ export class Menus {
 
   _scr_locker() {
     const slots = this._lockerSlots();
-    const presets = (Array.isArray(LOOK.PRESETS) ? LOOK.PRESETS : []).filter((p) => p && p.style && p.style.glb === 8);
+    const presets = (Array.isArray(LOOK.PRESETS) ? LOOK.PRESETS : []).filter((p) => p && p.style && (p.style.glb === 8 || /[?&]old=1/.test(location.search)));
     const resolve = (st) => { try { return LOOK.resolveStyle({ ...st }, 0); } catch (e) { return { ...st }; } };
     const same = (a, b) => { for (const k in a) if (a[k] !== b[k]) return false; for (const k in b) if (a[k] !== b[k]) return false; return true; };
     let style = this._style();
