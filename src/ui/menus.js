@@ -804,7 +804,7 @@ export class Menus {
         h('span', null, '4 V 4  /  TERRITORY CONTROL')));
     const el = h('div', { class: 'iw-screen iw-main iw-main--showcase' },
       h('div', { class: 'iw-scrim-left' }),
-      h('div', { class: 'iw-main__logo iw-in iw-in--down', html: logoMarkup(GAME_TITLE, GAME_SUBTITLE, 'lg') }),
+      h('div', { class: 'iw-main__logo iw-in iw-in--down', html: logoMarkup(GAME_TITLE, GAME_SUBTITLE, 'md') }),
       h('div', { class: 'iw-main__eyebrow' }, 'URBAN WATERFRONT COMBAT'),
       hero,
       h('nav', { class: 'iw-main__menu' }, btns),
