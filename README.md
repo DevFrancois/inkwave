@@ -26,7 +26,13 @@
 
 ---
 
-## GUERRILLA preview\n\nThe browser preview is deployed from the `guerrilla-water-foundation` branch. Each push to that branch rebuilds and publishes the latest playable build to [GitHub Pages](https://brayanheyliger.github.io/guerrilla/). The first deployment requires GitHub Pages to be enabled with **Settings → Pages → Build and deployment → Source: GitHub Actions**.\n\nThis is an in-progress preview: visuals and gameplay systems are being converted from the original ink-based foundation to coloured-water effects.\n\n## Features
+## GUERRILLA preview
+
+The browser preview is built from the `guerrilla-water-foundation` branch. Each push rebuilds and publishes the latest playable build to [GitHub Pages](https://brayanheyliger.github.io/guerrilla/).
+
+This is an in-progress preview: visuals and gameplay systems are being converted from the original ink-based foundation to coloured-water effects.
+
+## Features
 
 - **Turf war, 4 v 4.** Three minutes, most ground painted wins. Play against bots on three difficulty levels.
 - **Squid form.** Hold to dive into your ink: swim fast, refill your tank, climb inked walls, dolphin-jump water gaps.
