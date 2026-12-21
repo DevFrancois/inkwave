@@ -763,7 +763,7 @@ export class Menus {
       }
     } else if (name === 'locker') {
       const presets = (Array.isArray(LOOK.PRESETS) ? LOOK.PRESETS : []).filter(p => p && p.style);
-      presets.slice(0, 8).forEach((p, i) => add(p.name || ('FIGHTER ' + (i + 1)), 'fighter-' + i, () => {
+      presets.slice(-8).forEach((p, i) => add(p.name || ('FIGHTER ' + (i + 1)), 'fighter-' + p.id, () => {
         safeCall(() => this.api.setProfileStyle && this.api.setProfileStyle(p.style));
         this.show('main', { back: true });
       }));
@@ -824,7 +824,7 @@ export class Menus {
         h('span', { class: 'iw-chip' }, h('i', { html: specialIcon(sp.id) }), sp.name)));
     // Three named squad members are rendered by the same live 3D showcase used by the locker.
     // The menu therefore features actual in-game character models, not flat promotional placeholders.
-    const featured = ['raven', 'jax', 'mika']
+    const featured = ['tidal', 'coral', 'volt']
       .map((id) => LOOK.PRESETS.find((p) => p.id === id))
       .filter(Boolean);
     const squadFigures = featured.map((member, i) => {
