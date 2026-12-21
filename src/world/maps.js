@@ -348,57 +348,59 @@ export const CARTAGENA = {
   },
 };
 
-// ---- Parque Acuatico: water-park. Mega slide tower in the centre (tunnel through its base, deck on top = 3rd level),
-// slide ramps down both sides, two flanking towers joined by a high bridge, inflatable floaters as cover.
-const W_ = { tile: '#8fe0ec', tower: '#ff6a4d', yellow: '#ffd23f', pink: '#ff5fa2', purple: '#8a5cf0', green: '#3ed18a', blue: '#2f9bff',
-  cream: '#fff3d6', stone: '#e4c9a0', spawn: '#f4e8d0' };
+// ---- Parque Acuatico (Volcano Bay style): volcano island in a lagoon (open water around it), beach strips down both sides,
+// causeways + a water-level bridge to the island, volcano tiers with lava slides, beach slide towers joined to the
+// volcano by a HIGH bridge, thatched tiki cabanas.
+const W_ = { sand: '#f0d9a5', rock: '#6f6a78', rock2: '#85808f', lava: '#ff6a2a', thatch: '#c8964f', teal: '#1fb8b0', pink: '#ff5fa2',
+  yellow: '#ffd23f', blue: '#2f9bff', green: '#3ed18a', cream: '#fff3d6', wood: '#a8683a', spawn: '#f4e8d0' };
 export const PARQUE = {
   id: 'parque',
   bounds: { minX: -25, maxX: 25, minZ: -44, maxZ: 44 },
   spawnPads: [[0, 2.2, -39.2], [0, 2.2, 39.2]],
   spawnBarrier: 4.2,
   single: [
-    B(-25, 25, -1.2, 0, -44, 44, { color: W_.tile, pattern: PATTERN.glasstile }),
-    B(-25, -24.4, 0, 1.05, -43.4, 43.4, { color: W_.cream, pattern: PATTERN.concrete }),
-    B(24.4, 25, 0, 1.05, -43.4, 43.4, { color: W_.cream, pattern: PATTERN.concrete }),
-    // MEGA TOWER: two side walls + deck slab -> a 3 m tunnel running along x through its base, top deck at y = 5
-    B(-4, 4, 0, 3.0, -4, -2.5, { color: W_.tower, pattern: PATTERN.render }),
-    B(-4, 4, 0, 3.0, 2.5, 4, { color: W_.tower, pattern: PATTERN.render }),
-    B(-4, 4, 3.0, 5.0, -4, 4, { color: W_.yellow, pattern: PATTERN.render }),
-    B(-4, 4, 5.0, 5.7, -4, -3.4, { color: W_.pink, pattern: PATTERN.plain }),
-    B(-4, 4, 5.0, 5.7, 3.4, 4, { color: W_.pink, pattern: PATTERN.plain }),
-    B(-1, 1, 5.0, 8.0, -1, 1, { color: W_.purple, pattern: PATTERN.render }),
-    // the big slides: 5 m drop, both sides
-    R([-17, 0, 0], [-4, 5, 0], 3.2, { color: W_.blue, pattern: PATTERN.gelcoat }),
-    R([17, 0, 0], [4, 5, 0], 3.2, { color: W_.green, pattern: PATTERN.gelcoat }),
+    // beach strips (lagoon = open water between them) and the central causeway
+    B(-25, -17, -1.2, 0, -44, 44, { color: W_.sand, pattern: PATTERN.pavers }),
+    B(17, 25, -1.2, 0, -44, 44, { color: W_.sand, pattern: PATTERN.pavers }),
+    B(-3, 3, -1.2, 0, -26, 26, { color: W_.sand, pattern: PATTERN.planks }),
+    // water-level bridge across the lagoon to the volcano
+    B(-17, 17, -0.4, 0, -1.6, 1.6, { color: W_.wood, pattern: PATTERN.planks }),
+    // VOLCANO: three tiers
+    B(-8, 8, -1.2, 2.2, -8, 8, { color: W_.rock, pattern: PATTERN.concrete }),
+    B(-5.5, 5.5, 2.2, 4.4, -5.5, 5.5, { color: W_.rock2, pattern: PATTERN.concrete }),
+    B(-3, 3, 4.4, 6.4, -3, 3, { color: W_.rock, pattern: PATTERN.concrete }),
+    B(-1.4, 1.4, 6.4, 6.9, -1.4, 1.4, { color: W_.lava, pattern: PATTERN.plain }),
+    // lava slides off the middle tier, both sides
+    R([14, 0, 0], [5.5, 4.4, 0], 3.2, { color: W_.lava, pattern: PATTERN.gelcoat }),
+    R([-14, 0, 0], [-5.5, 4.4, 0], 3.2, { color: W_.blue, pattern: PATTERN.gelcoat }),
   ],
   half: [
-    B(-9, 9, 0, 2.2, -43.4, -35, { color: W_.spawn, pattern: PATTERN.spawn }),
-    B(-25, 25, 0, 3.6, -44, -43.4, { color: W_.blue, pattern: PATTERN.plain, mural: [{ n: [0, 0, 1], id: 0 }] }),
-    R([-16, 0, -39.2], [-9, 2.2, -39.2], 4.2, { color: W_.stone, pattern: PATTERN.stonestep }),
-    R([16, 0, -39.2], [9, 2.2, -39.2], 4.2, { color: W_.stone, pattern: PATTERN.stonestep }),
+    // spawn pier at the beach end
+    B(-9, 9, -1.2, 2.2, -43.4, -35, { color: W_.spawn, pattern: PATTERN.spawn }),
+    B(-25, 25, 0, 3.6, -44, -43.4, { color: W_.teal, pattern: PATTERN.plain, mural: [{ n: [0, 0, 1], id: 0 }] }),
+    R([-16, 0, -39.2], [-9, 2.2, -39.2], 4.2, { color: W_.rock2, pattern: PATTERN.stonestep }),
+    R([16, 0, -39.2], [9, 2.2, -39.2], 4.2, { color: W_.rock2, pattern: PATTERN.stonestep }),
     B(-9, -6.2, 2.2, 3.0, -35.6, -35, { color: W_.cream, pattern: PATTERN.plain }),
     B(6.2, 9, 2.2, 3.0, -35.6, -35, { color: W_.cream, pattern: PATTERN.plain }),
-    // flanking slide towers (3.5 m) + high bridge between them (open tunnel underneath)
-    B(8, 14, 0, 3.5, -26, -20, { color: W_.pink, pattern: PATTERN.render }),
-    B(-22, -16, 0, 3.5, -26, -20, { color: W_.purple, pattern: PATTERN.render }),
-    B(-16, 8, 3.2, 3.5, -24, -22, { color: W_.yellow, pattern: PATTERN.gangdeck }),
-    R([2, 0, -23], [8, 3.5, -23], 3.0, { color: W_.stone, pattern: PATTERN.treads }),
-    R([-19, 0, -33], [-19, 3.5, -26], 3.0, { color: W_.stone, pattern: PATTERN.treads }),
-    // slides off the towers
-    R([21, 0, -23], [14, 3.5, -23], 3.2, { color: W_.green, pattern: PATTERN.gelcoat }),
-    R([11, 0, -11], [11, 3.5, -20], 3.0, { color: W_.blue, pattern: PATTERN.gelcoat }),
-    R([-22.5, 0, -14], [-22.5, 3.5, -20], 2.4, { color: W_.yellow, pattern: PATTERN.gelcoat }),
-    // inflatable floaters / cabanas as cover
-    B(-4, -1, 0, 1.0, -15, -12, { color: W_.pink, pattern: PATTERN.rubber }),
-    B(4, 7, 0, 1.0, -16, -13, { color: W_.yellow, pattern: PATTERN.rubber }),
-    B(-12, -9, 0, 1.2, -9, -6, { color: W_.green, pattern: PATTERN.rubber }),
-    B(14, 17, 0, 1.2, -8, -5, { color: W_.purple, pattern: PATTERN.rubber }),
-    B(-8, -4, 0, 0.9, -30, -28, { color: W_.cream, pattern: PATTERN.planter, tag: 'planter' }),
+    // stairs up the volcano base tier from the causeway
+    R([0, 0, -16], [0, 2.2, -8], 3.4, { color: W_.rock2, pattern: PATTERN.stonestep }),
+    // beach slide tower (4.4 m) + its stair + HIGH bridge to the volcano middle tier
+    B(19, 24, 0, 4.4, -6, -1, { color: W_.pink, pattern: PATTERN.render }),
+    R([21.5, 0, -15], [21.5, 4.4, -6], 3.0, { color: W_.rock2, pattern: PATTERN.treads }),
+    B(5.5, 19, 4.2, 4.4, -4, -2.6, { color: W_.yellow, pattern: PATTERN.gangdeck }),
+    // beach tower on the other side (left): slide straight down to the sand
+    B(-24, -19, 0, 3.4, -24, -18, { color: W_.thatch, pattern: PATTERN.weatherboard }),
+    R([-21.5, 0, -33], [-21.5, 3.4, -24], 3.0, { color: W_.rock2, pattern: PATTERN.treads }),
+    R([-19, 0, -12], [-19, 3.4, -18], 2.6, { color: W_.green, pattern: PATTERN.gelcoat }),
+    // tiki cabanas = cover
+    B(19, 24, 0, 2.4, -34, -29, { color: W_.thatch, pattern: PATTERN.weatherboard }),
+    B(-24, -20, 0, 1.2, -14, -10, { color: W_.thatch, pattern: PATTERN.weatherboard }),
+    B(-2.4, 2.4, 0, 1.0, -22, -20.5, { color: W_.rock, pattern: PATTERN.concrete }),
+    B(18, 21, 0, 1.0, -12, -9.5, { color: W_.rock2, pattern: PATTERN.concrete }),
   ],
   decor: {
-    lamps: [[-23.8, -30], [23.8, -30], [-23.8, -8], [23.8, -8], [-8, -34.5], [8, -34.5]],
-    palms: [[-7, -19], [9, -30], [-21, -9], [19, -14], [-14, -36]],
+    lamps: [[-24, -30], [24, -30], [-24, -8], [24, -8], [-8, -34.5], [8, -34.5]],
+    palms: [[-20, -36], [21, -38], [-22, -26], [20, -20], [-20, -4], [22, 5], [2.4, -25]],
     flags: [[-8.2, 2.2, -42.6], [8.2, 2.2, -42.6]],
   },
 };

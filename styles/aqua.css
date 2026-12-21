@@ -107,8 +107,8 @@
 .iw-turf, .iw-map { backdrop-filter: blur(10px); }
 
 /* ---- phones: landscape only + no keyboard hints ---- */
-#rotate-hint{display:none}
-@media (pointer:coarse) and (orientation:portrait){
+#rotate-hint{display:none !important}
+@media (max-width:0px){
   #rotate-hint{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
     background:radial-gradient(ellipse at 50% 30%,#1d6fd6,#0a2a5e 70%);color:#fff;font-family:inherit;text-align:center;padding:24px}
   #rotate-hint b{font-size:26px;letter-spacing:.04em;text-transform:uppercase}
@@ -117,3 +117,15 @@
 }
 @keyframes rh-turn{0%,25%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
 @media (pointer:coarse){ .iw-prompts{display:none !important} .iw-backbtn .iw-key,.iw-backbtn kbd{display:none} }
+
+/* ---- portrait phones: the 16:9 menu re-flowed into one column (game itself plays fine in portrait) ---- */
+@media (orientation:portrait) and (max-aspect-ratio: 4/5) {
+  :root { --u: min(2.6vw, 1.7778vh); }
+  .iw-main__logo { left: 50%; transform: translateX(-50%) scale(1.9); transform-origin: top center; top: 28px; }
+  .iw-main__menu { left: 50%; top: 40%; transform: translate(-50%, -50%); width: min(86vw, 380px); gap: 10px; }
+  .iw-main__menu .iw-btn--menu:not(.iw-btn--xl) { height: 46px; font-size: 20px; }
+  .iw-main__menu .iw-btn--xl { height: auto; min-height: 76px; margin-bottom: 6px; }
+  .iw-main__side { left: 50%; right: auto; transform: translateX(-50%); top: auto; bottom: 14px; width: min(92vw, 400px); gap: 10px; justify-content: flex-end; }
+  .iw-main__desc { display: none; }
+  .iw-profile__stats div { padding: 6px 8px; }
+}
