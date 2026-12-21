@@ -1,5 +1,6 @@
 // INKWAVE — boot, main loop and game-flow orchestration (menus ⇄ attract mode ⇄ matches ⇄ results).
 import { loadGlbKids } from './game/glb-kids.js';
+import { recordMatch } from './game/daily.js';
 import { TouchControls } from './core/touch.js';
 import * as THREE from 'three';
 import { G, on, emit, clamp, damp } from './core/ctx.js';
@@ -628,7 +629,10 @@ class Game {
     const turf = Math.round(local.stats.turf);
     const gained = Math.round((won ? PROGRESSION.xpWin : PROGRESSION.xpLose) + turf * PROGRESSION.xpPerTurfPoint + local.stats.splats * PROGRESSION.xpPerSplat);
     const before = { level: p.level, xp: p.xp, toNext: PROGRESSION.xpForLevel(p.level) };
-    p.xp += gained; p.matches++; if (won) p.wins++; p.totalTurf += turf;
+    let daily = null;
+    try { daily = recordMatch({ won, splats: local.stats.splats, turf }); } catch (e) { daily = null; }
+    p.xp += gained + (daily ? daily.bonusXp : 0); p.matches++; if (won) p.wins++; p.totalTurf += turf;
+    this.lastDaily = daily;
     while (p.xp >= PROGRESSION.xpForLevel(p.level)) { p.xp -= PROGRESSION.xpForLevel(p.level); p.level++; }
     saveJSON('inkwave.profile', p);
     const data = {
@@ -641,9 +645,18 @@ class Game {
     const team = m.actors.filter((a) => a.team === 0);
     this.showcase.showResults(0, won, G.teamColors[0], team.map((a) => ({ weapon: a.weaponId, style: a.character.style || { hair: a.slot % 4, skin: (a.slot * 3) % 4 }, name: a.name })));
     this.menus?.showResults(data);
+    try { this._dailyToast(this.lastDaily); } catch (e) { /* cosmetic */ }
     this.menus?.show('results');
     G.audio?.play(won ? 'victory_fanfare' : 'defeat_jingle');
     setTimeout(() => this._playMusic(won ? 'results_win' : 'results_lose'), 2600);
+  }
+
+  _dailyToast(dl) {
+    if (!dl || (!dl.newlyDone.length && !dl.chest)) return;
+    const el = document.createElement('div'); el.className = 'gu-daily-toast';
+    el.innerHTML = dl.newlyDone.map((g) => `<div>✓ ${g.text} <b>+${g.xp} XP</b></div>`).join('') + (dl.chest ? `<div class="chest">🎁 ¡Cofre del día! <b>+${dl.chest.xp} XP</b></div>` : '');
+    (this.uiRoot || document.body).appendChild(el);
+    setTimeout(() => el.classList.add('out'), 5200); setTimeout(() => el.remove(), 5800);
   }
 
   _fade(to, ms) {

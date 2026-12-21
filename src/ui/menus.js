@@ -18,6 +18,7 @@ import {
 } from '../config.js';
 import * as LOOK from '../game/character-style.js';
 import { G } from '../core/ctx.js';
+import { getDaily } from '../game/daily.js';
 import {
   computeAwards, medalMarkup, awardBadge, awardIcon, rankEmblem, rankTier, RANK_TIERS, inkBurst, InkWipe, createPreview,
   sweepEdge, sweepClip, splatClip, splatCover, skinSwatch, irisSwatch, outfitIcon,
@@ -676,6 +677,15 @@ export class Menus {
     this._bind(b, { id, accept: (src) => { if (sound) this._sfx(sound); if (src === 'mouse') this._press(b); accept && accept(src); } });
     return b;
   }
+  _dailyCard() {
+    let d; try { d = getDaily(); } catch (e) { return null; }
+    const rows = d.goals.map((g) => h('div', { class: 'iw-daily__row' + (g.done ? ' is-done' : '') },
+      h('span', { class: 'iw-daily__txt' }, g.text),
+      h('span', { class: 'iw-daily__bar' }, h('i', { style: { width: `${Math.round(100 * g.have / g.target)}%` } })),
+      h('b', null, g.done ? '✓' : `${g.have}/${g.target}`)));
+    return this._panel('iw-daily iw-in iw-in--right',
+      h('div', { class: 'iw-kitcard__label' }, d.chest ? 'RETOS DEL DÍA · 🎁 ABIERTO' : 'RETOS DEL DÍA · 🎁 AL COMPLETAR'), ...rows);
+  }
   _panel(cls, ...kids) { return h('div', { class: `iw-panel ${cls || ''}` }, ...kids); }
 
   // ================================================================ SCREEN: loading
@@ -798,7 +808,7 @@ export class Menus {
       h('div', { class: 'iw-main__logo iw-in iw-in--down', html: logoMarkup(GAME_TITLE, GAME_SUBTITLE, 'sm') }),
       h('nav', { class: 'iw-main__menu' }, btns),
       desc,
-      h('div', { class: 'iw-main__side' }, profile, kit),
+      h('div', { class: 'iw-main__side' }, profile, this._dailyCard(), kit),
       h('div', { class: 'iw-corner iw-corner--bl iw-in' }, `v${this._version()}`),
       this._prompts([['Enter', 'A', 'Select'], ['Esc', 'B', 'Title']]));
     return {

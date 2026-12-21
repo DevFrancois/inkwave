@@ -170,6 +170,7 @@ class FxHooks {
     this._bump('enemyInk');
   }
   _hit({ attacker, victim, damage, killed }) {
+    try { if (navigator.vibrate) { if (attacker && attacker.isLocal) navigator.vibrate(killed ? [14, 20, 30] : 8); else if (victim && victim.isLocal && damage > 0) navigator.vibrate(26); } } catch (e) { /* no haptics */ }
     if (!attacker || !victim || killed || damage <= 0 || !victim.alive) return;
     const s = this._state(victim);
     if (this.time - s.hitT < 0.05 || !this._near(victim.pos, 40)) return;

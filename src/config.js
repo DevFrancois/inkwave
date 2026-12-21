@@ -237,7 +237,7 @@ export const DEFAULT_SETTINGS = {
   master: 0.8, music: 0.6, sfx: 0.85,
   colorblind: false,
   minimap: true,
-  matchLength: 180,
+  matchLength: 90,
   difficulty: 'normal',
   rumble: 1.0,              // gamepad vibration 0..1 (only while the pad is the last-used device)
   aimAssist: 1.0,           // gamepad aim assist 0..1
