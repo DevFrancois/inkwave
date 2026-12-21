@@ -114,13 +114,21 @@
    $('g-weapon-cards').appendChild(b);
   });
  }
- function waitGame(action){
-  const start=Date.now();
-  const attempt=()=>{const g=getGame();if(g?.api){action(g);return;}if(Date.now()-start<15000){say('CONNECTING TO THE ARENA…');setTimeout(attempt,250);}else say('THE GAME IS STILL LOADING — TRY AGAIN IN A MOMENT');};
-  attempt();
- }
- $('g-play').addEventListener('click',()=>waitGame(g=>{g.api.setProfileStyle?.(presets[selectedCharacter][1]);g.api.setLoadout?.({weapon:selectedWeapon});root.remove();g.api.startMatch?.({});}));
- $('g-confirm').addEventListener('click',()=>waitGame(g=>{g.api.setProfileStyle?.(presets[selectedCharacter][1]);g.api.setLoadout?.({weapon:selectedWeapon});say('LOADOUT SAVED · READY TO PLAY');}));
+ $('g-play').addEventListener('click',()=>{
+  const g=getGame();
+  if(!g?.api){say('ARENA STILL LOADING · PRESS PLAY AGAIN WHEN READY');return;}
+  g.api.setProfileStyle?.(presets[selectedCharacter][1]);
+  g.api.setLoadout?.({weapon:selectedWeapon});
+  root.remove();
+  g.api.startMatch?.({});
+ });
+ $('g-confirm').addEventListener('click',()=>{
+  const g=getGame();
+  if(!g?.api){say('ARENA STILL LOADING · YOUR PICKS ARE KEPT');return;}
+  g.api.setProfileStyle?.(presets[selectedCharacter][1]);
+  g.api.setLoadout?.({weapon:selectedWeapon});
+  say('LOADOUT SAVED · READY TO PLAY');
+ });
  $('g-characters').addEventListener('click',()=>showPanel('characters'));
  $('g-weapons').addEventListener('click',()=>showPanel('weapons'));
  $('g-back').addEventListener('click',()=>showPanel('all'));
