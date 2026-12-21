@@ -148,7 +148,7 @@ class Game {
     this.timer = new THREE.Timer(); this.timer.connect?.(document);
     this.fpsAcc = 0; this.fpsN = 0; this.fps = 60;
     G.mode = 'menu';
-    this.menus?.show(params.has('skipTitle') ? 'main' : 'title');
+    this.menus?.show('main'); // GUERRILLA opens on the playable main menu; no hidden title-screen gate.
     this._applyAudioVolumes();
     requestAnimationFrame(() => this._loop());
     if (params.has('autostart')) this.api.startMatch({ mapId: map.id, difficulty: this.settings.difficulty, duration: +params.get('autostart') || this.settings.matchLength });
