@@ -140,11 +140,11 @@ export const INK_COLOR = /* glsl */`
     float s = clamp((amt - 0.5) * 1.7, 0.0, 1.0);
     float hs = 1.0 - (1.0 - s) * (1.0 - s);
     gInkS = hs;
-    // A shallow water film follows the surface instead of building a raised, paint-like puddle.
-    float thick = (wallF ? 0.28 : 0.42) * (1.0 + 0.18 * fresh);
+    // Water leaves a very shallow film; keep the floor geometry visible and avoid raised paint-like blobs.
+    float thick = (wallF ? 0.10 : 0.16) * (1.0 + 0.12 * fresh);
     gInkKeep = wallF ? 0.32 * (1.0 - 0.5 * fresh) : 0.0;
     vec2 gradA = vec2(gX.a, gY.a);
-    gInkD = gradA * 2.0 * (1.0 - s) * 1.7 * 1.25 * gInk * thick;
+    gInkD = gradA * 2.0 * (1.0 - s) * 1.7 * 0.62 * gInk * thick;
     // where the two teams' inks meet: the newer (wetter) ink rides over the older one on a rounded lip; two inks of
     // the same age meet in a soft crease between their rounded edges
     vec2 gT = (vec2(gX.r, gY.r) - tRaw * gradA) * ia;       // d(team share) per texel
@@ -158,7 +158,7 @@ export const INK_COLOR = /* glsl */`
       vec2 gW = (vec2(gX.g, gY.g) - wet * gradA) * ia;
       float newer = clamp(dot(gW, sn) / gTl * 1.6, -1.0, 1.0);   // +1: team B's side is the newer, wetter ink
       float dh = newer * 2.4 * e1 / 2.3 + 0.9 * 2.0 * x / 0.8 * e2 * (1.0 - 0.6 * abs(newer));
-      gInkD += sn * dh * seam * gInk * thick;
+      gInkD += sn * dh * seam * gInk * thick * 0.22;
       // the lower (older) side sits in the lip's shadow; the crease itself is a thin dark line
       seamShadow = seam * (0.45 * max(0.0, -x * newer) * e1 + 0.55 * e2 * (1.0 - 0.7 * abs(newer)));
     }
@@ -183,9 +183,9 @@ export const INK_COLOR = /* glsl */`
       // walls: the water edge clings to the surface with a thin damp halo
       base *= mix(vec3(1.0), team * 0.35 + 0.5, halo * 0.55);
     }
-    // Thin, dyed water: retain most of the underlying concrete / metal / timber texture.
+    // Translucent dyed water: retain the underlying concrete / metal / timber texture.
     // The clearcoat and animated ripples provide the wet read; colour is a translucent water volume, not opaque paint.
-    vec3 waterBody = mix(base, gInkCol, 0.42);
+    vec3 waterBody = mix(base, gInkCol, 0.24);
     base = mix(base, waterBody, gInk);
   }`;
 
@@ -207,7 +207,7 @@ export const INK_GEL = /* glsl */`
     if (uGel >= 0.0) {
       vec2 gx = dFdx(gp), gy = dFdy(gp);
       vec3 gn = textureGrad(tNormal, vec3(gp, uGel), gx, gy).xyz * 2.0 - 1.0;
-      slope += -gn.xy / max(gn.z, 0.3) * (0.95 - 0.5 * gFresh) * gInk * gInkS;
+      slope += -gn.xy / max(gn.z, 0.3) * (0.42 - 0.18 * gFresh) * gInk * gInkS;
     }
 #else
     {
@@ -216,7 +216,7 @@ export const INK_GEL = /* glsl */`
       float hx = vnoise(q + vec2(e, 0.0)) - vnoise(q - vec2(e, 0.0));
       float hy = vnoise(q + vec2(0.0, e)) - vnoise(q - vec2(0.0, e));
       float gf = 1.0 - smoothstep(0.03, 0.12, length(fwidth(vWPos)));
-      slope += vec2(hx, hy) / (2.0 * e) * 0.035 * gf * gInk;
+      slope += vec2(hx, hy) / (2.0 * e) * 0.055 * gf * gInk;
     }
 #endif
   }`;
@@ -269,18 +269,18 @@ export const INK_LIGHTS = /* glsl */`
   // than the pixel grid (no sparkle)
   vec3 cdu = dFdx(normal), cdv = dFdy(normal);
   float kern = min(0.3 * (dot(cdu, cdu) + dot(cdv, cdv)), 0.18);
-  float cr = mix(mix(0.045, 0.018, gFresh), 0.014, gWake);
+  float cr = mix(mix(0.075, 0.035, gFresh), 0.022, gWake);
   material.clearcoat = gInk;
   material.clearcoatRoughness = min(sqrt(sqrt(cr * cr * cr * cr + kern)), 1.0);
   material.roughness = mix(material.roughness, min(sqrt(sqrt(pow(material.roughness, 4.0) + kern)), 1.0), gInk);
-  // the coat carries the gloss; the tinted water body underneath adds depth while preserving team colour
-  material.specularColor *= 1.0 - 0.7 * gInk;
-  material.specularColorBlended *= 1.0 - 0.7 * gInk;
-  material.specularF90 = mix(material.specularF90, 0.35, gInk);
+  // the clear coat carries the wet reflections; a restrained tint underneath preserves team ownership
+  material.specularColor *= 1.0 - 0.22 * gInk;
+  material.specularColorBlended *= 1.0 - 0.22 * gInk;
+  material.specularF90 = mix(material.specularF90, 0.72, gInk);
   // flatter Fresnel on the coat: a little more reflection head-on, far less at grazing angles, so the team colour
   // survives a low gameplay camera instead of washing out to sky-white
-  material.clearcoatF0 = vec3(mix(0.04, 0.065 + 0.02 * gFresh, gInk));
-  material.clearcoatF90 = mix(1.0, 0.3, gInk);
+  material.clearcoatF0 = vec3(mix(0.04, 0.055 + 0.015 * gFresh, gInk));
+  material.clearcoatF90 = mix(1.0, 0.78, gInk);
 }`;
 
 // after lights_fragment_maps: ambient / reflection treatment
