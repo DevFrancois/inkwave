@@ -7,6 +7,8 @@ const P = Math.PI;
 
 export const DRESSING = {
   tidewater: [
+    { type: 'bunting', pos: [-22, 3.3, -43.1], rotY: 0, length: 44, posts: false, mirror: true },
+    { type: 'bunting', pos: [-24.4, 1.0, -30], rotY: P / 2, length: 10, posts: false },
     // plaza furniture along the sea wall
     { type: 'bench', pos: [-23.2, 0, -26], rotY: P / 2 },
     { type: 'bench', pos: [-23.2, 0, 26], rotY: P / 2 },
@@ -193,6 +195,7 @@ export const DRESSING = {
     { type: 'lifering', pos: [-4.12, 0, -16.6], rotY: P / 2 },
   ],
   kelpline: [
+    { type: 'bunting', pos: [-20, 4.0, -47.3], rotY: 0, length: 40, posts: false, mirror: true },
     // gantry deck: railings on its steel (un-inkable) sides
     { type: 'railing', pos: [-6.9, 2.8, -6.6], rotY: -P / 2, length: 13.2, mirror: false },
     { type: 'railing', pos: [6.9, 2.8, 6.6], rotY: P / 2, length: 13.2, mirror: false },

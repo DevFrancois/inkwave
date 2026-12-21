@@ -82,13 +82,13 @@ function drawBanner(g, y0, font) {
     const ox = k * 1024;
     blob(g, ox + 170, 120, 88, 1 + k, TEAL);
     squid(g, ox + 170, 128, 1.25, CREAM, NAVY);
-    g.font = font(150);
+    g.font = font(128);
     g.textBaseline = 'alphabetic';
     g.lineJoin = 'round';
-    g.lineWidth = 22; g.strokeStyle = CREAM; g.strokeText('INKWAVE', ox + 300, 186);
-    g.fillStyle = NAVY; g.fillText('INKWAVE', ox + 300, 186);
-    g.fillStyle = CORAL; g.fillText('INKWAVE', ox + 294, 180);
-    g.font = font(34); g.fillStyle = CREAM; g.fillText('TURF RIOT  •  TIDEWATER PLAZA', ox + 320, 205 + 2);
+    g.lineWidth = 22; g.strokeStyle = CREAM; g.strokeText('GUERRILLA', ox + 300, 186);
+    g.fillStyle = NAVY; g.fillText('GUERRILLA', ox + 300, 186);
+    g.fillStyle = CORAL; g.fillText('GUERRILLA', ox + 294, 180);
+    g.font = font(34); g.fillStyle = CREAM; g.fillText('PLAZA MAYOR  •  FIESTA EN LA CIUDAD', ox + 320, 205 + 2);
     // splat accents
     blob(g, ox + 960, 70, 26, 5 + k, MUSTARD);
     blob(g, ox + 925, 110, 12, 7 + k, MUSTARD);
@@ -116,7 +116,7 @@ function drawShop(g, y0, font) {
     g.fillStyle = CORAL; roundRect(g, ox + 40, 30, 944, 150, 40); g.fill();
     g.fillStyle = CREAM; roundRect(g, ox + 54, 44, 916, 122, 30); g.fill();
     g.font = font(92); g.fillStyle = NAVY; g.textBaseline = 'middle';
-    g.fillText('TIDE SNACKS', ox + 250, 108);
+    g.fillText('TACOS Y ELOTES', ox + 250, 108);
     // ice-cream squid icon
     g.fillStyle = MUSTARD; g.beginPath(); g.moveTo(ox + 140, 150); g.lineTo(ox + 110, 90); g.lineTo(ox + 170, 90); g.closePath(); g.fill();
     squid(g, ox + 140, 86, 0.7, CORAL, CREAM);
@@ -133,8 +133,8 @@ function drawShipping(g, y0, font) {
     const ox = k * 1024;
     g.font = font(110); g.textBaseline = 'middle';
     g.fillStyle = 'rgba(251,245,232,0.92)';
-    g.fillText('KRAKEN', ox + 140, 110);
-    g.font = font(44); g.fillText('LINES  ~  SEA FREIGHT', ox + 150, 190);
+    g.fillText('CARIBE', ox + 140, 110);
+    g.font = font(44); g.fillText('LINEA  ~  FLETE MARITIMO', ox + 150, 190);
     // tentacle wave
     g.strokeStyle = 'rgba(251,245,232,0.92)'; g.lineWidth = 16; g.lineCap = 'round';
     g.beginPath(); g.moveTo(ox + 40, 140); g.bezierCurveTo(ox + 70, 60, ox + 120, 200, ox + 110, 70); g.stroke();
