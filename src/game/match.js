@@ -4,7 +4,11 @@ import { G, emit, on, clamp } from '../core/ctx.js';
 import { MATCH, PLAYER, WEAPON_ORDER, BOT_NAMES, TEAM_NAMES } from '../config.js';
 import { Actor } from './actor.js';
 import { BotBrain } from './bots.js';
-import { randomStyle } from './character-style.js';
+import { randomStyle, PRESETS } from './character-style.js';
+const _PLUSH = PRESETS.filter((p) => p.style.glb === 8);
+let _plushN = (Math.random() * 6) | 0;
+// bots wear the plush kids too, cycling so a match shows a mix
+const botPlush = () => ({ ..._PLUSH[_plushN++ % _PLUSH.length].style });
 import { PlayerController } from './player.js';
 
 const _v = new THREE.Vector3();
@@ -53,7 +57,7 @@ export class Match {
           team, slot: s, weapon: weapons[s], isLocal, isBot: !isLocal,
           name: isLocal ? (o.playerName || 'You') : names[ni++ % names.length],
           // the local player wears their locker look; everyone else is rolled (outfit/eyes derive from the name seed)
-          style: isLocal && o.style ? { ...o.style } : randomStyle(), CharacterClass,
+          style: isLocal && o.style ? { ...o.style } : botPlush(), CharacterClass,
         });
         G.scene.add(a.character.root);
         if (!isLocal || o.autopilot) a.bot = new BotBrain(a, o.difficulty);

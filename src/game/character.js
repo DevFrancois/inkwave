@@ -802,7 +802,7 @@ export class Character {
       for (const g of this._gear || []) g.visible = false;
       const kidSpec = gi === 8 ? (typeof this.style.kid === 'string' ? (CARTOON_KIDS[this.style.kid] || PLUSH_KIDS[this.style.kid]) : this.style.kid) : null;
       if (kidSpec?.plush) {   // plush: squat body (model squashed in height), head kept round by counter-scaling the head bone
-        const ph = this.style.plushH ?? 0.52, hs = this.style.glbHead ?? 2.0;
+        const ph = this.style.plushH ?? 0.66, hs = this.style.glbHead ?? 2.0;
         this.model.scale.set(1.1, 1.1 * ph, 1.1);
         this.bones.head.scale.set(hs, hs / ph, hs);
       } else {
