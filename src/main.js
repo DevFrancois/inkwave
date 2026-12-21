@@ -23,6 +23,7 @@ import { CameraRig } from './game/cameraRig.js';
 import { Match } from './game/match.js';
 import { Minimap } from './game/minimap.js';
 import { Showcase } from './game/showcase.js';
+import * as CHARACTER_LOOK from './game/character-style.js';
 
 const params = new URLSearchParams(location.search);
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
@@ -32,10 +33,77 @@ function loadJSON(key, def) { try { const v = JSON.parse(localStorage.getItem(ke
 function saveJSON(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* private mode */ } }
 const DEFAULT_PROFILE = { name: 'Player', level: 1, xp: 0, wins: 0, matches: 0, totalTurf: 0, weapon: 'shooter' };
 
+class EmergencyMenus {
+  constructor(root, api = {}) {
+    this.root = root || document.body;
+    this.api = api;
+    this.current = null;
+    this.el = document.createElement('div');
+    this.el.className = 'iw-ui is-active';
+    this.layer = document.createElement('div');
+    this.layer.className = 'iw-ui__layer';
+    this.el.appendChild(this.layer);
+    this.root.appendChild(this.el);
+    this.show('main');
+  }
+  _button(label, action, primary = false) {
+    const b = document.createElement('button');
+    b.className = 'iw-emergency__button' + (primary ? ' is-primary' : '');
+    b.type = 'button'; b.textContent = label; b.addEventListener('click', action);
+    this.layer.firstChild.appendChild(b); return b;
+  }
+  show(name = 'main') {
+    this.current = name;
+    const screen = document.createElement('section');
+    screen.className = 'iw-screen iw-emergency';
+    this.layer.replaceChildren(screen);
+    const brand = document.createElement('div');
+    brand.className = 'iw-emergency__brand'; brand.textContent = 'GUERRILLA';
+    const title = document.createElement('div');
+    title.className = 'iw-emergency__title';
+    title.textContent = name === 'loadout' ? 'CHOOSE YOUR WATER LAUNCHER' : name === 'locker' ? 'CHOOSE YOUR FIGHTER' : name === 'setup' ? 'MATCH SETUP' : 'DIVE · FIGHT · WIN';
+    screen.append(brand, title);
+    const add = (label, action, primary = false) => {
+      const b = document.createElement('button');
+      b.className = 'iw-emergency__button' + (primary ? ' is-primary' : '');
+      b.type = 'button'; b.textContent = label; b.addEventListener('click', action); screen.appendChild(b);
+    };
+    if (name === 'loadout') {
+      Object.entries(this.api.weapons || {}).forEach(([id,w]) => add((w.name || id) + (id === (this.api.getLoadout?.().weapon) ? '  ✓' : ''), () => {
+        this.api.setLoadout?.({weapon:id}); this.show('main');
+      }, id === (this.api.getLoadout?.().weapon)));
+    } else if (name === 'locker') {
+      const presets = this.api.characterPresets || [];
+      presets.slice(0,8).forEach((p,i) => add(p.name || ('FIGHTER '+(i+1)), () => {
+        if (p.style) this.api.setProfileStyle?.(p.style);
+        this.show('main');
+      }));
+      if (!presets.length) add('CUSTOMIZE YOUR FIGHTER', () => this.show('main'));
+    } else if (name === 'setup') {
+      add('START MATCH', () => this.api.startMatch?.({mapId:(this.api.maps || [])[0]?.id}), true);
+    }
+    if (name === 'main' || name === 'loading') {
+      add('PLAY', () => this.show('setup'), true);
+      add('CHARACTERS', () => this.show('locker'));
+      add('WEAPONS', () => this.show('loadout'));
+    }
+    if (name !== 'main') add('BACK TO MAIN', () => this.show('main'));
+    const note = document.createElement('div');
+    note.className = 'iw-emergency__error'; note.textContent = 'SAFE MENU MODE';
+    screen.appendChild(note);
+  }
+  setLoading() {}
+  update() {}
+  handleKey(e) { if (e?.key === 'Escape') { this.show('main'); return true; } return false; }
+  showResults() { this.show('main'); }
+  dispose() { this.el.remove(); }
+}
+
 async function loadModule(path, stubName) {
   try { return await import(path); }
   catch (e) {
     console.error(`[inkwave] failed to load ${path} — using stub`, e);
+    if (path === './ui/menus.js') return { Menus: EmergencyMenus };
     const stubs = await import('./dev/stubs.js');
     return stubName ? stubs : {};
   }
@@ -291,6 +359,7 @@ class Game {
     const api = (this.api = {
       version: VERSION,
       weapons: WEAPONS, weaponOrder: WEAPON_ORDER, specials: SPECIALS, sub: SUB.bomb, maps: MAPS, difficulties: DIFFICULTY,
+      characterPresets: CHARACTER_LOOK.PRESETS || [],
       getSettings: () => ({ ...self.settings }),
       setSettings: (partial) => self._setSettings(partial),
       getProfile: () => {
