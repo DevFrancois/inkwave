@@ -54,6 +54,12 @@ class EmergencyMenus {
   }
   show(name = 'main') {
     this.current = name;
+    if (!name) {
+      this.layer.replaceChildren();
+      this.el.classList.remove('is-active');
+      return;
+    }
+    this.el.classList.add('is-active');
     const screen = document.createElement('section');
     screen.className = 'iw-screen iw-emergency';
     this.layer.replaceChildren(screen);
