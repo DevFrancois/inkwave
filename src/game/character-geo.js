@@ -894,6 +894,49 @@ function addTee(B) {
     const cg = gridGeo(rows, { wrapU: true, outward: (p, out) => { out.set(0, p.y - 0.004, teeZc(TEE_TOP)); }, uv: (i, j) => [i / nC, j / nPsi] });
     B.add(cg, { ex: CS.trim, uv: true, v3: cl(PART.collar, MC.rib), weights: (p) => [['chest', 0.85], ['neck', 0.15]] });
   }
+  // ---- GUERRILLA signature techwear: exposed centre zip, chest utility pockets and shoulder piping.
+  // These details are weighted to the existing torso bones, so the original rig and animation remain untouched.
+  {
+    const frontPoint = (x, y, lift = 0.003) => {
+      const p = teePoint(0, y, lift, new V3());
+      p.x = x;
+      return p;
+    };
+    const zip = sweep([
+      frontPoint(0, 0.716, 0.004),
+      frontPoint(0, 0.79, 0.004),
+      frontPoint(0, 0.875, 0.004),
+      frontPoint(0, 0.955, 0.004),
+    ], { seg: 12, radial: 5, capSteps: 2, radius: () => 0.0024, flat: 0.72 });
+    B.add(zip.geo, {
+      ex: CS.trim, uv: true, v3: cl(PART.collar, MC.rib),
+      weights: (p) => [['spine', 0.55], ['chest', 0.45]],
+    });
+    // Raised utility pockets sit on the front panels; subtle seams make the silhouette read as a jacket.
+    for (const sx of [-1, 1]) {
+      const pocket = superEllipsoid(0.047, 0.044, 0.009, 0.22, 0.28, 12, 8);
+      pocket.translate(sx * 0.067, 0.785, 0.087);
+      B.add(pocket, {
+        ex: CS.trim, uv: true, v3: cl(PART.pocket, MC.rib),
+        weights: () => [['spine', 0.72], ['chest', 0.28]],
+      });
+      const flap = superEllipsoid(0.043, 0.012, 0.004, 0.18, 0.2, 10, 5);
+      flap.translate(sx * 0.067, 0.808, 0.094);
+      B.add(flap, {
+        ex: CS.strap, uv: true, v3: cl(PART.trim, MC.rib),
+        weights: () => [['spine', 0.72], ['chest', 0.28]],
+      });
+      const seam = sweep([
+        frontPoint(sx * 0.104, 0.91, 0.004),
+        frontPoint(sx * 0.112, 0.875, 0.004),
+        frontPoint(sx * 0.105, 0.835, 0.004),
+      ], { seg: 8, radial: 4, capSteps: 1, radius: () => 0.0015, flat: 0.8 });
+      B.add(seam.geo, {
+        ex: CS.strap, uv: true, v3: cl(PART.trim, MC.rib),
+        weights: () => [['chest', 1]],
+      });
+    }
+  }
   // ---- GUERRILLA streetwear hood: soft fabric volume behind the neck, skinned to the upper torso
   {
     const hood = superEllipsoid(0.096, 0.112, 0.052, 0.58, 0.62, 20, 14);
