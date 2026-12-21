@@ -38,7 +38,7 @@ const TIME_INFO = {
 };
 
 const TIPS = [
-  'Swim in your team's water to zip around and refill your tank.',
+  "Swim in your team's water to zip around and refill your tank.",
   'Hold [SHIFT] to dive beneath your team’s water — move fast and stay hidden.',
   'Rival water slows you down and wears you down. Flood the area with your team’s water!',
   'Climb any wall coated with your team’s water to reach high ground.',
