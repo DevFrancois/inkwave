@@ -105,3 +105,15 @@
 .iw-timer.is-final .iw-timer__blob { background: linear-gradient(160deg, #ff6b4f, #b52a1a) !important; }
 .iw-feed__item { backdrop-filter: blur(8px); border-radius: 999px; }
 .iw-turf, .iw-map { backdrop-filter: blur(10px); }
+
+/* ---- phones: landscape only + no keyboard hints ---- */
+#rotate-hint{display:none}
+@media (pointer:coarse) and (orientation:portrait){
+  #rotate-hint{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+    background:radial-gradient(ellipse at 50% 30%,#1d6fd6,#0a2a5e 70%);color:#fff;font-family:inherit;text-align:center;padding:24px}
+  #rotate-hint b{font-size:26px;letter-spacing:.04em;text-transform:uppercase}
+  #rotate-hint span{font-size:15px;opacity:.8}
+  .rh-phone{width:64px;height:104px;border:5px solid #fff;border-radius:14px;animation:rh-turn 2.4s ease-in-out infinite}
+}
+@keyframes rh-turn{0%,25%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+@media (pointer:coarse){ .iw-prompts{display:none !important} .iw-backbtn .iw-key,.iw-backbtn kbd{display:none} }
