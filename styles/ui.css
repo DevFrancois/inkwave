@@ -1657,3 +1657,12 @@ circle.iw-ico-cut { fill: var(--cut, #fff); }
   .iw-main--showcase .iw-profile { width: 100%; }
   .iw-main--showcase .iw-main__desc { display: none; }
 }
+
+/* GUERRILLA emergency menu: visible, touch-friendly recovery if a rich screen fails to mount. */
+.iw-emergency { z-index: 100; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:clamp(10px,1.6vh,20px); padding:clamp(18px,4vw,56px); overflow:auto; text-align:center; background:linear-gradient(135deg,rgba(5,13,32,.94),rgba(9,27,57,.88) 55%,rgba(17,13,38,.94)); }
+.iw-emergency__brand { color:#fff; font-family:'Titan One',system-ui,sans-serif; font-size:clamp(42px,8vw,104px); line-height:.95; letter-spacing:-.045em; text-shadow:0 5px 0 #1456ad,0 10px 28px rgba(0,0,0,.5); }
+.iw-emergency__title { color:#fff; font-weight:900; font-size:clamp(18px,2.5vw,32px); letter-spacing:.06em; }
+.iw-emergency__error { color:#7bd8ff; font-size:11px; font-weight:800; letter-spacing:.2em; }
+.iw-emergency__button { width:min(420px,92vw); min-height:48px; padding:12px 20px; border:1px solid rgba(255,255,255,.28); border-radius:12px; background:rgba(15,27,48,.92); color:#fff; font:900 clamp(14px,1.3vw,18px)/1.1 'Rubik',system-ui,sans-serif; letter-spacing:.04em; cursor:pointer; box-shadow:0 6px 18px rgba(0,0,0,.24); }
+.iw-emergency__button.is-primary { background:#ffd12e; border-color:#ffe88b; color:#101827; }
+.iw-emergency__button:focus-visible,.iw-emergency__button:hover { outline:3px solid #65d7ff; transform:translateY(-2px); }
