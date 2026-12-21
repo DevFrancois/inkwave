@@ -1006,6 +1006,23 @@ function addShorts(B) {
     const crow = prof.map(([dx, dr]) => ring(L + dx, r0(L) + dr));
     const cg = gridGeo(crow, { wrapU: true, outward: (p, out) => { const k = p.clone().sub(hp).dot(d); out.copy(hp).addScaledVector(d, k); }, uv: (i, j) => [i / nT, j / (prof.length - 1)] });
     B.add(cg, { ex: CS.team, uv: true, v3: cl(PART.cuff, MC.twill), weights: legW });
+
+    // GUERRILLA WATERFRONT cargo pockets: raised, articulated utility panels on each outer thigh.
+    // They follow the existing thigh/hip skin weights, so sprinting and jumping keep the fabric attached.
+    const pocketCenter = ctr(0.092).addScaledVector(side, 0.054).addScaledVector(fwd, 0.045);
+    const cargo = superEllipsoid(0.026, 0.034, 0.008, 0.24, 0.28, 10, 8);
+    cargo.translate(pocketCenter.x, pocketCenter.y, pocketCenter.z);
+    B.add(cargo, { ex: CS.strap, uv: true, v3: cl(PART.strap, MC.rib), weights: legW });
+    const cargoFlap = superEllipsoid(0.024, 0.007, 0.0045, 0.2, 0.22, 10, 5);
+    cargoFlap.translate(pocketCenter.x, pocketCenter.y + 0.025, pocketCenter.z + 0.007);
+    B.add(cargoFlap, { ex: CS.team, uv: true, v3: cl(PART.cuff, MC.twill), weights: legW });
+    const cargoSeam = sweep([
+      pocketCenter.clone().add(new V3(-0.019, -0.025, 0.006)),
+      pocketCenter.clone().add(new V3(-0.019, 0.023, 0.006)),
+      pocketCenter.clone().add(new V3(0.019, 0.023, 0.006)),
+      pocketCenter.clone().add(new V3(0.019, -0.025, 0.006)),
+    ], { seg: 12, radial: 4, capSteps: 1, radius: () => 0.0011, flat: 0.8 });
+    B.add(cargoSeam.geo, { ex: CS.lace, uv: true, v3: cl(PART.cord, MC.lace), weights: legW });
   }
   // drawcords peeking out under the tee hem
   for (const sx of [1, -1]) {
@@ -1176,6 +1193,25 @@ function addShoes(B) {
         uv: pt.uvFn ? (i) => pt.uvFn(i) : !!pt.uv,
         v3: pt.v3,
         weights: (p) => { const zl = p.z - F.z; const w = sstep(0.058, 0.09, zl) * sstep(0.1, 0.06, p.y); return [['toe' + s, w], ['foot' + s, 1 - w]]; },
+      });
+    }
+
+    // Hydrodynamic toe shield and twin grip rails give each sneaker a distinct water-park trainer profile.
+    const toeShield = superEllipsoid(0.039, 0.008, 0.021, 0.35, 0.3, 14, 7);
+    toeShield.translate(F.x, 0.049, F.z + 0.105);
+    B.add(toeShield, {
+      ex: CS.strap, uv: true, v3: cl(PART.toeCap, MC.rubber),
+      weights: (p) => [['toe' + s, 0.78], ['foot' + s, 0.22]],
+    });
+    for (const dz of [0.012, 0.026]) {
+      const rail = sweep([
+        new V3(F.x - 0.043, 0.043, F.z + dz),
+        new V3(F.x, 0.047, F.z + dz + 0.004),
+        new V3(F.x + 0.043, 0.043, F.z + dz),
+      ], { seg: 10, radial: 4, capSteps: 1, radius: () => 0.002, flat: 0.72 });
+      B.add(rail.geo, {
+        ex: CS.team, uv: true, v3: cl(PART.strap, MC.rib),
+        weights: (p) => [['toe' + s, 0.72], ['foot' + s, 0.28]],
       });
     }
   }
