@@ -247,19 +247,16 @@ export function richText(str) {
 /** Big display logo: letters + ink splat + animated drips. size: 'xl' | 'md' | 'sm' */
 export function logoMarkup(title = 'GUERRILLA', subtitle = 'WATERFRONT COMBAT', size = 'xl') {
   const letters = [...title].map((ch, i) => `<span class="iw-logo__l" style="--i:${i}" data-l="${esc(ch)}">${esc(ch)}</span>`).join('');
-  const s = splatShape(300, 110, 88, { seed: 23, arms: 11, drops: 9, armLen: 0.55 });
-  // drips hanging off the splat, grow + drop
-  const drips = [[190, 150, 1.0], [262, 162, 1.35], [335, 158, 0.8], [402, 150, 1.15]].map(([x, y, k], i) =>
-    `<g class="iw-drip" style="--d:${i}"><path class="iw-fa" d="M${x - 7} ${y} L${x + 7} ${y} L${x + 5} ${y + 28 * k} Q${x} ${y + 38 * k} ${x - 5} ${y + 28 * k} Z"/>
-     <circle class="iw-fa iw-drip__drop" cx="${x}" cy="${y + 36 * k}" r="5.5"/></g>`).join('');
+  // A clean water crest: concentric wave lines and suspended droplets, never a paint/ink splat.
   return `<div class="iw-logo iw-logo--${size}">
-    <svg class="iw-logo__splat" viewBox="0 0 600 240" aria-hidden="true">
-      <g transform="translate(300 110) scale(1.7 1.02) translate(-300 -110)">
-        <path class="iw-fb" transform="translate(-30 12) rotate(-10 300 110)" d="${s.core}"/>
-        <path class="iw-fa" d="${s.core}"/>
-      </g>
-      ${s.drops.map((d) => `<circle class="iw-fa" cx="${(300 + (d.x - 300) * 1.7).toFixed(1)}" cy="${d.y}" r="${d.r}"/>`).join('')}
-      ${drips}
+    <svg class="iw-logo__watermark" viewBox="0 0 600 240" aria-hidden="true">
+      <defs><linearGradient id="gw-water" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#73d8ff"/><stop offset=".55" stop-color="#2478ff"/><stop offset="1" stop-color="#ffd12e"/></linearGradient></defs>
+      <path class="iw-logo__wave-shadow" d="M42 145 Q115 90 190 145 T338 145 T486 145 T600 145"/>
+      <path class="iw-logo__wave" d="M24 139 Q100 77 176 139 T328 139 T480 139 T632 139"/>
+      <path class="iw-logo__wave iw-logo__wave--fine" d="M60 170 Q130 126 200 170 T340 170 T480 170 T620 170"/>
+      <path class="iw-logo__wave iw-logo__wave--gold" d="M150 190 Q220 164 290 190 T430 190 T570 190"/>
+      <path class="iw-logo__drop" d="M480 28 C480 28 454 62 454 80 A26 26 0 0 0 506 80 C506 62 480 28 480 28Z"/>
+      <circle class="iw-logo__bubble" cx="116" cy="72" r="8"/><circle class="iw-logo__bubble" cx="530" cy="112" r="5"/>
     </svg>
     <div class="iw-logo__word">${letters}</div>
     ${subtitle ? `<div class="iw-logo__sub"><span>${esc(subtitle)}</span></div>` : ''}
