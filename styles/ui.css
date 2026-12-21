@@ -6,7 +6,8 @@
 @font-face { font-family: 'Titan One'; src: url('../assets/fonts/TitanOne-latin.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: block; }
 @font-face { font-family: 'Rubik'; src: url('../assets/fonts/Rubik-latin.woff2') format('woff2'); font-weight: 400 900; font-style: normal; font-display: block; }
 
-#ui-root { position: fixed; inset: 0; z-index: 10; pointer-events: none; overflow: hidden; user-select: none; -webkit-user-select: none; }
+#ui-root { position: fixed; inset: 0; z-index: 1000; pointer-events: none; overflow: hidden; user-select: none; -webkit-user-select: none; }
+#ui-root > .iw-ui { z-index: 1001; }
 
 .iw-ui, .iw-hud, .iw-hud-over {
   --u: min(1vw, 1.7778vh);
