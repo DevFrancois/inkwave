@@ -38,9 +38,9 @@ const TIME_INFO = {
 };
 
 const TIPS = [
-  'Swim in your own ink to zip around and refill your tank.',
+  'Swim in your team's water to zip around and refill your tank.',
   'Hold [SHIFT] to dive into your ink — you are nearly invisible while swimming.',
-  'Enemy ink slows you down and chips away at your health. Paint over it!',
+  'Enemy water slows you down and chips away at your health. Paint over it!',
   'Swim up any wall you have inked to reach high ground.',
   'Only turf counts when time runs out. Splats just buy you space.',
   'Your special gauge fills as you ink. Press [F] when it glows!',
@@ -59,7 +59,7 @@ const STAT_LABELS = [['range', 'Range'], ['damage', 'Damage'], ['rate', 'Fire ra
 const KIND_LABEL = { shooter: 'Shooter', roller: 'Roller', charger: 'Charger', blaster: 'Blaster', dualies: 'Dualies', slosher: 'Slosher', splatling: 'Splatling' };
 const STAT_ICONS = { range: GLYPHS.target, damage: GLYPHS.bolt, rate: GLYPHS.clock, mobility: GLYPHS.feather, paint: GLYPHS.drop };
 const LOCKER_TABS = [
-  { id: 'kids', label: 'SQUIDKIDS', icon: 'users', sections: ['_presets'] },
+  { id: 'kids', label: 'SQUAD', icon: 'users', sections: ['_presets'] },
   { id: 'hair', label: 'HAIR', icon: 'hair', sections: ['hair', 'hat'] },
   { id: 'face', label: 'FACE', icon: 'eye', sections: ['eyes', 'brows', 'skin'] },
   { id: 'outfit', label: 'OUTFIT', icon: 'shirt', sections: ['outfit'] },
@@ -67,10 +67,10 @@ const LOCKER_TABS = [
 const MENU_DESC = {
   play: 'Pick a stage, day or dusk, and jump into a 4 v 4 Turf War',
   loadout: 'Choose your weapon: stats, sub and special for every kind',
-  locker: 'Choose your squidkid — tentacles, headgear, eyes, skin and outfit',
+  locker: 'Build your fighter — hair, headgear, face and streetwear',
   settings: 'Controls, video, audio and gameplay options',
   howto: 'The rules in 30 seconds, plus every control',
-  credits: 'The squidkids and code behind INKWAVE',
+  credits: 'The GUERRILLA squad and development team',
 };
 
 const pctFmt = (v) => Math.round(v * 100) + '%';
@@ -87,7 +87,7 @@ const SETTINGS_TABS = [
     { key: 'quality', label: 'Graphics quality', type: 'seg', options: [['low', 'Low'], ['medium', 'Med'], ['high', 'High'], ['ultra', 'Ultra']], help: 'Resolution scale, shadow detail, anti-aliasing and particle counts.' },
     { key: 'fov', label: 'Field of view', type: 'slider', min: 65, max: 100, step: 1, fmt: (v) => Math.round(v) + '°', help: 'Wider shows more of the turf around you.' },
     { key: 'shadows', label: 'Shadows', type: 'toggle', help: 'Soft sun shadows. Turn off for extra speed on older machines.' },
-    { key: 'bloom', label: 'Bloom glow', type: 'toggle', help: 'A soft glow around bright ink and specials.' },
+    { key: 'bloom', label: 'Bloom glow', type: 'toggle', help: 'A soft glow around bright water and specials.' },
     { key: 'showFps', label: 'Show FPS counter', type: 'toggle', help: 'Displays frames per second in the corner during matches.' },
   ] },
   { id: 'audio', label: 'Audio', icon: 'speaker', rows: [
@@ -98,7 +98,7 @@ const SETTINGS_TABS = [
   { id: 'gameplay', label: 'Gameplay', icon: 'swords', rows: [
     { key: 'cameraShake', label: 'Camera shake', type: 'slider', min: 0, max: 1, step: 0.05, fmt: pctFmt, help: 'Screen shake from explosions, slams and hits.' },
     { key: 'rumble', label: 'Vibration', type: 'slider', min: 0, max: 1, step: 0.05, fmt: pctFmt, help: 'Controller rumble for hits, splats, bombs and specials. Only while you play with a controller.' },
-    { key: 'colorblind', label: 'Colorblind-safe inks', type: 'toggle', help: 'Always use high-contrast yellow vs. blue team inks.' },
+    { key: 'colorblind', label: 'Colorblind-safe team colours', type: 'toggle', help: 'Always use high-contrast yellow vs. blue team inks.' },
     { key: 'minimap', label: 'Minimap', type: 'toggle', help: 'Show the turf minimap in the corner during matches.' },
     { key: 'difficulty', label: 'Default bot skill', type: 'seg', options: null, help: 'Starting difficulty for new matches.' },
     { key: 'matchLength', label: 'Default match length', type: 'seg', options: null, help: 'How long each Turf War lasts.' },
@@ -135,7 +135,7 @@ export class Menus {
     this._focusMem = {};
     this._binds = new WeakMap();
     this._modal = null;
-    this._loading = { target: 0, shown: 0, label: 'Mixing the ink…' };
+    this._loading = { target: 0, shown: 0, label: 'Pressurizing water…' };
     this._results = null;
     this._resultsDirty = false;
     this._input = 'kbm';
@@ -1153,7 +1153,7 @@ export class Menus {
     });
   }
 
-  /** Put a live 3D portrait of the player's squidkid into `host` (replacing its fallback squid glyph) when the
+  /** Put a live 3D portrait of the player's fighter into `host` (replacing its fallback squid glyph) when the
    *  showcase can render one (the UI lab can't → the glyph stays). */
   _portraitInto(host, { kind = 'head', size = 128, style = null } = {}) {
     const sc = G.game && G.game.showcase;
