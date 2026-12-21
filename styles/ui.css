@@ -1790,3 +1790,64 @@ circle.iw-ico-cut { fill: var(--cut, #fff); }
 @media (prefers-reduced-motion:reduce) {
   .iw-main--showcase .iw-main__fighter-glow { filter:none; }
 }
+
+
+/* GUERRILLA launch-menu finishing pass: match the splash-art composition without replacing live 3D portraits. */
+.iw-main--showcase .iw-main__logo { z-index: 12; }
+.iw-main--showcase .iw-main__menu { z-index: 13; }
+.iw-main--showcase .iw-main__menu .iw-btn--xl {
+  min-height: clamp(58px, 8.2vh, 88px);
+  border: 2px solid rgba(255,239,160,.8);
+  color: #101a2b;
+  text-shadow: none;
+  box-shadow: 0 8px 0 rgba(117,79,0,.34), 0 14px 34px rgba(255,194,20,.2);
+}
+.iw-main--showcase .iw-main__menu .iw-btn--menu:not(.iw-btn--xl) {
+  min-height: clamp(43px, 5.6vh, 58px);
+  background: linear-gradient(105deg,rgba(7,37,77,.94),rgba(9,72,133,.78));
+  border: 1px solid rgba(107,194,255,.52);
+  box-shadow: 0 5px 16px rgba(0,0,0,.22), inset 0 1px rgba(255,255,255,.1);
+}
+.iw-main--showcase .iw-main__hero { z-index: 1; }
+.iw-main--showcase .iw-main__hero-stage { inset: 13% 0 10%; }
+.iw-main--showcase .iw-main__fighter-art { overflow: visible; }
+.iw-main--showcase .iw-main__fighter-art .iw-portrait,
+.iw-main--showcase .iw-main__fighter-art canvas { overflow: visible; }
+.iw-main--showcase .iw-main__water-badge {
+  position:absolute; z-index:5; right:3.2%; bottom:5.5%;
+  display:flex; align-items:center; gap:.8em; padding:.8em 1.15em;
+  color:#dff8ff; background:linear-gradient(130deg,rgba(4,20,40,.94),rgba(8,48,83,.88));
+  border:1px solid rgba(68,190,255,.7); border-radius:14px;
+  box-shadow:0 10px 30px rgba(0,0,0,.35),inset 0 0 18px rgba(31,156,255,.14);
+  transform:skewX(-5deg); text-shadow:0 2px 8px #001326;
+}
+.iw-main--showcase .iw-main__water-drop {
+  display:grid; place-items:center; width:2.3em; height:2.3em; border-radius:50%;
+  color:#fff; font-size:1.35em; background:radial-gradient(circle at 35% 25%,#bff7ff,#168cff 58%,#0752bd);
+  box-shadow:0 0 18px rgba(34,160,255,.55);
+}
+.iw-main--showcase .iw-main__water-badge b,
+.iw-main--showcase .iw-main__water-badge small { display:block; font-family:'Rubik',sans-serif; font-weight:900; letter-spacing:.08em; }
+.iw-main--showcase .iw-main__water-badge b { color:#72dfff; font-size:1.05em; }
+.iw-main--showcase .iw-main__water-badge small { margin-top:.2em; font-size:.72em; }
+.iw-main--showcase .iw-main__squad-banner {
+  position:absolute; z-index:12; left:3.4%; bottom:3.2%;
+  display:flex; align-items:center; gap:.75em; padding:.75em 1.1em;
+  color:#fff; background:linear-gradient(100deg,rgba(4,15,30,.96),rgba(8,33,57,.82));
+  border-left:4px solid #ffd12e; border-radius:4px 12px 12px 4px;
+  font:900 clamp(11px,1vw,16px)/1 'Rubik',sans-serif; letter-spacing:.06em;
+  box-shadow:0 8px 24px rgba(0,0,0,.28);
+}
+.iw-main--showcase .iw-main__squad-banner span { color:#ffd12e; font-size:1.5em; }
+.iw-main--showcase .iw-main__hero-kicker { color:#e5f5ff; }
+.iw-main--showcase .iw-main__hero-word { text-shadow:0 8px 28px rgba(0,0,0,.35); }
+@media (max-width:900px) {
+  .iw-main--showcase .iw-main__water-badge { right:2%; bottom:15%; transform:scale(.82); transform-origin:right bottom; }
+  .iw-main--showcase .iw-main__squad-banner { bottom:2%; }
+}
+@media (max-width:620px) {
+  .iw-main--showcase .iw-main__menu { top:57%; width:calc(var(--u) * 24); }
+  .iw-main--showcase .iw-main__water-badge { display:none; }
+  .iw-main--showcase .iw-main__squad-banner { left:3%; bottom:1.5%; padding:.55em .75em; font-size:10px; }
+  .iw-main--showcase .iw-main__hero { opacity:.7; }
+}
