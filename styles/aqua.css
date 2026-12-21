@@ -121,11 +121,30 @@
 /* ---- portrait phones: the 16:9 menu re-flowed into one column (game itself plays fine in portrait) ---- */
 @media (orientation:portrait) and (max-aspect-ratio: 4/5) {
   :root { --u: min(2.6vw, 1.7778vh); }
-  .iw-main__logo { left: 50%; transform: translateX(-50%) scale(1.9); transform-origin: top center; top: 28px; }
-  .iw-main__menu { left: 50%; top: 40%; transform: translate(-50%, -50%); width: min(86vw, 380px); gap: 10px; }
-  .iw-main__menu .iw-btn--menu:not(.iw-btn--xl) { height: 46px; font-size: 20px; }
+  .iw-main__logo { left: 50%; transform: translateX(-50%); --u: 4.7vw; top: 22px; }
+  .iw-main__menu { left: 50%; top: 43%; transform: translate(-50%, -50%); width: min(86vw, 380px); gap: 10px; }
+  .iw-main__menu .iw-btn--menu:not(.iw-btn--xl) { height: 52px; font-size: 22px; }
+  .iw-main__menu .iw-btn--xl { font-size: 34px; }
+  .iw-main__menu .iw-btn--xl .iw-btn__sub { font-size: 15px; }
   .iw-main__menu .iw-btn--xl { height: auto; min-height: 76px; margin-bottom: 6px; }
   .iw-main__side { left: 50%; right: auto; transform: translateX(-50%); top: auto; bottom: 14px; width: min(92vw, 400px); gap: 10px; justify-content: flex-end; }
   .iw-main__desc { display: none; }
   .iw-profile__stats div { padding: 6px 8px; }
+}
+
+/* ---- portrait: play / locker / loadout screens re-stacked vertically ---- */
+@media (orientation:portrait) and (max-aspect-ratio: 4/5) {
+  .iw-head { left: 4vw !important; right: 4vw !important; top: 12px !important; }
+  .iw-ss__hero { left: 4vw; right: 4vw; top: 74px; height: 58vw; }
+  .iw-ss__left { left: 4vw; right: 4vw; width: auto; top: calc(74px + 58vw + 16px); gap: 12px; }
+  .iw-ss__list { flex-direction: row; max-height: none; overflow-x: auto; overflow-y: visible; padding: 6px 4px 10px 0; margin-right: 0; gap: 10px; }
+  .iw-ss__list .iw-ticket { flex: none; width: 40vw; height: 22vw; }
+  .iw-ss__match { margin-top: 0; padding: 12px; }
+  .iw-locker__body, .iw-setup__body { left: 4vw; right: 4vw; width: auto; top: 74px; }
+  .iw-lgrids { height: auto; }
+}
+@media (orientation:portrait) and (max-aspect-ratio: 4/5) {
+  .iw-ss__foot { left: 4vw; right: 4vw; top: auto; bottom: 18px; flex-wrap: wrap; gap: 10px; }
+  .iw-ss__foot .iw-btn--start { width: 100%; height: 60px; order: -1; font-size: 24px; }
+  .iw-ss__foot .iw-wchip { height: 50px; }
 }
