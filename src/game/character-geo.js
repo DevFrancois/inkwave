@@ -894,6 +894,27 @@ function addTee(B) {
     const cg = gridGeo(rows, { wrapU: true, outward: (p, out) => { out.set(0, p.y - 0.004, teeZc(TEE_TOP)); }, uv: (i, j) => [i / nC, j / nPsi] });
     B.add(cg, { ex: CS.trim, uv: true, v3: cl(PART.collar, MC.rib), weights: (p) => [['chest', 0.85], ['neck', 0.15]] });
   }
+  // ---- GUERRILLA streetwear hood: soft fabric volume behind the neck, skinned to the upper torso
+  {
+    const hood = superEllipsoid(0.096, 0.112, 0.052, 0.58, 0.62, 20, 14);
+    hood.translate(0, 1.035, -0.126);
+    B.add(hood, {
+      ex: CS.shirt, uv: true, v3: cl(PART.tee, MC.jersey),
+      weights: () => [['chest', 0.72], ['neck', 0.28]],
+    });
+    // Two subtle hoodie cords on the front panel.
+    for (const sx of [-1, 1]) {
+      const cord = sweep([
+        new V3(sx * 0.018, 0.965, 0.078),
+        new V3(sx * 0.021, 0.925, 0.091),
+        new V3(sx * 0.024, 0.865, 0.088),
+      ], { seg: 7, radial: 5, capSteps: 2, radius: () => 0.0021, flat: 0.9 });
+      B.add(cord.geo, {
+        ex: CS.trim, uv: true, v3: cl(PART.collar, MC.rib),
+        weights: () => [['chest', 1]],
+      });
+    }
+  }
   // ---- set-in sleeves with a domed cap and a rolled cuff
   for (const [s, sx] of [['L', 1], ['R', -1]]) {
     const sh = R['uArm' + s], el = R['fArm' + s];
