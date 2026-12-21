@@ -37,6 +37,35 @@ const ZS = 0.8;
 const JACKET = [[0.1, 0.655], [0.112, 0.7], [0.117, 0.78], [0.119, 0.88], [0.112, 0.96], [0.086, 1.015], [0.055, 1.035]];
 const HOOD_B = [[0.094, 0.572], [0.106, 0.62], [0.109, 0.72], [0.109, 0.84], [0.1, 0.95], [0.066, 1.0], [0.04, 1.02]];
 
+/** Merge lofted/lathed pieces into ONE skinned geometry: smooth weights = inverse distance to the bone segments of each piece's chain. */
+export function mergeSkinned(items, rest, bi) {
+  const R = (n) => rest[n];
+  const gs = items.map((it) => ({ g: it.geo.index ? it.geo.toNonIndexed() : it.geo, chain: it.chain }));
+  let n = 0; for (const o of gs) n += o.g.attributes.position.count;
+  const P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3), SI = new Uint16Array(n * 4), SW = new Float32Array(n * 4);
+  const child = { hips: 'spine', spine: 'chest', chest: 'neck', neck: 'head', thighL: 'shinL', shinL: 'footL', thighR: 'shinR', shinR: 'footR', uArmL: 'fArmL', fArmL: 'handL', uArmR: 'fArmR', fArmR: 'handR' };
+  const seg = (b) => { const a = R(b); let e; if (child[b]) e = R(child[b]); else if (b === 'head') e = a.clone().add(new V(0, 0.14, 0)); else if (b.startsWith('foot')) e = new V(a.x, 0.03, a.z + 0.12); else e = a.clone().add(new V(0, -0.08, 0)); return [a, e]; };
+  const segs = {}; for (const it of items) for (const b of it.chain) if (!segs[b]) segs[b] = seg(b);
+  const dseg = (p, [a, e]) => { const ab = e.clone().sub(a), t = Math.max(0, Math.min(1, p.clone().sub(a).dot(ab) / ab.lengthSq())); return p.distanceTo(a.clone().addScaledVector(ab, t)); };
+  let o = 0; const pv = new V();
+  for (const { g, chain } of gs) {
+    P.set(g.attributes.position.array, o * 3); N.set(g.attributes.normal.array, o * 3); C.set(g.attributes.color.array, o * 3);
+    for (let i = 0; i < g.attributes.position.count; i++) {
+      pv.fromBufferAttribute(g.attributes.position, i);
+      let w = chain.map((b) => [b, chain.length === 1 ? 1 : 1 / Math.pow(dseg(pv, segs[b]) + 0.014, 4)]);
+      w.sort((a, b) => b[1] - a[1]); w = w.slice(0, 4); const sum = w.reduce((s, q) => s + q[1], 0);
+      for (let k = 0; k < 4; k++) { SI[(o + i) * 4 + k] = w[k] ? bi[w[k][0]] : 0; SW[(o + i) * 4 + k] = w[k] ? w[k][1] / sum : 0; }
+    }
+    o += g.attributes.position.count;
+  }
+  const body = new THREE.BufferGeometry();
+  body.setAttribute('position', new THREE.BufferAttribute(P, 3)); body.setAttribute('normal', new THREE.BufferAttribute(N, 3)); body.setAttribute('color', new THREE.BufferAttribute(C, 3));
+  body.setAttribute('skinIndex', new THREE.BufferAttribute(SI, 4)); body.setAttribute('skinWeight', new THREE.BufferAttribute(SW, 4));
+
+  return body;
+}
+export { paint, ell, lathe, curveTube, loft, interp };
+
 /** rest = Character.rest (bone name → Vector3), bi = BONE_INDEX. Returns { body: skinned geometry, patches: [{bone, geo, mat}] }. */
 export function buildNico(rest, bi) {
   const items = [];                                   // { geo, chain }
@@ -107,28 +136,7 @@ export function buildNico(rest, bi) {
     for (let k = 0; k < 3; k++) add(['shin' + S, 'foot' + S], curveTube([[bx - 0.03, 0.11 + k * 0.016, 0.012 + k * 0.012], [bx, 0.122 + k * 0.016, 0.03 + k * 0.012], [bx + 0.03, 0.11 + k * 0.016, 0.012 + k * 0.012]], 0.0048, LACE, 10));
   }
 
-  // ---------------- merge + smooth skin weights (inverse distance to the bone segments of each piece's own chain)
-  const gs = items.map((it) => ({ g: it.geo.index ? it.geo.toNonIndexed() : it.geo, chain: it.chain }));
-  let n = 0; for (const o of gs) n += o.g.attributes.position.count;
-  const P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 3), SI = new Uint16Array(n * 4), SW = new Float32Array(n * 4);
-  const child = { hips: 'spine', spine: 'chest', chest: 'neck', neck: 'head', thighL: 'shinL', shinL: 'footL', thighR: 'shinR', shinR: 'footR', uArmL: 'fArmL', fArmL: 'handL', uArmR: 'fArmR', fArmR: 'handR' };
-  const seg = (b) => { const a = R(b); let e; if (child[b]) e = R(child[b]); else if (b === 'head') e = a.clone().add(new V(0, 0.14, 0)); else if (b.startsWith('foot')) e = new V(a.x, 0.03, a.z + 0.12); else e = a.clone().add(new V(0, -0.08, 0)); return [a, e]; };
-  const segs = {}; for (const it of items) for (const b of it.chain) if (!segs[b]) segs[b] = seg(b);
-  const dseg = (p, [a, e]) => { const ab = e.clone().sub(a), t = Math.max(0, Math.min(1, p.clone().sub(a).dot(ab) / ab.lengthSq())); return p.distanceTo(a.clone().addScaledVector(ab, t)); };
-  let o = 0; const pv = new V();
-  for (const { g, chain } of gs) {
-    P.set(g.attributes.position.array, o * 3); N.set(g.attributes.normal.array, o * 3); C.set(g.attributes.color.array, o * 3);
-    for (let i = 0; i < g.attributes.position.count; i++) {
-      pv.fromBufferAttribute(g.attributes.position, i);
-      let w = chain.map((b) => [b, chain.length === 1 ? 1 : 1 / Math.pow(dseg(pv, segs[b]) + 0.014, 4)]);
-      w.sort((a, b) => b[1] - a[1]); w = w.slice(0, 4); const sum = w.reduce((s, q) => s + q[1], 0);
-      for (let k = 0; k < 4; k++) { SI[(o + i) * 4 + k] = w[k] ? bi[w[k][0]] : 0; SW[(o + i) * 4 + k] = w[k] ? w[k][1] / sum : 0; }
-    }
-    o += g.attributes.position.count;
-  }
-  const body = new THREE.BufferGeometry();
-  body.setAttribute('position', new THREE.BufferAttribute(P, 3)); body.setAttribute('normal', new THREE.BufferAttribute(N, 3)); body.setAttribute('color', new THREE.BufferAttribute(C, 3));
-  body.setAttribute('skinIndex', new THREE.BufferAttribute(SI, 4)); body.setAttribute('skinWeight', new THREE.BufferAttribute(SW, 4));
+  const body = mergeSkinned(items, rest, bi);
 
   // ---------------- projected texture patches taken from the reference render (face + jacket front)
   const loader = new THREE.TextureLoader();

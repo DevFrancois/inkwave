@@ -70,6 +70,12 @@ export const BROW_NAMES = ['Classic', 'Bold', 'Arched', 'Straight'];
 
 // ---- named full looks ("characters") the locker can offer one-click -----------------------------------------------
 export const PRESETS = [
+  { id: 'onyx', art: 'assets/art/chars/onyx.jpg', name: 'Onyx', blurb: 'Black bear hoodie. Soft, round and hard to catch.', style: { glb: 8, kid: 'onyx', hair: 8, hairCol: 0, skin: 1, outfit: 0, eyes: 0, hat: 0, brows: 2 } },
+  { id: 'nyx', art: 'assets/art/chars/nyx.jpg', name: 'Nyx', blurb: 'Black cat hood with pink paws.', style: { glb: 8, kid: 'nyx', hair: 8, hairCol: 0, skin: 1, outfit: 0, eyes: 0, hat: 0, brows: 2 } },
+  { id: 'ember', art: 'assets/art/chars/ember.jpg', name: 'Ember', blurb: 'Red bunny suit, always first to the fight.', style: { glb: 8, kid: 'ember', hair: 8, hairCol: 0, skin: 1, outfit: 0, eyes: 0, hat: 0, brows: 2 } },
+  { id: 'frost', art: 'assets/art/chars/frost.jpg', name: 'Frost', blurb: 'White bear with ice-blue paws.', style: { glb: 8, kid: 'frost', hair: 8, hairCol: 0, skin: 1, outfit: 0, eyes: 0, hat: 0, brows: 2 } },
+  { id: 'sky', art: 'assets/art/chars/sky.jpg', name: 'Sky', blurb: 'Blue pup with floppy ears and golden paws.', style: { glb: 8, kid: 'sky', hair: 8, hairCol: 0, skin: 1, outfit: 0, eyes: 0, hat: 0, brows: 2 } },
+  { id: 'violet', art: 'assets/art/chars/violet.jpg', name: 'Violet', blurb: 'Purple cat with dark paws.', style: { glb: 8, kid: 'violet', hair: 8, hairCol: 0, skin: 1, outfit: 0, eyes: 0, hat: 0, brows: 2 } },
   { id: 'raven', art: 'assets/art/chars/raven.jpg', name: 'Raven', blurb: 'Cap, headphones and a black jacket. Quiet and fast.', style: { glb: 7, hair: 8, hairCol: 1, skin: 1, outfit: 0, eyes: 0, hat: 1, acc: 'phones', accCol: '#2b5cff', brows: 2 } },
   { id: 'cash', art: 'assets/art/chars/cash.jpg', name: 'Cash', blurb: 'Curly top, dark shades, grey hoodie.', style: { glb: 1, hood: true, hair: 9, hairCol: 0, skin: 7, outfit: 2, eyes: 1, hat: 0, acc: 'shades', brows: 1 } },
   { id: 'pixie', art: 'assets/art/chars/pixie.jpg', name: 'Pixie', blurb: 'Blonde ponytail, sunglasses, always in front.', style: { glb: 2, hood: true, hair: 10, hairCol: 4, skin: 4, outfit: 1, eyes: 4, hat: 0, acc: 'shades', brows: 2 } },
@@ -89,7 +95,7 @@ export function resolveStyle(st = {}, seed = 0) {
   const hat = wrap(st.hat ?? 0, HATS.length);
   const brows = wrap(st.brows ?? 0, BROWS.length);
   const hairCol = wrap(st.hairCol ?? (hair * 3 + skin * 5 + (seed >> 4)) % HAIR_COLORS.length, HAIR_COLORS.length);
-  const glb = st.glb === -1 ? -1 : st.glb === 7 ? 7 : wrap(st.glb ?? (seed >> 2) % 7, 7);   // GUERRILLA: 0..6 = the GLB kids, -1 = old procedural body
+  const glb = st.glb === -1 ? -1 : st.glb === 7 ? 7 : st.glb === 8 ? 8 : wrap(st.glb ?? (seed >> 2) % 7, 7);   // GUERRILLA: 0..6 = the GLB kids, -1 = old procedural body
   return { ...st, hair, skin, outfit, eyes, hat, brows, hairCol, glb };
 }
 

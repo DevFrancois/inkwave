@@ -33,6 +33,7 @@ import { getWeaponDef, getSubDef, FIST_OFFSET, GRIP_HOLE_L, WEAPON_KINDS, makeLa
 // (the catalog lives in character-style.js — owned by the appearance stream; re-exported here for older importers)
 import * as STYLE from './character-style.js';
 import { getGlbKid, loadGlbKids, glbKidMaterial, smoothKidMaterial } from './glb-kids.js';
+import { buildCartoonKid, CARTOON_KIDS, PLUSH_KIDS } from './kid-cartoon.js';
 import { buildNico } from './kid-nico.js';
 const { SKIN_TONES, OUTFITS, IRIS, HAIR_STYLES, resolveStyle } = STYLE;
 export { SKIN_TONES, OUTFITS, IRIS, HAIR_STYLES };
@@ -795,13 +796,20 @@ export class Character {
   /** GUERRILLA: swap the procedural body for the rigid GLB kid (assets/models/personajes.glb) riding on the same bones. */
   _applyGlb() {
     const gi = this.style.glb; if (gi == null || gi < 0 || this._glbDone) return;
-    if (gi === 7) {   // Nico: one continuous skinned body + two projected texture patches, built from this rig's rest pose
+    if (gi === 7 || gi === 8) {   // Nico / cartoon kids: one continuous skinned body + two projected texture patches, built from this rig's rest pose
       this._glbDone = true;
       for (const k in this.meshes) this.meshes[k].visible = false;
       for (const g of this._gear || []) g.visible = false;
-      this.model.scale.setScalar(1.12);
-      this.bones.head.scale.setScalar(this.style.glbHead ?? 1.3);
-      const nk = buildNico(this.rest, BONE_INDEX);
+      const kidSpec = gi === 8 ? (typeof this.style.kid === 'string' ? (CARTOON_KIDS[this.style.kid] || PLUSH_KIDS[this.style.kid]) : this.style.kid) : null;
+      if (kidSpec?.plush) {   // plush: squat body (model squashed in height), head kept round by counter-scaling the head bone
+        const ph = this.style.plushH ?? 0.52, hs = this.style.glbHead ?? 2.0;
+        this.model.scale.set(1.1, 1.1 * ph, 1.1);
+        this.bones.head.scale.set(hs, hs / ph, hs);
+      } else {
+        this.model.scale.setScalar(1.12);
+        this.bones.head.scale.setScalar(this.style.glbHead ?? (gi === 8 ? 1.12 : 1.3));
+      }
+      const nk = gi === 8 ? buildCartoonKid(this.rest, BONE_INDEX, kidSpec) : buildNico(this.rest, BONE_INDEX);
       const sm = new THREE.SkinnedMesh(nk.body, smoothKidMaterial); sm.bind(this.skeleton, IDENT);
       sm.castShadow = true; sm.receiveShadow = true; sm.frustumCulled = false; sm.name = 'nico_body'; this.kid.add(sm);
       this.glbParts = [sm];
