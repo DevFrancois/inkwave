@@ -20,8 +20,8 @@
   --fs-s: max(12px, calc(var(--u) * .95));
   --fs-m: max(13.5px, calc(var(--u) * 1.1));
   --fs-l: max(16px, calc(var(--u) * 1.4));
-  --a: #ff8a14; --a-rgb: 255,138,20; --a-dark: #b8620f; --a-deep: #6a3a12; --a-light: #ffc48a; --a-ink: #15121c;
-  --b: #2f5bff; --b-rgb: 47,91,255; --b-dark: #2442b4; --b-deep: #1d2766; --b-light: #98b0ff; --b-ink: #ffffff;
+  --a: #2478ff; --a-rgb: 36,120,255; --a-dark: #1550bd; --a-deep: #102c65; --a-light: #83c9ff; --a-ink: #ffffff;
+  --b: #ffd12e; --b-rgb: 255,209,46; --b-dark: #b88b08; --b-deep: #624a08; --b-light: #ffeb91; --b-ink: #151923;
   position: absolute; inset: 0;
   font-family: 'Rubik', system-ui, sans-serif; font-weight: 500;
   color: #fff; line-height: 1.2;
@@ -311,6 +311,36 @@
 .iw-title.is-go .iw-title__presstext { animation: iw-go-flash .3s steps(2) 2, iw-press-pulse 1.5s ease-in-out infinite; color: var(--a); }
 @keyframes iw-go-flash { 50% { opacity: .2; } }
 .iw-title .iw-corner--bl b { font-family: 'Titan One', sans-serif; font-weight: 400; letter-spacing: .06em; }
+
+/* GUERRILLA water identity: blue current + signal yellow, with no paint-drip logo treatment. */
+.iw-logo__watermark { position:absolute; z-index:-1; left:50%; top:58%; width:6.1em; overflow:visible; transform:translate(-50%,-50%); opacity:.96; }
+.iw-logo__wave-shadow { fill:none; stroke:rgba(4,13,28,.72); stroke-width:27; stroke-linecap:round; }
+.iw-logo__wave { fill:none; stroke:url(#gw-water); stroke-width:17; stroke-linecap:round; filter:drop-shadow(0 5px 8px rgba(20,130,255,.35)); }
+.iw-logo__wave--fine { stroke:#9deaff; stroke-width:5; opacity:.9; }
+.iw-logo__wave--gold { stroke:#ffd12e; stroke-width:6; opacity:.95; }
+.iw-logo__drop { fill:url(#gw-water); stroke:#e8faff; stroke-width:3; filter:drop-shadow(0 5px 8px rgba(36,120,255,.35)); }
+.iw-logo__bubble { fill:none; stroke:#bceeff; stroke-width:4; opacity:.85; }
+.iw-logo__sub span { background:#ffd12e; color:#151923; box-shadow:0 0 0 .09em var(--k),0 .14em 0 .09em var(--k); }
+.iw-main--showcase { background:
+  radial-gradient(ellipse 52% 76% at 70% 56%,rgba(36,120,255,.28),transparent 72%),
+  radial-gradient(ellipse 28% 38% at 83% 24%,rgba(255,209,46,.16),transparent 74%),
+  linear-gradient(115deg,#091321 0%,#10243a 50%,#0a1422 100%); }
+.iw-main--showcase .iw-main__hero-ring--one { border-color:rgba(75,177,255,.28); }
+.iw-main--showcase .iw-main__hero-ring--two { border-color:rgba(255,209,46,.22); }
+.iw-main__fighter-glow { background:radial-gradient(circle,rgba(36,120,255,.42),transparent 68%); }
+.iw-main__fighter-role { color:#ffd12e; }
+.iw-main__hero-foot span:first-child { color:#8bd0ff; }
+.iw-main--showcase .iw-main__menu .iw-btn--xl { background:linear-gradient(180deg,#fff09a 0%,#ffd12e 58%,#e9ad00 100%); }
+.iw-main--showcase .iw-main__menu .iw-btn--menu:not(.iw-btn--xl):hover,
+.iw-main--showcase .iw-main__menu .iw-btn--menu:not(.iw-btn--xl).is-focus { border-color:rgba(255,209,46,.68); box-shadow:0 0 0 2px rgba(255,209,46,.12),0 8px 24px rgba(0,0,0,.28); }
+.iw-main--showcase .iw-profile,.iw-main--showcase .iw-kitcard { border:1px solid rgba(125,195,255,.2); }
+.iw-main__hero-kicker { text-shadow:0 2px 14px rgba(0,0,0,.5); }
+.iw-main__hero-word b { color:rgba(255,209,46,.18); }
+@media (max-width:620px) {
+  .iw-main--showcase .iw-main__hero { opacity:.42; }
+  .iw-main--showcase .iw-main__menu { z-index:9; }
+  .iw-main--showcase .iw-main__side { z-index:8; }
+}
 
 /* ------------------------------------------------------------------ MAIN */
 .iw-main__logo { position: absolute; left: calc(var(--u) * 3.4); top: calc(var(--u) * 2.6); }
