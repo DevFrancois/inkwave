@@ -140,10 +140,11 @@ export const INK_COLOR = /* glsl */`
     float s = clamp((amt - 0.5) * 1.7, 0.0, 1.0);
     float hs = 1.0 - (1.0 - s) * (1.0 - s);
     gInkS = hs;
-    float thick = (wallF ? 0.6 : 1.0) * (1.0 + 0.5 * fresh);
+    // A shallow water film follows the surface instead of building a raised, paint-like puddle.
+    float thick = (wallF ? 0.28 : 0.42) * (1.0 + 0.18 * fresh);
     gInkKeep = wallF ? 0.32 * (1.0 - 0.5 * fresh) : 0.0;
     vec2 gradA = vec2(gX.a, gY.a);
-    gInkD = gradA * 2.0 * (1.0 - s) * 1.7 * 1.9 * gInk * thick;
+    gInkD = gradA * 2.0 * (1.0 - s) * 1.7 * 1.25 * gInk * thick;
     // where the two teams' inks meet: the newer (wetter) ink rides over the older one on a rounded lip; two inks of
     // the same age meet in a soft crease between their rounded edges
     vec2 gT = (vec2(gX.r, gY.r) - tRaw * gradA) * ia;       // d(team share) per texel
@@ -182,8 +183,9 @@ export const INK_COLOR = /* glsl */`
       // walls: the water edge clings to the surface with a thin damp halo
       base *= mix(vec3(1.0), team * 0.35 + 0.5, halo * 0.55);
     }
-    // Keep the arena material visible through the coloured water instead of painting an opaque pigment layer.
-    vec3 waterBody = mix(base, gInkCol, 0.78);
+    // Thin, dyed water: retain most of the underlying concrete / metal / timber texture.
+    // The clearcoat and animated ripples provide the wet read; colour is a translucent water volume, not opaque paint.
+    vec3 waterBody = mix(base, gInkCol, 0.42);
     base = mix(base, waterBody, gInk);
   }`;
 
