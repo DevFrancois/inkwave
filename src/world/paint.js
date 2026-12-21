@@ -39,9 +39,9 @@ const DRIP_REACH = 3.9;
 // Main-blob outline: organic lobes + two narrow "fingers" thrown out by the impact. The GPU splat shader evaluates the
 // identical function (wob), so the gameplay grid and the rendered ink agree on the edge.
 export function blobWobble(ang, seed) {
-  return 1 + 0.12 * Math.sin(3 * ang + seed * 6.2831) + 0.08 * Math.sin(5 * ang + seed * 17.0) +
-    0.05 * Math.sin(7 * ang + seed * 41.0) + 0.03 * Math.sin(11 * ang + seed * 73.0) + 0.018 * Math.sin(17 * ang + seed * 29.0) +
-    0.17 * Math.pow(Math.max(Math.cos(ang - seed * 37.7), 0), 28) + 0.12 * Math.pow(Math.max(Math.cos(ang - seed * 53.3 - 2.1), 0), 36);
+  return 1 + 0.055 * Math.sin(3 * ang + seed * 6.2831) + 0.035 * Math.sin(5 * ang + seed * 17.0) +
+    0.022 * Math.sin(7 * ang + seed * 41.0) + 0.012 * Math.sin(11 * ang + seed * 73.0) + 0.006 * Math.sin(17 * ang + seed * 29.0) +
+    0.075 * Math.pow(Math.max(Math.cos(ang - seed * 37.7), 0), 28) + 0.05 * Math.pow(Math.max(Math.cos(ang - seed * 53.3 - 2.1), 0), 36);
 }
 const WOB_MAX = 1.5;   // upper bound of blobWobble (reach of the CPU cell loop)
 // roller band segment (face space, along = roll direction): half length / half width / corner rounding, × radius
@@ -70,9 +70,9 @@ varying vec3 vStretch;   // travel direction in face space, smear amount (0 = no
 varying vec4 vGrow;      // x: age / spread time (runs on past 1) · y: drip progress 0..1 · z: 1 = drips only
 float hsh(float n) { return fract(sin(n) * 43758.5453123); }
 float wob(float a, float s) {
-  return 1.0 + 0.12 * sin(3.0 * a + s * 6.2831) + 0.08 * sin(5.0 * a + s * 17.0) + 0.05 * sin(7.0 * a + s * 41.0)
-    + 0.03 * sin(11.0 * a + s * 73.0) + 0.018 * sin(17.0 * a + s * 29.0)
-    + 0.17 * pow(max(cos(a - s * 37.7), 0.0), 28.0) + 0.12 * pow(max(cos(a - s * 53.3 - 2.1), 0.0), 36.0);
+  return 1.0 + 0.055 * sin(3.0 * a + s * 6.2831) + 0.035 * sin(5.0 * a + s * 17.0) + 0.022 * sin(7.0 * a + s * 41.0)
+    + 0.012 * sin(11.0 * a + s * 73.0) + 0.006 * sin(17.0 * a + s * 29.0)
+    + 0.075 * pow(max(cos(a - s * 37.7), 0.0), 28.0) + 0.05 * pow(max(cos(a - s * 53.3 - 2.1), 0.0), 36.0);
 }
 float smin(float a, float b, float k) { float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0); return mix(b, a, h) - k * h * (1.0 - h); }
 // thin tapered ray from a (radius ra) to b (radius rb)
@@ -124,7 +124,7 @@ void main() {
       vec2 dq = abs(q) - vec2(r * ${BAND_L} * grow, r * ${BAND_W} + wv);
       sd = length(max(dq, 0.0)) + min(max(dq.x, dq.y), 0.0) - r * ${BAND_R};
     } else if (kind > 6.5) {
-      sd = length(p) - r * grow * (1.0 + 0.12 * sin(3.0 * atan(p.y, p.x) + seed * 20.0));
+      sd = length(p) - r * grow * (1.0 + 0.055 * sin(3.0 * atan(p.y, p.x) + seed * 20.0));
     } else {
       sd = length(p) - r * grow * wob(atan(p.y, p.x), seed);
     }
@@ -141,8 +141,8 @@ void main() {
       float a = sa > 0.0 ? dirAng + (h1 - 0.5) * spread : (fk + 0.35 + 0.6 * h1) / ks.x * 6.2831 + seed * 6.2831;
       vec2 u = vec2(cos(a), sin(a));
       float edge = r * grow * wob(a, seed);
-      float len = r * (0.07 + (big ? 0.5 : 0.4) * h2 * h2 * h2) * tsp;
-      float wB = r * (0.055 + 0.06 * h3);
+      float len = r * (0.035 + (big ? 0.28 : 0.22) * h2 * h2 * h2) * tsp;
+      float wB = r * (0.025 + 0.032 * h3);
       float tipR = max(r * (0.012 + 0.012 * h3), tx * 0.45);
       vec2 tip = u * (edge + len) + vec2(-u.y, u.x) * len * 0.18 * (h1 - 0.5);
       float ray = min(sdRay(p, u * edge * 0.72, tip, wB, tipR), length(p - tip) - tipR * (1.6 + 1.4 * h2));
@@ -161,7 +161,7 @@ void main() {
       vec2 u = vec2(cos(a2), sin(a2));
       if (isWall > 0.5) u = normalize(mix(u, vec2(0.0, -1.0), 0.32));
       float dist = r * (1.1 + (big ? 1.05 : 0.8) * h2 * h2);
-      float rad = r * (0.028 + 0.085 * h3) * fall * (1.0 - 0.4 * h2) * (big ? 0.8 : 1.0) * land;
+      float rad = r * (0.02 + 0.055 * h3) * fall * (1.0 - 0.4 * h2) * (big ? 0.8 : 1.0) * land;
       vec2 q = p - u * dist;
       float el = 1.0 + (0.5 + 1.6 * sa) * h2;
       q -= u * dot(q, u) * (1.0 - 1.0 / el);
