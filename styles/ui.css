@@ -45,8 +45,8 @@
 }
 
 /* ------------------------------------------------------------------ layers */
-.iw-ui { z-index: 20; pointer-events: none; }
-.iw-ui.is-active { pointer-events: auto; }
+.iw-ui { z-index: 20; pointer-events: none; visibility: hidden; }
+.iw-ui.is-active { pointer-events: auto; visibility: visible; }
 .iw-ui__layer { position: absolute; inset: 0; }
 .iw-screen { position: absolute; inset: 0; overflow: hidden; }
 .iw-hud { z-index: 10; pointer-events: none; transition: opacity .35s var(--out), visibility 0s linear 0s; }
