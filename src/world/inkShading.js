@@ -123,7 +123,11 @@ export const INK_COLOR = /* glsl */`
     float wT = clamp(fwidth(tRaw) * 0.75, 0.012, 0.2);
     float tm = smoothstep(0.5 - wT, 0.5 + wT, tRaw);
     float wet = clamp(pnt.g * ia, 0.0, 1.0);
-    float fresh = smoothstep(0.3, 0.97, wet);               // visibly wet for ≈ 4 s after landing
+    // water, not paint: the film recedes as its wetness runs out (≈ 11 s after landing) and the floor shows through again
+    float life = smoothstep(0.02, 0.32, wet);
+    gInk *= life;
+    amt *= life;
+    float fresh = smoothstep(0.3, 0.97, wet);               // visibly wet for ≈ 8 s after landing
     gFresh = fresh * gInk;
     float tone = clamp(pnt.b * ia, 0.0, 1.0);
     bool wallF = abs(vWNorm.y) < 0.5;
