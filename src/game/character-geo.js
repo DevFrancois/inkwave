@@ -917,13 +917,13 @@ function addTee(B) {
       const pocket = superEllipsoid(0.047, 0.044, 0.009, 0.22, 0.28, 12, 8);
       pocket.translate(sx * 0.067, 0.785, 0.087);
       B.add(pocket, {
-        ex: CS.trim, uv: true, v3: cl(PART.pocket, MC.rib),
+        ex: CS.trim, uv: true, v3: cl(PART.strap, MC.rib),
         weights: () => [['spine', 0.72], ['chest', 0.28]],
       });
       const flap = superEllipsoid(0.043, 0.012, 0.004, 0.18, 0.2, 10, 5);
       flap.translate(sx * 0.067, 0.808, 0.094);
       B.add(flap, {
-        ex: CS.strap, uv: true, v3: cl(PART.trim, MC.rib),
+        ex: CS.strap, uv: true, v3: cl(PART.strap, MC.rib),
         weights: () => [['spine', 0.72], ['chest', 0.28]],
       });
       const seam = sweep([
@@ -932,7 +932,7 @@ function addTee(B) {
         frontPoint(sx * 0.105, 0.835, 0.004),
       ], { seg: 8, radial: 4, capSteps: 1, radius: () => 0.0015, flat: 0.8 });
       B.add(seam.geo, {
-        ex: CS.strap, uv: true, v3: cl(PART.trim, MC.rib),
+        ex: CS.strap, uv: true, v3: cl(PART.strap, MC.rib),
         weights: () => [['chest', 1]],
       });
     }
