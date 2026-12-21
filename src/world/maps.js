@@ -284,4 +284,68 @@ export const HALYARD = {
   },
 };
 
-export const MAP_LAYOUTS = { tidewater: TIDEWATER, kelpline: KELPLINE, halyard: HALYARD };
+
+// ---- Cartagena: walled colonial city (Colombia). Second floor = the wall walk + balcony houses; tunnels = the clock-tower
+// gate and an arched passage under a house. Palette: Caribbean colonial façades.
+const G_ = { cobble: '#d8b98a', wall: '#e8d2a6', wallTop: '#cfae78', yellow: '#f5c84a', pink: '#ee6f9c', teal: '#2bb3a6', orange: '#ee8a3c',
+  blue: '#3a8fd0', cream: '#f8ebc8', brick: '#c9694a', wood: '#a8683a', spawn: '#f4e2c0', planter: '#cf7a45', stone: '#d9bd90' };
+export const CARTAGENA = {
+  id: 'cartagena',
+  bounds: { minX: -25, maxX: 25, minZ: -44, maxZ: 44 },
+  spawnPads: [[0, 2.2, -39.2], [0, 2.2, 39.2]],
+  spawnBarrier: 4.2,
+  single: [
+    // cobbled city floor
+    B(-25, 25, -1.2, 0, -44, 44, { color: G_.cobble, pattern: PATTERN.pavers }),
+    // low sea parapets on both long sides
+    B(-25, -24.4, 0, 1.05, -43.4, 43.4, { color: G_.wall, pattern: PATTERN.concrete }),
+    B(24.4, 25, 0, 1.05, -43.4, 43.4, { color: G_.wall, pattern: PATTERN.concrete }),
+    // THE WALL across the middle (walkable top at y = 4, "la muralla") with a tunnel gate in the centre
+    B(-25, -6, 0, 4.0, -2.2, 2.2, { color: G_.wall, pattern: PATTERN.brick, mural: [{ n: [0, 0, 1], id: 1 }, { n: [0, 0, -1], id: 1 }] }),
+    B(6, 25, 0, 4.0, -2.2, 2.2, { color: G_.wall, pattern: PATTERN.brick, mural: [{ n: [0, 0, 1], id: 1 }, { n: [0, 0, -1], id: 1 }] }),
+    B(-6, 6, 3.0, 4.0, -2.2, 2.2, { color: G_.wallTop, pattern: PATTERN.stonestep }),            // gate lintel (tunnel 3 m high)
+    // clock tower (Torre del Reloj) standing on the gate
+    B(-1.8, 1.8, 4.0, 8.0, -1.6, 1.6, { color: G_.yellow, pattern: PATTERN.render, mural: [{ n: [0, 0, 1], id: 2 }, { n: [0, 0, -1], id: 2 }] }),
+    B(-2.2, 2.2, 8.0, 8.5, -2.0, 2.0, { color: G_.brick, pattern: PATTERN.plain }),
+    // wall-walk parapets (cover on the second floor)
+    B(-25, -6, 4.0, 4.7, -2.2, -1.6, { color: G_.wallTop, pattern: PATTERN.concrete }),
+    B(6, 25, 4.0, 4.7, 1.6, 2.2, { color: G_.wallTop, pattern: PATTERN.concrete }),
+  ],
+  half: [
+    // ---- Alpha spawn deck
+    B(-9, 9, 0, 2.2, -43.4, -35, { color: G_.spawn, pattern: PATTERN.spawn }),
+    B(-25, 25, 0, 3.6, -44, -43.4, { color: G_.pink, pattern: PATTERN.plain, mural: [{ n: [0, 0, 1], id: 0 }] }),
+    R([-16, 0, -39.2], [-9, 2.2, -39.2], 4.2, { color: G_.stone, pattern: PATTERN.stonestep }),
+    R([16, 0, -39.2], [9, 2.2, -39.2], 4.2, { color: G_.stone, pattern: PATTERN.stonestep }),
+    B(-9, -6.2, 2.2, 3.0, -35.6, -35, { color: G_.cream, pattern: PATTERN.plain }),
+    B(6.2, 9, 2.2, 3.0, -35.6, -35, { color: G_.cream, pattern: PATTERN.plain }),
+
+    // ---- balcony house (right): flat roof terrace = second floor, stair up from the plaza
+    B(11, 22, 0, 3.0, -31, -21, { color: G_.orange, pattern: PATTERN.render, mural: [{ n: [-1, 0, 0], id: 2 }] }),
+    B(11, 22, 3.0, 3.7, -31, -30.5, { color: G_.cream, pattern: PATTERN.plain }),
+    B(21.5, 22, 3.0, 3.7, -31, -21, { color: G_.cream, pattern: PATTERN.plain }),
+    R([6, 0, -25.5], [11, 3.0, -25.5], 3.0, { color: G_.stone, pattern: PATTERN.treads }),
+    // ---- arched passage house (left): two walls + lid, tunnel 2.2 m high, roof walkable
+    B(-23, -21.8, 0, 3.0, -17, -9, { color: G_.teal, pattern: PATTERN.render }),
+    B(-15.2, -14, 0, 3.0, -17, -9, { color: G_.teal, pattern: PATTERN.render }),
+    B(-23, -14, 2.2, 3.0, -17, -9, { color: G_.blue, pattern: PATTERN.render }),
+    R([-18.5, 0, -22], [-18.5, 3.0, -17], 3.4, { color: G_.stone, pattern: PATTERN.treads }),
+    // ---- ramp up to the wall walk (Alpha side) and low walls for cover
+    R([14, 0, -12], [14, 4.0, -2.2], 3.6, { color: G_.stone, pattern: PATTERN.treads }),
+    B(-4, -1.2, 0, 0.95, -19, -18.2, { color: G_.wall, pattern: PATTERN.concrete }),
+    B(1.2, 4, 0, 0.95, -13, -12.2, { color: G_.wall, pattern: PATTERN.concrete }),
+    // fountain plaza: round-ish planter block in the middle of Alpha's half
+    B(-3, 3, 0, 0.9, -27, -23, { color: G_.planter, pattern: PATTERN.planter, tag: 'planter' }),
+    B(-12, -9, 0, 1.4, -30, -27, { color: G_.yellow, pattern: PATTERN.render }),
+    // vendor carts (cover)
+    B(-8, -6, 0, 1.1, -8, -5, { color: G_.pink, pattern: PATTERN.render }),
+    B(3, 6, 0, 1.1, -7, -4.4, { color: G_.blue, pattern: PATTERN.render }),
+  ],
+  decor: {
+    lamps: [[-23.8, -30], [23.8, -22], [-23.8, -8], [23.8, -8], [-8, -34.5], [8, -34.5]],
+    palms: [[-7, -22], [8, -18], [-20, -28], [18, -9], [-13, -4.5]],
+    flags: [[-8.2, 2.2, -42.6], [8.2, 2.2, -42.6]],
+  },
+};
+
+export const MAP_LAYOUTS = { tidewater: TIDEWATER, kelpline: KELPLINE, halyard: HALYARD, cartagena: CARTAGENA };
