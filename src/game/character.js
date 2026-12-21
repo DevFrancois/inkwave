@@ -803,7 +803,7 @@ export class Character {
       const kidSpec = gi === 8 ? (typeof this.style.kid === 'string' ? (CARTOON_KIDS[this.style.kid] || PLUSH_KIDS[this.style.kid]) : this.style.kid) : null;
       if (kidSpec?.plush) {   // plush: squat body (model squashed in height), head kept round by counter-scaling the head bone
         const ph = this.style.plushH ?? 0.66, hs = this.style.glbHead ?? 2.0;
-        this.model.scale.set(1.1, 1.1 * ph, 1.1);
+        this.model.scale.set(1.1, 1.1 * ph, 1.1); this._plushBody = true;
         this.bones.head.scale.set(hs, hs / ph, hs);
       } else {
         this.model.scale.setScalar(1.12);
@@ -1400,7 +1400,7 @@ export class Character {
       P[SPINE + 2] -= 0.07 * lat; P[CHEST + 2] -= 0.04 * lat; P[HIPS + 2] -= 0.03 * lat;
       // every footfall: a little squash on the compression, a stretch through the flight; a nod that the stabilised
       // head mostly soaks up
-      const sq2 = 0.024 * c2 * rn * gw;
+      const sq2 = (this._plushBody ? 0 : 0.024) * c2 * rn * gw;
       P[SQY] *= 1 - sq2; P[SQXZ] *= 1 + sq2 * 0.45;
       P[HEAD] -= 0.03 * c2 * rn * gw; P[NECK] += 0.02 * c2 * rn * gw;
     }
@@ -1426,7 +1426,7 @@ export class Character {
     const pelY = spr(sp, S_PELY, 0, 3.4, 0.42, dt);
     P[HIPS_P + 1] += clamp(pelY, -0.2, 0.08);
     const sq = spr(sp, S_SQ, 0, 4.8, 0.34, dt);
-    P[SQY] *= 1 + clamp(sq, -0.22, 0.16); P[SQXZ] *= 1 - clamp(sq, -0.22, 0.16) * 0.5;
+    P[SQY] *= 1 + clamp(sq, -0.22, 0.16) * (this._plushBody ? 0.2 : 1); P[SQXZ] *= 1 - clamp(sq, -0.22, 0.16) * (this._plushBody ? 0.2 : 1) * 0.5;
     const hp = spr(sp, S_HITP, 0, 3.4, 0.38, dt), hrl = spr(sp, S_HITR, 0, 3.4, 0.38, dt), hy = spr(sp, S_HITY, 0, 3.4, 0.42, dt);
     P[SPINE] += hp * 0.5; P[CHEST] += hp * 0.6; P[HIPS] += hp * 0.2;
     P[SPINE + 2] += hrl * 0.5; P[CHEST + 2] += hrl * 0.5;

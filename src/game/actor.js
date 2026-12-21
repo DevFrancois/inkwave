@@ -197,9 +197,6 @@ export class Actor {
     G.fx?.splatted(_v, col);
     if (attacker) {
       attacker.stats.splats++;
-      // burst into the attacker's ink
-      _v.copy(this.pos); _v.y += 0.35;
-      attacker.addTurf(G.paint.splat(_v, 1.7, attacker.team, { seed: Math.random() }));
     }
     this.character.setVisible(false);
     if (this.isLocal) rumble(this, 0.8, 0.6, 260);

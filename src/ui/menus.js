@@ -1267,7 +1267,7 @@ export class Menus {
     const resolve = (st) => { try { return LOOK.resolveStyle({ ...st }, 0); } catch (e) { return { ...st }; } };
     const same = (a, b) => { for (const k in a) if (a[k] !== b[k]) return false; for (const k in b) if (a[k] !== b[k]) return false; return true; };
     let style = this._style();
-    const tabs = LOCKER_TABS.map((t) => ({ ...t, sections: t.sections.filter((k) => (k === '_presets' ? presets.length : slots[k] && slots[k].count > 0)) })).filter((t) => t.sections.length);
+    const tabs = LOCKER_TABS.map((t) => ({ ...t, sections: t.sections.filter((k) => (k === '_presets' ? presets.length : slots[k] && slots[k].count > 0)) })).filter((t) => t.sections.length && t.id === 'kids');   // plush kids ignore hair/face/outfit edits, so only the character picker is shown
     let tabIdx = clamp(this._lockerTab || 0, 0, tabs.length - 1);
     const sc = G.game && G.game.showcase;
     const teamColor = () => (G.teamColors && G.teamColors[0]) || this._accent()[0];

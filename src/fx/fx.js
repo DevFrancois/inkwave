@@ -1342,7 +1342,7 @@ export class FX {
   splatted(pos, color) {
     const col = this._color(color, this._col);
     const q = this.q;
-    const paint = this.paintEffects ? F_PAINT : 0;
+    const paint = 0;   // a defeat leaves no paint behind
     this._colB.copy(col).multiplyScalar(3.6);
     this._sprite(this.glows, pos.x, pos.y, pos.z, 0, 0, 0, this._colB, 0.8, 1.6, 0.14, 1, 2.2, 0, G_SOFT + 5.0, 0);
     this._shell(pos, col, 0.28, 0.9, 0.09, 0.34, 1, 0, 0, 0.2);
