@@ -167,8 +167,9 @@ export const WEAPONS = {
 
 // Longer, snappier water shots: every weapon reaches ~45 % farther and its projectiles fly ~12 % faster.
 for (const w of Object.values(WEAPONS)) {
-  for (const k of ['range', 'rangeMin', 'rangeMax']) if (typeof w[k] === 'number') w[k] *= 1.45;
-  if (typeof w.projSpeed === 'number') w.projSpeed *= 1.12;
+  for (const k of ['range', 'rangeMin', 'rangeMax']) if (typeof w[k] === 'number') w[k] *= 2.2;
+  if (typeof w.projSpeed === 'number') w.projSpeed *= 1.35;
+  if (typeof w.straightTime === 'number') w.straightTime *= 1.6;   // shots fly flat for longer before they drop
 }
 export const WEAPON_ORDER = ['shooter', 'dualies', 'splatling', 'roller', 'slosher', 'charger', 'blaster'];
 
