@@ -1667,3 +1667,126 @@ circle.iw-ico-cut { fill: var(--cut, #fff); }
 .iw-emergency__button { width:min(420px,92vw); min-height:48px; padding:12px 20px; border:1px solid rgba(255,255,255,.28); border-radius:12px; background:rgba(15,27,48,.92); color:#fff; font:900 clamp(14px,1.3vw,18px)/1.1 'Rubik',system-ui,sans-serif; letter-spacing:.04em; cursor:pointer; box-shadow:0 6px 18px rgba(0,0,0,.24); }
 .iw-emergency__button.is-primary { background:#ffd12e; border-color:#ffe88b; color:#101827; }
 .iw-emergency__button:focus-visible,.iw-emergency__button:hover { outline:3px solid #65d7ff; transform:translateY(-2px); }
+
+
+/* =====================================================================================
+   GUERRILLA — FRONT-END RESKIN / WATERFRONT SEASON
+   Presentation-only layer: preserves menu DOM, input bindings, previews and game callbacks.
+   ===================================================================================== */
+.iw-main--showcase {
+  isolation:isolate;
+  background:
+    linear-gradient(90deg,rgba(5,12,24,.96) 0%,rgba(5,16,31,.86) 25%,rgba(5,16,31,.24) 58%,rgba(5,12,24,.62) 100%),
+    linear-gradient(0deg,rgba(4,10,20,.88),transparent 38%,rgba(5,13,25,.28)),
+    url('../assets/stages/halyard-dusk.webp') center 54% / cover no-repeat,
+    #081525;
+}
+.iw-main--showcase::before {
+  content:""; position:absolute; inset:0; z-index:0; pointer-events:none;
+  background:
+    radial-gradient(ellipse at 68% 54%,rgba(26,139,255,.28),transparent 42%),
+    radial-gradient(ellipse at 83% 18%,rgba(255,204,42,.16),transparent 30%),
+    repeating-linear-gradient(118deg,transparent 0 72px,rgba(146,213,255,.035) 73px 74px,transparent 75px 146px);
+}
+.iw-main--showcase::after {
+  content:""; position:absolute; inset:0; z-index:1; pointer-events:none;
+  background:linear-gradient(180deg,rgba(3,9,18,.2),transparent 52%,rgba(3,9,18,.56));
+}
+.iw-main--showcase .iw-main__logo { z-index:8; width:min(29vw,430px); filter:drop-shadow(0 12px 24px rgba(0,0,0,.5)); }
+.iw-main--showcase .iw-main__eyebrow { z-index:8; color:#d4eaff; text-shadow:0 2px 12px #07111f; }
+.iw-main--showcase .iw-main__hero { z-index:3; left:29%; right:4%; top:1%; bottom:8%; }
+.iw-main--showcase .iw-main__hero-kicker { color:#e8f6ff; text-shadow:0 2px 12px #06111f; }
+.iw-main--showcase .iw-main__hero-word { top:8%; right:2%; font-size:clamp(66px,10vw,190px); color:rgba(255,255,255,.13); }
+.iw-main--showcase .iw-main__hero-word b { color:rgba(255,209,46,.25); }
+.iw-main--showcase .iw-main__hero-ring--one { width:min(54vw,76vh); border-color:rgba(103,196,255,.34); box-shadow:0 0 110px rgba(23,144,255,.2),inset 0 0 90px rgba(23,144,255,.12); }
+.iw-main--showcase .iw-main__hero-ring--two { width:min(41vw,58vh); border-color:rgba(255,209,46,.3); }
+.iw-main--showcase .iw-main__fighter { max-width:37%; }
+.iw-main--showcase .iw-main__fighter--2 { height:119%; }
+.iw-main--showcase .iw-main__fighter-glow { background:radial-gradient(circle,rgba(33,151,255,.55),rgba(255,202,40,.12) 48%,transparent 72%); filter:blur(18px); }
+.iw-main--showcase .iw-main__fighter-art canvas { filter:drop-shadow(0 22px 26px rgba(0,0,0,.58)) drop-shadow(0 0 20px rgba(44,156,255,.2)); }
+.iw-main--showcase .iw-main__fighter-name { font-size:clamp(19px,2vw,34px); text-transform:uppercase; letter-spacing:.09em; }
+.iw-main--showcase .iw-main__fighter-role { padding:.45em .85em; border:1px solid rgba(255,209,46,.38); border-radius:999px; background:rgba(7,16,29,.72); letter-spacing:.22em; }
+.iw-main--showcase .iw-main__hero-foot { color:#d5e7f8; }
+.iw-main--showcase .iw-main__menu { left:3.5%; width:min(25vw,390px); top:58%; gap:calc(var(--u)*.75); }
+.iw-main--showcase .iw-main__menu .iw-btn--xl {
+  min-height:62px; height:calc(var(--u)*6.8); border-radius:14px; border:1px solid #fff5b8;
+  background:linear-gradient(180deg,#fff2a4 0%,#ffd12e 54%,#e9a900 100%);
+  box-shadow:0 4px 0 #936b08,0 12px 32px rgba(0,0,0,.42),0 0 34px rgba(255,209,46,.2);
+  transform:skewX(-2deg);
+}
+.iw-main--showcase .iw-main__menu .iw-btn--menu:not(.iw-btn--xl) {
+  min-height:42px; height:calc(var(--u)*4.1); border-radius:10px; border:1px solid rgba(152,207,255,.24);
+  background:linear-gradient(100deg,rgba(10,27,48,.9),rgba(12,37,62,.68));
+  box-shadow:0 5px 18px rgba(0,0,0,.2); backdrop-filter:blur(12px);
+}
+.iw-main--showcase .iw-main__menu .iw-btn--menu:not(.iw-btn--xl):hover,
+.iw-main--showcase .iw-main__menu .iw-btn--menu:not(.iw-btn--xl).is-focus {
+  border-color:rgba(255,209,46,.8); background:linear-gradient(100deg,rgba(21,61,96,.96),rgba(15,40,66,.9));
+  transform:translateX(7px); box-shadow:0 0 0 1px rgba(255,209,46,.16),0 8px 26px rgba(0,0,0,.36);
+}
+.iw-main--showcase .iw-main__desc { color:#e4f4ff; text-shadow:0 2px 8px #07111f; }
+.iw-main--showcase .iw-profile,.iw-main--showcase .iw-kitcard {
+  border:1px solid rgba(139,207,255,.3); border-radius:13px;
+  background:linear-gradient(130deg,rgba(7,20,36,.9),rgba(13,38,61,.78));
+  box-shadow:0 12px 32px rgba(0,0,0,.28),inset 0 1px rgba(255,255,255,.08);
+  backdrop-filter:blur(16px);
+}
+.iw-main--showcase .iw-profile__avatar { filter:drop-shadow(0 0 12px rgba(55,160,255,.4)); }
+.iw-main--showcase .iw-kitcard__icon { color:#ffd12e; }
+.iw-main--showcase .iw-corner--bl,.iw-main--showcase .iw-prompts { z-index:9; }
+
+/* Character locker: dramatic studio backdrop, cleaner collection tiles and a stronger 3D preview. */
+.iw-locker {
+  isolation:isolate;
+  background:
+    linear-gradient(90deg,rgba(5,13,25,.96),rgba(7,22,39,.82) 48%,rgba(5,14,26,.42)),
+    url('../assets/stages/kelpline-dusk.webp') center / cover no-repeat,#081525;
+}
+.iw-locker::before,.iw-loadout::before {
+  content:""; position:absolute; inset:0; z-index:0; pointer-events:none;
+  background:radial-gradient(ellipse at 78% 48%,rgba(25,133,255,.28),transparent 38%),linear-gradient(0deg,rgba(3,9,18,.62),transparent 60%);
+}
+.iw-locker > *,.iw-loadout > * { position:relative; z-index:1; }
+.iw-locker .iw-locker__body { width:min(58vw,900px); top:calc(var(--u)*10.1); }
+.iw-locker .iw-lpanel { border:1px solid rgba(129,196,245,.25); border-radius:16px; background:linear-gradient(145deg,rgba(8,24,42,.94),rgba(12,31,49,.82)); box-shadow:0 18px 44px rgba(0,0,0,.34); backdrop-filter:blur(16px); }
+.iw-locker .iw-ltile { border-radius:12px; background:linear-gradient(145deg,#172b40,#0b1728); box-shadow:inset 0 0 0 1px rgba(157,215,255,.18),0 7px 16px rgba(0,0,0,.24); }
+.iw-locker .iw-ltile.is-on { box-shadow:inset 0 0 0 2px #ffd12e,0 0 0 1px rgba(255,209,46,.35),0 8px 20px rgba(0,0,0,.32); }
+.iw-locker .iw-ltile.is-focus { box-shadow:0 0 0 2px #fff,0 0 0 4px #2478ff,0 12px 28px rgba(0,0,0,.42); }
+.iw-locker .iw-linfo { border:1px solid rgba(132,199,255,.2); background:rgba(4,15,28,.76); border-radius:10px; }
+.iw-locker .iw-ltag { width:min(30vw,470px); right:4%; top:5%; filter:drop-shadow(0 12px 28px rgba(0,0,0,.38)); }
+.iw-locker .iw-ltag__blob { opacity:.7; }
+.iw-locker .iw-lsheet__row { border:1px solid rgba(143,206,255,.18); background:rgba(5,17,31,.8); }
+.iw-locker .iw-lspin { color:#e4f4ff; text-shadow:0 2px 10px #06111f; }
+.iw-locker .iw-lfoot { gap:calc(var(--u)*.8); }
+.iw-locker .iw-lbtn { border-radius:10px; }
+.iw-locker .iw-lbtn--dice { border:1px solid rgba(143,206,255,.24); background:rgba(8,25,43,.88); }
+
+/* Weapon locker shares the same dark-water material language. */
+.iw-loadout {
+  isolation:isolate;
+  background:linear-gradient(90deg,rgba(5,13,25,.96),rgba(7,22,39,.82) 52%,rgba(5,14,26,.44)),url('../assets/stages/halyard-day.webp') center/cover no-repeat,#081525;
+}
+.iw-loadout .iw-wcard { border:1px solid rgba(136,203,255,.2); border-radius:13px; background:linear-gradient(145deg,rgba(18,39,59,.96),rgba(7,18,31,.96)); box-shadow:0 8px 18px rgba(0,0,0,.28),inset 0 1px rgba(255,255,255,.08); }
+.iw-loadout .iw-wcard.is-equipped { border-color:#ffd12e; box-shadow:0 0 0 1px rgba(255,209,46,.3),0 10px 24px rgba(0,0,0,.36); }
+.iw-loadout .iw-wd { border:1px solid rgba(134,200,255,.24); border-radius:15px; background:linear-gradient(135deg,rgba(7,21,37,.94),rgba(12,34,54,.88)); box-shadow:0 18px 42px rgba(0,0,0,.34); backdrop-filter:blur(14px); }
+.iw-loadout .iw-kit { border:1px solid rgba(141,202,255,.13); background:rgba(255,255,255,.055); }
+
+@media (max-width:900px) {
+  .iw-main--showcase .iw-main__hero { left:28%; right:0; }
+  .iw-main--showcase .iw-main__menu { width:29vw; }
+  .iw-locker .iw-locker__body { width:58vw; }
+  .iw-locker .iw-ltag { width:31vw; }
+}
+@media (max-width:620px) {
+  .iw-main--showcase { background-position:center,center,center,center; }
+  .iw-main--showcase .iw-main__logo { width:45vw; }
+  .iw-main--showcase .iw-main__menu { left:4%; top:58%; width:43vw; }
+  .iw-main--showcase .iw-main__hero { left:26%; top:17%; bottom:22%; opacity:.72; }
+  .iw-main--showcase .iw-main__side { left:4%; right:4%; width:auto; bottom:2%; }
+  .iw-locker .iw-locker__body { left:4%; width:92%; top:25%; }
+  .iw-locker .iw-ltag { right:5%; top:4%; width:48%; }
+  .iw-locker .iw-lgrids { height:calc(var(--u)*21); }
+}
+@media (prefers-reduced-motion:reduce) {
+  .iw-main--showcase .iw-main__fighter-glow { filter:none; }
+}
