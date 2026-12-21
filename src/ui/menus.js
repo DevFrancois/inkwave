@@ -777,9 +777,36 @@ export class Menus {
       h('div', { class: 'iw-kitcard__chips' },
         h('span', { class: 'iw-chip' }, h('i', { html: SUB_ICONS.bomb }), sub.name),
         h('span', { class: 'iw-chip' }, h('i', { html: specialIcon(sp.id) }), sp.name)));
-    const el = h('div', { class: 'iw-screen iw-main' },
+    // Three named squad members are rendered by the same live 3D showcase used by the locker.
+    // The menu therefore features actual in-game character models, not flat promotional placeholders.
+    const featured = ['raven', 'jax', 'mika']
+      .map((id) => LOOK.PRESETS.find((p) => p.id === id))
+      .filter(Boolean);
+    const squadFigures = featured.map((member, i) => {
+      const portrait = h('span', { class: 'iw-main__fighter-art' });
+      const figure = h('figure', { class: `iw-main__fighter iw-main__fighter--${i + 1}` },
+        h('span', { class: 'iw-main__fighter-glow' }),
+        portrait,
+        h('figcaption', { class: 'iw-main__fighter-name' }, member.name),
+        h('span', { class: 'iw-main__fighter-role' }, ['CAPTAIN', 'STRIKER', 'SCOUT'][i]));
+      this._portraitInto(portrait, { kind: 'body', size: 512, style: member.style });
+      return figure;
+    });
+    const hero = h('section', { class: 'iw-main__hero', 'aria-label': 'GUERRILLA featured squad' },
+      h('div', { class: 'iw-main__hero-kicker' }, h('i'), 'THE WATERFRONT SQUAD'),
+      h('div', { class: 'iw-main__hero-word' }, 'OWN THE', h('b', null, 'TIDE')),
+      h('div', { class: 'iw-main__hero-stage' },
+        h('span', { class: 'iw-main__hero-ring iw-main__hero-ring--one' }),
+        h('span', { class: 'iw-main__hero-ring iw-main__hero-ring--two' }),
+        squadFigures),
+      h('div', { class: 'iw-main__hero-foot' },
+        h('span', null, 'BLUE TEAM', h('i')),
+        h('span', null, '4 V 4  /  TERRITORY CONTROL')));
+    const el = h('div', { class: 'iw-screen iw-main iw-main--showcase' },
       h('div', { class: 'iw-scrim-left' }),
-      h('div', { class: 'iw-main__logo iw-in iw-in--down', html: logoMarkup(GAME_TITLE, GAME_SUBTITLE, 'sm') }),
+      h('div', { class: 'iw-main__logo iw-in iw-in--down', html: logoMarkup(GAME_TITLE, GAME_SUBTITLE, 'lg') }),
+      h('div', { class: 'iw-main__eyebrow' }, 'URBAN WATERFRONT COMBAT'),
+      hero,
       h('nav', { class: 'iw-main__menu' }, btns),
       desc,
       h('div', { class: 'iw-main__side' }, profile, kit),
