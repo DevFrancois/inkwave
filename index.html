@@ -20,10 +20,114 @@
 <script type="importmap">
 { "imports": { "three": "./vendor/three/build/three.module.js", "three/addons/": "./vendor/three/jsm/" } }
 </script>
+
+<style>
+#guerrilla-menu-overlay{position:fixed;inset:0;z-index:99999;display:grid;grid-template-columns:minmax(260px,30vw) 1fr;gap:clamp(12px,2vw,28px);padding:clamp(14px,2.2vw,34px);box-sizing:border-box;color:#fff;font-family:system-ui,-apple-system,sans-serif;background:linear-gradient(90deg,rgba(3,10,25,.88),rgba(4,14,35,.35) 55%,rgba(3,10,25,.56));pointer-events:auto}
+#guerrilla-menu-overlay *{box-sizing:border-box}
+.g-brand{font-size:clamp(40px,6.5vw,88px);font-weight:1000;line-height:.85;letter-spacing:-.075em;font-style:italic;text-shadow:4px 5px 0 #0756bc,0 12px 32px #000}
+.g-tag{font-weight:900;letter-spacing:.18em;color:#71d9ff;font-size:12px;margin:14px 0 26px}
+.g-left{display:flex;flex-direction:column;justify-content:center;min-width:0}
+.g-nav{display:grid;gap:9px;max-width:340px}
+.g-nav button,.g-action{border:1px solid #ffffff36;background:linear-gradient(110deg,#111d35ed,#091326e8);color:white;border-radius:12px;padding:14px 18px;text-align:left;font-weight:950;font-size:clamp(14px,1.2vw,18px);letter-spacing:.05em;cursor:pointer;box-shadow:0 8px 20px #0005}
+.g-nav button.g-primary,.g-action.g-primary{background:linear-gradient(100deg,#ffe34d,#ffbd18);color:#101827;border-color:#fff2a8;text-align:center}
+.g-nav button:hover,.g-action:hover,.g-card:hover{transform:translateY(-2px);filter:brightness(1.13);outline:2px solid #58d8ff}
+.g-right{display:flex;flex-direction:column;justify-content:center;gap:clamp(12px,2vh,22px);min-width:0}
+.g-heading{font-size:clamp(18px,2.2vw,30px);font-weight:1000;font-style:italic;text-transform:uppercase;text-shadow:0 3px 12px #000;letter-spacing:.02em}
+.g-cards{display:grid;grid-template-columns:repeat(5,minmax(105px,1fr));gap:clamp(7px,1vw,14px)}
+.g-card{min-width:0;min-height:clamp(145px,25vh,240px);border:1px solid #ffffff55;border-radius:16px;padding:12px 9px;display:flex;flex-direction:column;justify-content:flex-end;gap:8px;color:white;text-align:left;cursor:pointer;background:linear-gradient(155deg,var(--c),#10172b 72%);box-shadow:0 10px 28px #0007;position:relative;overflow:hidden}
+.g-card:before{content:"";position:absolute;width:140px;height:140px;border-radius:50%;background:#ffffff24;top:-35px;right:-25px;filter:blur(2px)}
+.g-avatar{position:absolute;top:18px;left:50%;transform:translateX(-50%);width:clamp(65px,7vw,110px);height:clamp(65px,7vw,110px);border-radius:50%;border:4px solid #ffffffad;background:radial-gradient(circle at 35% 28%,#fff9,#fff0 34%),linear-gradient(140deg,#e6f4ff,#1a4d83 65%,#10172b);box-shadow:0 8px 25px #0008}
+.g-avatar:after{content:"";position:absolute;left:22%;right:22%;bottom:4%;height:42%;border-radius:48% 48% 35% 35%;background:linear-gradient(120deg,#182337,#657c9d)}
+.g-card strong{position:relative;font-size:clamp(14px,1.35vw,19px);font-weight:1000}
+.g-card small{position:relative;color:#e4efff;font-weight:750;font-size:11px}
+.g-card.is-selected{outline:3px solid #ffe33e;box-shadow:0 0 0 5px #ffe33e33,0 12px 30px #0009}
+.g-weapons{display:grid;grid-template-columns:repeat(4,minmax(120px,1fr));gap:10px}
+.g-weapon{min-height:88px;border:1px solid #ffffff4a;border-radius:12px;background:#0b172de8;color:#fff;padding:12px;cursor:pointer;text-align:left;font-weight:900}
+.g-weapon b{display:block;color:#ffe34d;font-size:12px;margin-top:8px}
+.g-weapon.is-selected{outline:3px solid #ffe33e;background:#27385b}
+.g-bottom{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.g-status{font-size:12px;color:#b8eaff;font-weight:800;min-height:18px}
+.g-hide{display:none!important}
+@media(max-width:760px){#guerrilla-menu-overlay{grid-template-columns:1fr;grid-template-rows:auto 1fr;overflow:auto;background:linear-gradient(180deg,rgba(3,10,25,.9),rgba(4,14,35,.58))}.g-left{justify-content:flex-start}.g-brand{font-size:48px}.g-tag{margin:8px 0 12px}.g-nav{display:flex;flex-wrap:wrap;max-width:none}.g-nav button{padding:10px 13px;font-size:12px}.g-right{justify-content:flex-start}.g-cards{grid-template-columns:repeat(3,minmax(0,1fr))}.g-card{min-height:150px}.g-weapons{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
 </head>
 <body>
 <div id="app"></div>
 <div id="ui-root"></div>
+
+<div id="guerrilla-menu-overlay" role="dialog" aria-label="GUERRILLA main menu">
+ <section class="g-left">
+  <div class="g-brand">GUERRILLA</div><div class="g-tag">DIVE · FIGHT · WIN</div>
+  <nav class="g-nav">
+   <button class="g-primary" id="g-play">▶ &nbsp; PLAY</button>
+   <button id="g-characters">♟ &nbsp; CHARACTERS</button>
+   <button id="g-weapons">▰ &nbsp; WATER LAUNCHERS</button>
+   <button id="g-back">⌂ &nbsp; MAIN MENU</button>
+  </nav>
+  <div class="g-status" id="g-status" aria-live="polite">YOUR ARENA IS READY</div>
+ </section>
+ <section class="g-right">
+  <div id="g-character-panel">
+   <div class="g-heading">Choose your fighter</div>
+   <div class="g-cards" id="g-character-cards"></div>
+  </div>
+  <div id="g-weapon-panel">
+   <div class="g-heading">Choose your water launcher</div>
+   <div class="g-weapons" id="g-weapon-cards"></div>
+  </div>
+  <div class="g-bottom"><div class="g-status">URBAN WATER WARFARE · TEAM BATTLE</div><button class="g-action g-primary" id="g-confirm">CONFIRM LOADOUT →</button></div>
+ </section>
+</div>
+<script>
+(()=> {
+ const presets=[
+  ['RAVEN',{hair:0,skin:3,outfit:0,eyes:0,hat:0,brows:1},'#1765bb','Squad captain'],
+  ['JAX',{hair:1,skin:5,outfit:9,eyes:1,hat:1,brows:1},'#8152c9','Fast flank runner'],
+  ['MIKA',{hair:2,skin:4,outfit:4,eyes:4,hat:0,brows:2},'#d54c88','Coastal style'],
+  ['SOL',{hair:3,skin:3,outfit:6,eyes:5,hat:0,brows:0},'#479b68','Utility specialist'],
+  ['KAI',{hair:4,skin:1,outfit:8,eyes:7,hat:0,brows:1},'#c16d35','Tactical runner']
+ ];
+ const $=id=>document.getElementById(id), root=$('guerrilla-menu-overlay'), status=$('g-status');
+ let selectedCharacter=0, selectedWeapon='shooter';
+ const getGame=()=>window.__inkwave||null;
+ function say(t){status.textContent=t}
+ function showPanel(which){
+  $('g-character-panel').classList.toggle('g-hide',which==='weapons');
+  $('g-weapon-panel').classList.toggle('g-hide',which==='characters');
+ }
+ function drawCharacters(){
+  $('g-character-cards').replaceChildren();
+  presets.forEach((p,i)=>{
+   const b=document.createElement('button');b.className='g-card'+(i===selectedCharacter?' is-selected':'');b.style.setProperty('--c',p[2]);
+   b.innerHTML='<span class="g-avatar"></span><strong>'+p[0]+'</strong><small>'+p[3]+'</small>';
+   b.addEventListener('click',()=>{selectedCharacter=i;drawCharacters();const g=getGame();if(g?.api?.setProfileStyle)g.api.setProfileStyle(p[1]);say(p[0]+' SELECTED');});
+   $('g-character-cards').appendChild(b);
+  });
+ }
+ function drawWeapons(){
+  const names={shooter:'HYDRO PULSE',roller:'TORRENT ROLLER',charger:'LONGSHOT HYDRO',blaster:'PRESSURE BLASTER',dualies:'TWIN JET',slosher:'HYDRO BUCKET',splatling:'STORM SPLATLING'};
+  $('g-weapon-cards').replaceChildren();
+  Object.entries(names).forEach(([id,name])=>{
+   const b=document.createElement('button');b.className='g-weapon'+(id===selectedWeapon?' is-selected':'');
+   b.innerHTML='💦 &nbsp; '+name+'<b>'+(id===selectedWeapon?'EQUIPPED':'SELECT')+'</b>';
+   b.addEventListener('click',()=>{selectedWeapon=id;drawWeapons();const g=getGame();if(g?.api?.setLoadout)g.api.setLoadout({weapon:id});say(name+' EQUIPPED');});
+   $('g-weapon-cards').appendChild(b);
+  });
+ }
+ function waitGame(action){
+  const start=Date.now();
+  const attempt=()=>{const g=getGame();if(g?.api){action(g);return;}if(Date.now()-start<15000){say('CONNECTING TO THE ARENA…');setTimeout(attempt,250);}else say('THE GAME IS STILL LOADING — TRY AGAIN IN A MOMENT');};
+  attempt();
+ }
+ $('g-play').addEventListener('click',()=>waitGame(g=>{g.api.setProfileStyle?.(presets[selectedCharacter][1]);g.api.setLoadout?.({weapon:selectedWeapon});root.remove();g.api.startMatch?.({});}));
+ $('g-confirm').addEventListener('click',()=>waitGame(g=>{g.api.setProfileStyle?.(presets[selectedCharacter][1]);g.api.setLoadout?.({weapon:selectedWeapon});say('LOADOUT SAVED · READY TO PLAY');}));
+ $('g-characters').addEventListener('click',()=>showPanel('characters'));
+ $('g-weapons').addEventListener('click',()=>showPanel('weapons'));
+ $('g-back').addEventListener('click',()=>showPanel('all'));
+ drawCharacters();drawWeapons();showPanel('all');
+})();
+</script>
+
 <div id="fade"></div>
 <div id="boot-error"></div>
 <script>
