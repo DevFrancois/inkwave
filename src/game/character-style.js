@@ -37,8 +37,20 @@ export const OUTFITS = [
   { shirt: '#e6e3dc', shorts: '#344968', shoe: '#f2f1ec', sole: '#2478ff', sock: '#f7f7f4', strap: '#39404f', pattern: 7 },
   { shirt: '#171d28', shorts: '#303746', shoe: '#f2f2ed', sole: '#ffd12e', sock: '#f7f7f4', strap: '#171d28', pattern: 8 },
   { shirt: '#17243b', shorts: '#17243b', shoe: '#f2f2ed', sole: '#ffd12e', sock: '#f7f7f4', strap: '#111a2a', pattern: 9 },
+  
+  // GUERRILLA WATERFRONT collection — new vivid athletic colourways (indices appended to preserve saved looks).
+  { shirt: '#08c5c8', shorts: '#073b55', shoe: '#f5fbff', sole: '#ff7b55', sock: '#f5fbff', strap: '#ff7b55', pattern: 5 },
+  { shirt: '#ff6b61', shorts: '#39234f', shoe: '#fff1e7', sole: '#ffd447', sock: '#fff1e7', strap: '#ffd447', pattern: 7 },
+  { shirt: '#a7e83e', shorts: '#183e45', shoe: '#f6fff0', sole: '#09b8b0', sock: '#f6fff0', strap: '#09b8b0', pattern: 3 },
+  { shirt: '#6b63f6', shorts: '#20204c', shoe: '#f7f4ff', sole: '#ff6b9a', sock: '#f7f4ff', strap: '#ff6b9a', pattern: 8 },
+  { shirt: '#ffad32', shorts: '#174a62', shoe: '#fff8e8', sole: '#16c8c2', sock: '#fff8e8', strap: '#16c8c2', pattern: 2 },
+  { shirt: '#19a8ff', shorts: '#172c56', shoe: '#effaff', sole: '#b6ed42', sock: '#effaff', strap: '#b6ed42', pattern: 9 },
+  { shirt: '#f05ca8', shorts: '#45244f', shoe: '#fff0f8', sole: '#12c8c0', sock: '#fff0f8', strap: '#12c8c0', pattern: 6 },
+  { shirt: '#14b88a', shorts: '#123e3c', shoe: '#f0fff8', sole: '#ffcb3d', sock: '#f0fff8', strap: '#ffcb3d', pattern: 1 },
+  { shirt: '#e7f34a', shorts: '#284b76', shoe: '#f8fff0', sole: '#ff785e', sock: '#f8fff0', strap: '#ff785e', pattern: 4 },
+  { shirt: '#ff7847', shorts: '#26345f', shoe: '#fff6ed', sole: '#6be5dc', sock: '#fff6ed', strap: '#6be5dc', pattern: 0 },
 ];
-export const OUTFIT_NAMES = ['Raven Hoodie', 'Street Classic', 'Utility Jacket', 'Harbor Windbreaker', 'Night Runner', 'Squad Hoodie', 'Cargo Streetwear', 'Coastal Layer', 'Tactical Jersey', 'Track Jacket'];
+export const OUTFIT_NAMES = ['Raven Hoodie', 'Street Classic', 'Utility Jacket', 'Harbor Windbreaker', 'Night Runner', 'Squad Hoodie', 'Cargo Streetwear', 'Coastal Layer', 'Tactical Jersey', 'Track Jacket', 'Lagoon Sprint', 'Coral Rush', 'Lime Current', 'Neon Reef', 'Sunset Deck', 'Blue Bolt', 'Pink Splash', 'Aqua Pulse', 'Citrus Wave', 'Orange Break'];
 
 // ---- eyes: iris gradient [top, bottom] ---------------------------------------------------------------------------
 export const IRIS = [
@@ -79,6 +91,18 @@ export const PRESETS = [
   { id: 'aria', name: 'Aria', blurb: 'Side-swept cut and night streetwear.', style: { hair: 7, skin: 8, outfit: 1, eyes: 6, hat: 0, brows: 2 } },
   { id: 'ezra', name: 'Ezra', blurb: 'Beanie, clean sneakers and a cool grey fit.', style: { hair: 3, skin: 2, outfit: 2, eyes: 3, hat: 2, brows: 0 } },
   { id: 'rio', name: 'Rio', blurb: 'Snapback and windbreaker from the waterfront squad.', style: { hair: 0, skin: 5, outfit: 3, eyes: 0, hat: 1, brows: 1 } },
+
+  // New GUERRILLA roster — added after the legacy looks so existing saved indices remain valid.
+  { id: 'tidal', name: 'Tidal', blurb: 'Lagoon sprinter in a bright aqua performance jacket.', style: { hair: 5, skin: 3, outfit: 10, eyes: 1, hat: 0, brows: 1 } },
+  { id: 'coral', name: 'Coral', blurb: 'Coral street-athlete with a sunset colourway.', style: { hair: 2, skin: 4, outfit: 11, eyes: 4, hat: 3, brows: 2 } },
+  { id: 'volt', name: 'Volt', blurb: 'Lime-accented speed specialist.', style: { hair: 1, skin: 7, outfit: 12, eyes: 3, hat: 1, brows: 1 } },
+  { id: 'reef', name: 'Reef', blurb: 'Violet reef runner with a bold silhouette.', style: { hair: 6, skin: 8, outfit: 13, eyes: 2, hat: 2, brows: 3 } },
+  { id: 'splash', name: 'Splash', blurb: 'Orange-and-teal trick-shot competitor.', style: { hair: 4, skin: 5, outfit: 14, eyes: 0, hat: 0, brows: 2 } },
+  { id: 'nova', name: 'Nova', blurb: 'Electric-blue all-rounder with a sharp track fit.', style: { hair: 7, skin: 1, outfit: 15, eyes: 6, hat: 1, brows: 1 } },
+  { id: 'drift', name: 'Drift', blurb: 'Pink current freestyle look with a bucket hat.', style: { hair: 3, skin: 6, outfit: 16, eyes: 4, hat: 3, brows: 0 } },
+  { id: 'wave', name: 'Wave', blurb: 'Teal-and-gold waterfront defender.', style: { hair: 0, skin: 2, outfit: 17, eyes: 5, hat: 0, brows: 3 } },
+  { id: 'koi', name: 'Koi', blurb: 'Citrus wave racer in a crisp blue kit.', style: { hair: 2, skin: 5, outfit: 18, eyes: 3, hat: 2, brows: 2 } },
+  { id: 'surge', name: 'Surge', blurb: 'Sunset orange powerhouse with aqua details.', style: { hair: 5, skin: 0, outfit: 19, eyes: 7, hat: 1, brows: 1 } },
 ];
 
 const wrap = (v, n) => ((Math.round(v) % n) + n) % n;
