@@ -784,11 +784,11 @@ export class Menus {
     const sub = this._sub();
     const items = [
       { id: 'play', label: 'PLAY', sub: 'Turf War · 4 v 4', icon: GLYPHS.play, cls: 'iw-btn--menu iw-btn--xl iw-btn--primary', accept: () => this._go('setup'), sound: 'ui_confirm' },
-      { id: 'loadout', label: 'WEAPONS', icon: weaponIcon(W.kind || lo.weapon), cls: 'iw-btn--menu', accept: () => this._go('loadout') },
-      { id: 'locker', label: 'CHARACTERS', icon: GLYPHS.hanger, cls: 'iw-btn--menu', accept: () => this._go('locker') },
-      { id: 'settings', label: 'SETTINGS', icon: GLYPHS.gear, cls: 'iw-btn--menu', accept: () => this._go('settings') },
-      { id: 'howto', label: 'HOW TO PLAY', icon: GLYPHS.question, cls: 'iw-btn--menu', accept: () => this._go('howto') },
-      { id: 'credits', label: 'CREDITS', icon: GLYPHS.star, cls: 'iw-btn--menu', accept: () => this._go('credits') },
+      { id: 'locker', label: 'PERSONAJES', icon: GLYPHS.hanger, cls: 'iw-btn--menu', accept: () => this._go('locker') },
+      { id: 'loadout', label: 'ARMAS', icon: weaponIcon(W.kind || lo.weapon), cls: 'iw-btn--menu', accept: () => this._go('loadout') },
+      { id: 'settings', label: 'CONFIGURACIÓN', icon: GLYPHS.gear, cls: 'iw-btn--menu', accept: () => this._go('settings') },
+      { id: 'howto', label: 'CÓMO JUGAR', icon: GLYPHS.question, cls: 'iw-btn--menu', accept: () => this._go('howto') },
+      { id: 'credits', label: 'CRÉDITOS', icon: GLYPHS.star, cls: 'iw-btn--menu', accept: () => this._go('credits') },
     ];
     const tilts = [-2.2, 1.4, -1.1, 1.6, -1.3, 1.1];
     const btns = items.map((it, i) => { const b = this._btn({ ...it, tilt: tilts[i % tilts.length] }); b.classList.add('iw-in', 'iw-in--left'); return b; });
@@ -845,8 +845,14 @@ export class Menus {
         h('span', { class: 'iw-main__hero-ring iw-main__hero-ring--two' }),
         squadFigures),
       h('div', { class: 'iw-main__hero-foot' },
-        h('span', null, 'BLUE TEAM', h('i')),
-        h('span', null, '4 V 4  /  TERRITORY CONTROL')));
+        h('span', null, 'EQUIPO AZUL', h('i')),
+        h('span', null, '4 V 4  /  CONTROL DEL TERRITORIO')),
+      h('div', { class: 'iw-main__water-badge' },
+        h('span', { class: 'iw-main__water-drop', 'aria-hidden': 'true' }, '◆'),
+        h('span', null, h('b', null, 'EL AGUA'), h('small', null, 'ES NUESTRA ARMA'))),
+      h('div', { class: 'iw-main__squad-banner' },
+        h('span', { 'aria-hidden': 'true' }, '★'),
+        h('b', null, '¡DIVERSIÓN EN EQUIPO!')));
     const el = h('div', { class: 'iw-screen iw-main iw-main--showcase' },
       h('div', { class: 'iw-scrim-left' }),
       h('div', { class: 'iw-main__logo iw-in iw-in--down', html: logoMarkup(GAME_TITLE, GAME_SUBTITLE, 'md') }),
