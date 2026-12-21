@@ -375,7 +375,13 @@ export class Menus {
     this.el.classList.toggle('is-ingame', this._stack[0] === 'pause');
     if (!name) { this._scr = null; return; }
     if (name === 'results') this._resultsDirty = false;
-    const scr = this['_scr_' + name](opts);
+    let scr;
+    try {
+      scr = this['_scr_' + name](opts);
+    } catch (error) {
+      console.error('[GUERRILLA] Menu screen failed to render:', name, error);
+      scr = this._scr_emergency(name, error);
+    }
     scr.name = name;
     this._scr = scr;
     if (opts.back) scr.el.classList.add('is-back');
@@ -728,6 +734,45 @@ export class Menus {
         press.lastChild.textContent = m === 'pad' ? '' : 'or click to start';
       },
     };
+  }
+
+  // Last-resort UI: a render error in one screen must never leave the player with an empty overlay.
+  _scr_emergency(name, error) {
+    const title = name === 'loadout' ? 'CHOOSE YOUR WATER LAUNCHER'
+      : name === 'locker' ? 'CHOOSE YOUR FIGHTER'
+      : name === 'setup' ? 'MATCH SETUP' : 'GUERRILLA';
+    const el = h('div', { class: 'iw-screen iw-emergency' },
+      h('div', { class: 'iw-emergency__brand', html: logoMarkup(GAME_TITLE, 'DIVE · FIGHT · WIN', 'xl') }),
+      h('div', { class: 'iw-emergency__title' }, title),
+      h('div', { class: 'iw-emergency__error' }, 'MENU RECOVERY MODE'));
+    const add = (label, id, action, primary = false) => {
+      const b = h('button', { class: 'iw-emergency__button' + (primary ? ' is-primary' : ''), type: 'button' }, label);
+      b.addEventListener('click', action);
+      b.dataset.id = id;
+      el.appendChild(b);
+      return b;
+    };
+    if (name === 'loadout') {
+      for (const id of this._weaponOrder()) {
+        const w = this._weapons()[id];
+        if (!w) continue;
+        add(w.name || id, 'weapon-' + id, () => {
+          safeCall(() => this.api.setLoadout && this.api.setLoadout({ weapon: id }));
+          this.show('main', { back: true });
+        }, this._loadout().weapon === id);
+      }
+    } else if (name === 'locker') {
+      const presets = (Array.isArray(LOOK.PRESETS) ? LOOK.PRESETS : []).filter(p => p && p.style);
+      presets.slice(0, 8).forEach((p, i) => add(p.name || ('FIGHTER ' + (i + 1)), 'fighter-' + i, () => {
+        safeCall(() => this.api.setProfileStyle && this.api.setProfileStyle(p.style));
+        this.show('main', { back: true });
+      }));
+    }
+    add('PLAY', 'play', () => this.show('setup', { push: true }), true);
+    add('CHARACTERS', 'characters', () => this.show('locker', { push: true }));
+    add('WEAPONS', 'weapons', () => this.show('loadout', { push: true }));
+    add('BACK TO MAIN', 'back-main', () => this.show('main', { wipe: false }));
+    return { el, initial: '[data-id="play"]' };
   }
 
   // ================================================================ SCREEN: main
