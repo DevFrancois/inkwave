@@ -49,6 +49,15 @@ export class Actor {
     this.wallN = new THREE.Vector3(0, 0, 1);
     this._ledgeHit = new Hit();
     this.character = new CharacterClass({ color: G.teamColors[team], weapon, style, name, isLocal });
+    // team marker: a glowing ring on the floor + a downward arrow over the head, in the team colour, so sides read at a glance
+    if (!isLocal) {
+      const mat = new THREE.MeshBasicMaterial({ color: G.teamColors[team].clone(), transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide });
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.7, 28), mat); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05;
+      const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.42, 4), mat); arrow.rotation.x = Math.PI; arrow.position.y = 1.55;
+      ring.frustumCulled = arrow.frustumCulled = false; ring.renderOrder = arrow.renderOrder = 5;
+      this._teamMarker = { ring, arrow, mat };
+      this.character.root.add(ring, arrow);
+    }
     // Character → game bus: character.js calls this.onEvent(name, data) (e.g. 'footstep' at each foot plant) and it is
     // re-emitted as 'actor:<name>' with the actor and the surface under it (0 dry, 1 own ink, 2 enemy ink). See docs/EVENTS.md.
     this.character.onEvent = (name, data) => emit('actor:' + name, { actor: this, surface: this.groundTeam, ...(data || {}) });
