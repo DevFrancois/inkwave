@@ -72,6 +72,20 @@ export function buildRiggedKid(kid, opts = {}) {
     let sum = 0; for (const w of acc.values()) sum += w; let j = 0;
     for (const [g, w] of acc) { SI[4 * i + j] = g; SW[4 * i + j] = w / (sum || 1); j++; }
   }
+  // Rigid shoes: everything at/below the ankle belongs 100 % to its foot bone (so the shoe can never stretch or fold between
+  // shin and foot); a short band above blends smoothly into the leg. Only the foot bone's rotation moves the shoe.
+  {
+    const FL = BONE_INDEX.footL, FR = BONE_INDEX.footR, Y0 = 0.115, Y1 = 0.17;
+    for (let i = 0; i < n; i++) {
+      const y = P[3 * i + 1]; if (y > Y1) continue;
+      const fb = P[3 * i] >= 0 ? FL : FR, t = Math.min(1, (Y1 - y) / (Y1 - Y0));
+      if (t >= 1) { SI[4 * i] = fb; SW[4 * i] = 1; for (let j = 1; j < 4; j++) { SI[4 * i + j] = 0; SW[4 * i + j] = 0; } continue; }
+      let slot = -1, low = 0, lw = 9;
+      for (let j = 0; j < 4; j++) { SW[4 * i + j] *= 1 - t; if (SI[4 * i + j] === fb && SW[4 * i + j] > 0) slot = j; if (SW[4 * i + j] < lw) { lw = SW[4 * i + j]; low = j; } }
+      if (slot < 0) { slot = low; SI[4 * i + slot] = fb; SW[4 * i + slot] = 0; }
+      SW[4 * i + slot] += t;
+    }
+  }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(N, 3));
   geo.setAttribute('uv', new THREE.BufferAttribute(kid.uv, 2));

@@ -903,7 +903,7 @@ export class Character {
       for (const k in this.meshes) this.meshes[k].visible = false;
       for (const g of this._gear || []) g.visible = false;
       // child proportions: slim body, head only a little bigger
-      this.model.scale.set(0.96, 1.05, 0.96);   // slimmer
+      this.model.scale.setScalar(1.02);   // uniform: no axis stretch, shoes and legs keep their shape
       this.bones.head.scale.setScalar(1.1);
       this._rigKid = true;   // the shoe keeps its modelled shape and size (rigid on the foot bone); only the gait is tuned
       const sm = buildRiggedKid(this._autoKid, this.style.fit || {});
@@ -1293,8 +1293,8 @@ export class Character {
     f.from.copy(f.pw); f.fromYaw = f.yaw; f.to.copy(f.pw); f.toYaw = f.yaw;
     const fwd = clamp(this.mdz * Math.cos(this.hipTwist) + this.mdx * Math.sin(this.hipTwist), -1, 1);
     f.lift = this.liftH * (mode === M_CATCH ? 0.7 : 1);
-    f.toe = lerp(0.3, 0.95, this.runW) * (fwd >= 0 ? fwd : fwd * 0.55);
-    f.land = lerp(0.3, 0.1, this.runW) * (fwd >= 0 ? fwd : fwd * 0.6);
+    f.toe = lerp(0.3, 0.95, this.runW) * (fwd >= 0 ? fwd : fwd * 0.55) * (this._rigKid ? 0.55 : 1);
+    f.land = lerp(0.3, 0.1, this.runW) * (fwd >= 0 ? fwd : fwd * 0.6) * (this._rigKid ? 0.7 : 1);
     f.dur = mode === M_CATCH ? 0.13 : (1 - this.duty) / this.cad;
   }
 
@@ -1516,10 +1516,10 @@ export class Character {
       P[SPINE + 2] -= 0.07 * lat; P[CHEST + 2] -= 0.04 * lat; P[HIPS + 2] -= 0.03 * lat;
       // every footfall: a little squash on the compression, a stretch through the flight; a nod that the stabilised
       // head mostly soaks up
-      // toy gait (from War of Toys): every footfall bounces the body (|sin| hop) and squashes/stretches it like a spring toy
+      // toy gait (from War of Toys): every footfall bounces the body (|sin| hop); no scale changes (shapes stay rigid)
       const toyHop = this._rigKid ? 0.05 * Math.abs(Math.sin(TAU * (ph - duty * 0.25))) * gw * sstep(0.3, 2.5, v) : 0;
       P[HIPS_P + 1] += toyHop;
-      const sq2 = this._rigKid ? 0.05 * c2 * (0.45 + 0.55 * rn) * gw * sstep(0.3, 2.0, v) : (this._plushBody ? 0 : 0.024) * c2 * rn * gw;
+      const sq2 = this._rigKid ? 0 : (this._plushBody ? 0 : 0.024) * c2 * rn * gw;   // rigged kids never squash: legs and shoes keep their modelled shape
       P[SQY] *= 1 - sq2; P[SQXZ] *= 1 + sq2 * 0.45;
       P[HEAD] -= 0.03 * c2 * rn * gw; P[NECK] += 0.02 * c2 * rn * gw;
     }
@@ -1545,7 +1545,7 @@ export class Character {
     const pelY = spr(sp, S_PELY, 0, 3.4, 0.42, dt);
     P[HIPS_P + 1] += clamp(pelY, -0.2, 0.08);
     const sq = spr(sp, S_SQ, 0, 4.8, 0.34, dt);
-    P[SQY] *= 1 + clamp(sq, -0.22, 0.16) * (this._plushBody ? 0.2 : 1); P[SQXZ] *= 1 - clamp(sq, -0.22, 0.16) * (this._plushBody ? 0.2 : 1) * 0.5;
+    P[SQY] *= 1 + clamp(sq, -0.22, 0.16) * (this._rigKid ? 0 : this._plushBody ? 0.2 : 1); P[SQXZ] *= 1 - clamp(sq, -0.22, 0.16) * (this._rigKid ? 0 : this._plushBody ? 0.2 : 1) * 0.5;
     const hp = spr(sp, S_HITP, 0, 3.4, 0.38, dt), hrl = spr(sp, S_HITR, 0, 3.4, 0.38, dt), hy = spr(sp, S_HITY, 0, 3.4, 0.42, dt);
     P[SPINE] += hp * 0.5; P[CHEST] += hp * 0.6; P[HIPS] += hp * 0.2;
     P[SPINE + 2] += hrl * 0.5; P[CHEST + 2] += hrl * 0.5;
