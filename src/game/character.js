@@ -34,7 +34,7 @@ import { getWeaponDef, getSubDef, FIST_OFFSET, GRIP_HOLE_L, WEAPON_KINDS, makeLa
 import * as STYLE from './character-style.js';
 import { getGlbKid, loadGlbKids, glbKidMaterial, smoothKidMaterial } from './glb-kids.js';
 import { buildCartoonKid, CARTOON_KIDS, PLUSH_KIDS } from './kid-cartoon.js';
-import { buildNexoParts } from './kid-nexo.js';
+import { loadAutoKid, buildAutoSkinned } from './kid-auto.js';
 import { buildNico } from './kid-nico.js';
 const { SKIN_TONES, OUTFITS, IRIS, HAIR_STYLES, resolveStyle } = STYLE;
 export { SKIN_TONES, OUTFITS, IRIS, HAIR_STYLES };
@@ -821,20 +821,21 @@ export class Character {
       for (const part of nk.patches) { const b = this.bones[part.bone]; const m = new THREE.Mesh(part.geo, part.mat); m.frustumCulled = false; m.name = part.name; m.position.copy(this.rest[part.bone]).negate(); b.add(m); this.glbParts.push(m); }
       return;
     }
-    if (gi === 9) {   // NEXO: the user's procedural character, riding the same bones
+    if (gi === 10) {   // auto-skinned image-to-3D kid (style.model = url of a static GLB)
+      const url = new URL('../../' + (this.style.model || 'assets/models/kid-verde.glb'), import.meta.url).href;
+      if (!this._autoWait) {
+        this._autoWait = true;
+        loadAutoKid(url).then((kid) => { this._autoKid = kid; if (this.skeleton) this._applyGlb(); }).catch((e) => console.warn('[guerrilla] auto kid', e));
+      }
+      if (!this._autoKid) return;
       this._glbDone = true;
       for (const k in this.meshes) this.meshes[k].visible = false;
       for (const g of this._gear || []) g.visible = false;
       this.model.scale.setScalar(1.12);
       this.bones.head.scale.setScalar(1);
-      this.glbParts = [];
-      for (const part of buildNexoParts(this.rest, this.style.nexo || 'nexo').parts) {
-        const b = this.bones[part.bone]; if (!b) continue;
-        const m = new THREE.Mesh(part.geo, part.mat);
-        m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; m.name = part.name;
-        m.position.copy(this.rest[part.bone]).negate(); b.add(m);
-        this.glbParts.push(m);
-      }
+      const sm = buildAutoSkinned(this._autoKid, this.rest, this.style.fit || { cx: -0.04, cz: 0 });
+      sm.bind(this.skeleton, IDENT); sm.castShadow = true; sm.receiveShadow = true; sm.frustumCulled = false; sm.name = 'auto_body';
+      this.kid.add(sm); this.glbParts = [sm];
       return;
     }
     const kid = getGlbKid(gi);
