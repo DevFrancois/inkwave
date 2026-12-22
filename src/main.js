@@ -124,7 +124,7 @@ class Game {
     if (G.env.envMap) scene.environment = G.env.envMap;
     // lighting balance: less omnidirectional sky flood, more directional sky/ground fill → surfaces keep their form
     scene.environmentIntensity = 0.66;
-    G.renderer.toneMappingExposure = 0.94;
+    G.renderer.toneMappingExposure = 1.14;
     if (G.env.hemi) G.env.hemi.intensity = Math.max(G.env.hemi.intensity, 0.38);
     await loadGlbKids().catch(() => {});
     await progress(0.55, 'Waxing the boards…');

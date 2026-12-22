@@ -43,7 +43,7 @@ const THEMES = {
     haze: [1 / 1850, 0.9, 260],
     fog: [70, 1500],
     night: 0,
-    grade: { uSat: 1.06, uVib: 0.12, uContrast: 1.07, uLift: 0.0, uVignette: 0.2, uShadowTint: [0.97, 0.99, 1.04], uHighTint: [1.025, 1.0, 0.97] },
+    grade: { uSat: 1.16, uVib: 0.2, uContrast: 1.02, uLift: 0.012, uVignette: 0.1, uShadowTint: [0.97, 0.99, 1.04], uHighTint: [1.025, 1.0, 0.97] },
     marina: { channel: '#0b4552', shade: '#05121a', calm: 0.55, lap: 1.0, caustic: 2.0, wet: 0.5 },
   },
   sunset: {
@@ -60,7 +60,7 @@ const THEMES = {
     haze: [1 / 900, 0.96, 260],
     fog: [60, 1300],
     night: 1,
-    grade: { uSat: 1.05, uVib: 0.1, uContrast: 1.08, uLift: 0.0, uVignette: 0.26, uShadowTint: [0.95, 0.96, 1.07], uHighTint: [1.04, 1.0, 0.95] },
+    grade: { uSat: 1.16, uVib: 0.2, uContrast: 1.02, uLift: 0.012, uVignette: 0.1, uShadowTint: [0.95, 0.96, 1.07], uHighTint: [1.04, 1.0, 0.95] },
     // marina stages at dusk (Halyard): ink-blue channels, near-black under the decks, orange caustics off the low sun
     marina: { channel: '#132140', shade: '#04060d', calm: 0.55, lap: 1.0, caustic: 1.7, wet: 0.55 },
   },
@@ -82,7 +82,7 @@ const THEMES = {
     fog: [60, 1400],
     night: 0,
     shafts: 1,
-    grade: { uSat: 1.05, uVib: 0.12, uContrast: 1.08, uLift: 0.0, uVignette: 0.22, uShadowTint: [0.94, 0.98, 1.07], uHighTint: [1.06, 1.0, 0.925] },
+    grade: { uSat: 1.16, uVib: 0.2, uContrast: 1.02, uLift: 0.012, uVignette: 0.1, uShadowTint: [0.94, 0.98, 1.07], uHighTint: [1.06, 1.0, 0.925] },
     marina: {
       channel: '#0d3a37',   // water colour hugging hulls / quay faces (bottle green, darker)
       shade: '#06110f',     // water under the floating decks
