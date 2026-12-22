@@ -20,7 +20,7 @@ export const autoKidReady = (url) => cache.get(url)?.ready;
 function segments(rest) {
   const R = (n) => rest[n];
   const out = [];
-  const seg = (bone, a, b) => out.push({ bone, a, b, ab: b.clone().sub(a), l2: Math.max(1e-6, b.distanceToSquared(a)) });
+  const seg = (bone, a, b) => out.push({ bone, a, b, ab: b.clone().sub(a), l2: Math.max(1e-6, b.distanceToSquared(a)), side: /thigh|shin|foot|uArm|fArm|hand/.test(bone) ? (bone.endsWith('L') ? 1 : -1) : 0 });
   const V = (x, y, z = 0) => new THREE.Vector3(x, y, z);
   seg('hips', R('hips'), R('spine')); seg('spine', R('spine'), R('chest')); seg('chest', R('chest'), R('neck'));
   seg('neck', R('neck'), R('head')); seg('head', R('head'), V(0, R('head').y + 0.26, 0));
@@ -67,6 +67,8 @@ export function buildAutoSkinned(kid, rest, opts = {}) {
     for (let k = 0; k < segs.length; k++) {
       const g = segs[k]; q.copy(v).sub(g.a); const t = Math.min(1, Math.max(0, q.dot(g.ab) / g.l2));
       q.copy(g.ab).multiplyScalar(t).add(g.a); d[k] = v.distanceTo(q);
+      // keep each leg/arm on its own side: a vertex on the other side of the midline pays a penalty, so baggy trousers don't web between the legs
+      if (g.side && v.x * g.side < -0.012) d[k] += Math.min(0.12, -v.x * g.side * 2.2 + 0.03);
     }
     // four nearest segments, soft-max weighted
     const idx = d.map((_, k) => k).sort((a, b) => d[a] - d[b]).slice(0, 4);
