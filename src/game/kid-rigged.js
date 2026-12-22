@@ -45,6 +45,20 @@ export function buildRiggedKid(kid, opts = {}) {
       N[3 * i] = side * (nx * c + ny * sn); N[3 * i + 1] = -nx * sn + ny * c;
     }
   }
+  // Straighten the splayed legs so each leg's joints line up with the rig's (bones rotate about the rig's joints, not the mesh's)
+  const tgt = [[0.622, 0.078], [0.347, 0.081], [0.085, 0.084], [0, 0.086]];
+  for (const side of [1, -1]) {
+    const nm = side === 1 ? 'Left' : 'Right', J = [B[nm + 'UpLeg'], B[nm + 'Leg'], B[nm + 'Foot'], B[nm + 'ToeBase']];
+    const ys = J.map((j) => j[2]), xs = J.map((j) => Math.abs(j[1])), ty = tgt.map((t) => t[0] / s), tx = tgt.map((t) => t[1] / s);
+    const interp = (Y, ya, xa) => { if (Y >= ya[0]) return xa[0]; for (let k = 0; k < 3; k++) if (Y >= ya[k + 1]) { const t = (Y - ya[k + 1]) / (ya[k] - ya[k + 1]); return xa[k + 1] + t * (xa[k] - xa[k + 1]); } return xa[3]; };
+    const isLeg = names.map((x) => x.startsWith(nm) && /(UpLeg|Leg|Foot|Toe)/.test(x));
+    for (let i = 0; i < n; i++) {
+      let w = 0; for (let j = 0; j < 4; j++) if (isLeg[kid.si[4 * i + j]]) w += kid.sw[4 * i + j];
+      if (w <= 0) continue;
+      const Y = P[3 * i + 1], d = interp(Y, ty, tx) - interp(Y, ys, xs);
+      P[3 * i] += side * d * Math.min(1, w);
+    }
+  }
   for (let i = 0; i < n; i++) { P[3 * i] *= s; P[3 * i + 1] *= s; P[3 * i + 2] = (P[3 * i + 2] - hz) * s; }
   const SI = new Uint16Array(n * 4), SW = new Float32Array(n * 4), gb = names.map((nm) => BONE_INDEX[gameBone(nm)]);
   for (let i = 0; i < n; i++) {
@@ -57,6 +71,6 @@ export function buildRiggedKid(kid, opts = {}) {
   geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(N, 3));
   geo.setAttribute('uv', new THREE.BufferAttribute(kid.uv, 2));
   geo.setAttribute('skinIndex', new THREE.BufferAttribute(SI, 4)); geo.setAttribute('skinWeight', new THREE.BufferAttribute(SW, 4));
-  const mat = new THREE.MeshStandardMaterial({ map: kid.tex, roughness: 0.72, metalness: 0 });
+  const mat = new THREE.MeshStandardMaterial({ map: kid.tex, roughness: 0.72, metalness: 0, side: THREE.DoubleSide });
   return new THREE.SkinnedMesh(geo, mat);
 }
