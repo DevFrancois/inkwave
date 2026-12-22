@@ -27,34 +27,35 @@ export const SKIN_NAMES = ['Rosy', 'Peach', 'Tan', 'Cocoa', 'Porcelain', 'Honey'
 // neutral / earth family so every team ink (orange, cobalt, pink, mint, lemon, grape, aqua, cherry, lime, magenta)
 // reads as the accent without clashing.
 export const OUTFITS = [
-  { shirt: '#f4f2ec', shorts: '#27304a', shoe: '#272b34', sole: '#f4f2ec', sock: '#f7f7f4', strap: '#30343d', pattern: 0 },
-  { shirt: '#2b2e36', shorts: '#cfbb92', shoe: '#f3f2ee', sole: '#c98b4e', sock: '#f7f7f4', strap: '#24262c', pattern: 1 },
-  { shirt: '#bfc5cf', shorts: '#1f2127', shoe: '#f3f2ee', sole: '#2a2c33', sock: '#2a2c33', strap: '#2a2c33', pattern: 2 },
-  { shirt: '#f2e6c9', shorts: '#3a5683', shoe: '#3a3f4b', sole: '#f4f2ec', sock: '#f7f7f4', strap: '#3a3f4b', pattern: 3 },
-  { shirt: '#f3efe4', shorts: '#2c3038', shoe: '#ece9e0', sole: '#c69256', sock: '#f5f4ef', strap: '#2a3550', pattern: 4 },
-  { shirt: '#26282e', shorts: '#4a5160', shoe: '#1e2026', sole: '#f2f1ec', sock: '#1e2026', strap: '#1b1d22', pattern: 5 },
-  { shirt: '#5f6446', shorts: '#b5a37f', shoe: '#6a5238', sole: '#2b2622', sock: '#e6e0d0', strap: '#3b3a2c', pattern: 6 },
-  { shirt: '#ebe4d6', shorts: '#41608f', shoe: '#f2f1ec', sole: '#d9cbb0', sock: '#f7f7f4', strap: '#39404f', pattern: 7 },
-  { shirt: '#f2f2ef', shorts: '#23262d', shoe: '#23262d', sole: '#f2f1ec', sock: '#f7f7f4', strap: '#23262d', pattern: 8 },
-  { shirt: '#1f2a44', shorts: '#1f2a44', shoe: '#f2f1ec', sole: '#1f2a44', sock: '#f7f7f4', strap: '#161b29', pattern: 9 },
+  { shirt: '#14171e', shorts: '#181b24', shoe: '#14171e', sole: '#e9edf5', sock: '#14171e', strap: '#12141a', pattern: 0 },
+  { shirt: '#e9edf3', shorts: '#222a3a', shoe: '#1c2030', sole: '#e9edf3', sock: '#222a3a', strap: '#c3cad6', pattern: 1 },
+  { shirt: '#8d99ab', shorts: '#181c26', shoe: '#f3f2ee', sole: '#2a2c33', sock: '#181c26', strap: '#2a2c33', pattern: 2 },
+  { shirt: '#c9d2dc', shorts: '#2e3f63', shoe: '#2b3040', sole: '#f4f2ec', sock: '#2e3f63', strap: '#3a3f4b', pattern: 3 },
+  { shirt: '#f2f4f7', shorts: '#2a2f3a', shoe: '#ece9e0', sole: '#7aa6d8', sock: '#2a2f3a', strap: '#2a3550', pattern: 4 },
+  { shirt: '#14161d', shorts: '#2a3040', shoe: '#10131a', sole: '#e4e8ee', sock: '#10131a', strap: '#1b1d22', pattern: 5 },
+  { shirt: '#4d5a40', shorts: '#2a2d26', shoe: '#3a352c', sole: '#2b2622', sock: '#2a2d26', strap: '#3b3a2c', pattern: 6 },
+  { shirt: '#dde5ee', shorts: '#34507a', shoe: '#f2f1ec', sole: '#b6c4d6', sock: '#34507a', strap: '#39404f', pattern: 7 },
+  { shirt: '#f6f7f9', shorts: '#1c2029', shoe: '#1c2029', sole: '#f2f1ec', sock: '#1c2029', strap: '#1c2029', pattern: 8 },
+  { shirt: '#18305c', shorts: '#16203a', shoe: '#f2f1ec', sole: '#18305c', sock: '#16203a', strap: '#0e1a33', pattern: 9 },
 ];
 export const OUTFIT_NAMES = ['Basic Ringer', 'Night Pinstripe', 'Raglan Runner', 'Chevron Tee', 'Breton Stripe', 'Splatter Tee', 'Splat Camo', 'Dip-Dye Tee', 'Pro Jersey', 'Track Top'];
 
 // ---- eyes: iris gradient [top, bottom] ---------------------------------------------------------------------------
 export const IRIS = [
-  ['#ffcf3a', '#ff7a00'], // 0 amber
-  ['#4ff0dc', '#0b7fb0'], // 1 lagoon
-  ['#c9a2ff', '#5b2ad6'], // 2 violet
-  ['#a8f56a', '#1d9a4a'], // 3 lime
-  ['#ffa3cf', '#d0246e'], // 4 rose
-  ['#e6b36a', '#6b3a14'], // 5 hazel
-  ['#e4f4ff', '#4f7fc4'], // 6 frost
-  ['#ff8f6b', '#b3121c'], // 7 ember
+  ['#7a4a22', '#2e1a0c'], // 0 brown
+  ['#4a2e1c', '#150c06'], // 1 dark brown
+  ['#9a7a3a', '#4a3412'], // 2 hazel
+  ['#6aa070', '#1d4a2c'], // 3 green
+  ['#6aa8d8', '#24527f'], // 4 blue
+  ['#a8b4bd', '#4d5963'], // 5 grey
+  ['#8a5a30', '#3a2210'], // 6 amber brown
+  ['#3a2a22', '#0d0907'], // 7 near black
 ];
-export const IRIS_NAMES = ['Amber', 'Lagoon', 'Violet', 'Lime', 'Rose', 'Hazel', 'Frost', 'Ember'];
+export const IRIS_NAMES = ['Brown', 'Dark Brown', 'Hazel', 'Green', 'Blue', 'Grey', 'Amber', 'Black'];
 
 // ---- hair: built by character-geo.js (STYLES, same order). Tentacle hair always takes the team ink colour. ----------
-export const HAIR_STYLE_NAMES = ['Tide', 'Spike', 'Twin', 'Bob', 'Pony', 'Crest', 'Knot', 'Swoop'];
+export const HAIR_COLORS = ['#17120f', '#3a2618', '#6a4426', '#a87b45', '#d8b878', '#7d2f1d', '#26262c', '#e6d3a0'];
+export const HAIR_STYLE_NAMES = ['Tide', 'Spike', 'Twin', 'Bob', 'Pony', 'Crest', 'Knot', 'Swoop', 'Crop', 'Quiff', 'Long'];
 export const HAIR_STYLES = HAIR_STYLE_NAMES.length;
 
 // ---- headgear (optional, `hat`): built into the hair mesh by character-geo.js (HAT_KINDS, same order). Every style's
@@ -69,16 +70,19 @@ export const BROW_NAMES = ['Classic', 'Bold', 'Arched', 'Straight'];
 
 // ---- named full looks ("characters") the locker can offer one-click -----------------------------------------------
 export const PRESETS = [
-  { id: 'rookie', name: 'Rookie', blurb: 'Fresh off the ferry, ringer tee and long tentacles.', style: { hair: 0, skin: 0, outfit: 0, eyes: 0, hat: 0, brows: 0 } },
-  { id: 'dash', name: 'Dash', blurb: 'Track-top sprinter with a spiky quiff.', style: { hair: 1, skin: 5, outfit: 9, eyes: 1, hat: 0, brows: 1 } },
-  { id: 'pip', name: 'Pip', blurb: 'Twin tails, breton stripes, always first to the ferry deck.', style: { hair: 2, skin: 4, outfit: 4, eyes: 4, hat: 0, brows: 2 } },
-  { id: 'coral', name: 'Coral', blurb: 'Dip-dyed and unbothered.', style: { hair: 3, skin: 3, outfit: 7, eyes: 5, hat: 0, brows: 0 } },
-  { id: 'marlo', name: 'Marlo', blurb: 'Ponytail up, jersey on, game face.', style: { hair: 4, skin: 1, outfit: 8, eyes: 7, hat: 0, brows: 1 } },
-  { id: 'riptide', name: 'Riptide', blurb: 'Mohawk crest and a splatter tee. Loud.', style: { hair: 5, skin: 7, outfit: 5, eyes: 3, hat: 0, brows: 3 } },
-  { id: 'nori', name: 'Nori', blurb: 'Low bun under a bucket hat, splat camo, very patient charger main.', style: { hair: 6, skin: 6, outfit: 6, eyes: 2, hat: 3, brows: 3 } },
-  { id: 'suki', name: 'Suki', blurb: 'Side-swept and too cool for the lobby.', style: { hair: 7, skin: 8, outfit: 1, eyes: 6, hat: 0, brows: 2 } },
-  { id: 'kelp', name: 'Kelp', blurb: 'Beanie season, all season.', style: { hair: 3, skin: 2, outfit: 2, eyes: 3, hat: 2, brows: 0 } },
-  { id: 'skipper', name: 'Skipper', blurb: 'Snapback, raglan, harbour regular.', style: { hair: 0, skin: 5, outfit: 3, eyes: 0, hat: 1, brows: 1 } },
+  { id: 'onyx', art: 'assets/art/chars/onyx.jpg', name: 'Onyx', blurb: 'Black bear hoodie. Soft, round and hard to catch.', style: { glb: 8, kid: 'onyx', hair: 8, hairCol: 0, skin: 1, outfit: 0, eyes: 0, hat: 0, brows: 2 } },
+  { id: 'nyx', art: 'assets/art/chars/nyx.jpg', name: 'Nyx', blurb: 'Black cat hood with pink paws.', style: { glb: 8, kid: 'nyx', hair: 8, hairCol: 0, skin: 1, outfit: 0, eyes: 0, hat: 0, brows: 2 } },
+  { id: 'ember', art: 'assets/art/chars/ember.jpg', name: 'Ember', blurb: 'Red bunny suit, always first to the fight.', style: { glb: 8, kid: 'ember', hair: 8, hairCol: 0, skin: 1, outfit: 0, eyes: 0, hat: 0, brows: 2 } },
+  { id: 'frost', art: 'assets/art/chars/frost.jpg', name: 'Frost', blurb: 'White bear with ice-blue paws.', style: { glb: 8, kid: 'frost', hair: 8, hairCol: 0, skin: 1, outfit: 0, eyes: 0, hat: 0, brows: 2 } },
+  { id: 'sky', art: 'assets/art/chars/sky.jpg', name: 'Sky', blurb: 'Blue pup with floppy ears and golden paws.', style: { glb: 8, kid: 'sky', hair: 8, hairCol: 0, skin: 1, outfit: 0, eyes: 0, hat: 0, brows: 2 } },
+  { id: 'violet', art: 'assets/art/chars/violet.jpg', name: 'Violet', blurb: 'Purple cat with dark paws.', style: { glb: 8, kid: 'violet', hair: 8, hairCol: 0, skin: 1, outfit: 0, eyes: 0, hat: 0, brows: 2 } },
+  { id: 'raven', art: 'assets/art/chars/raven.jpg', name: 'Raven', blurb: 'Cap, headphones and a black jacket. Quiet and fast.', style: { glb: 7, hair: 8, hairCol: 1, skin: 1, outfit: 0, eyes: 0, hat: 1, acc: 'phones', accCol: '#2b5cff', brows: 2 } },
+  { id: 'cash', art: 'assets/art/chars/cash.jpg', name: 'Cash', blurb: 'Curly top, dark shades, grey hoodie.', style: { glb: 1, hood: true, hair: 9, hairCol: 0, skin: 7, outfit: 2, eyes: 1, hat: 0, acc: 'shades', brows: 1 } },
+  { id: 'pixie', art: 'assets/art/chars/pixie.jpg', name: 'Pixie', blurb: 'Blonde ponytail, sunglasses, always in front.', style: { glb: 2, hood: true, hair: 10, hairCol: 4, skin: 4, outfit: 1, eyes: 4, hat: 0, acc: 'shades', brows: 2 } },
+  { id: 'blitz', art: 'assets/art/chars/blitz.jpg', name: 'Blitz', blurb: 'Yellow cap and an olive jacket.', style: { glb: 3, hood: true, hair: 8, hairCol: 2, skin: 5, outfit: 6, eyes: 2, hat: 1, brows: 3 } },
+  { id: 'ryder', art: 'assets/art/chars/blue.jpg', name: 'Ryder', blurb: 'Headphones on, white hoodie.', style: { glb: 4, hood: true, hair: 10, hairCol: 0, skin: 5, outfit: 8, eyes: 1, hat: 0, acc: 'phones', brows: 0 } },
+  { id: 'nova', art: 'assets/art/chars/nova.jpg', name: 'Nova', blurb: 'Black beanie, long brown hair, dark jacket.', style: { glb: 5, hair: 10, hairCol: 5, skin: 0, outfit: 5, eyes: 2, hat: 2, brows: 2 } },
+  { id: 'zane', art: 'assets/art/chars/zane.jpg', name: 'Zane', blurb: 'Curls, green and black hoodie.', style: { glb: 6, hood: true, hair: 8, hairCol: 0, skin: 3, outfit: 9, eyes: 7, hat: 0, brows: 1 } },
 ];
 
 const wrap = (v, n) => ((Math.round(v) % n) + n) % n;
@@ -90,7 +94,9 @@ export function resolveStyle(st = {}, seed = 0) {
   const eyes = wrap(st.eyes ?? (seed >> 9) % IRIS.length, IRIS.length);
   const hat = wrap(st.hat ?? 0, HATS.length);
   const brows = wrap(st.brows ?? 0, BROWS.length);
-  return { ...st, hair, skin, outfit, eyes, hat, brows };
+  const hairCol = wrap(st.hairCol ?? (hair * 3 + skin * 5 + (seed >> 4)) % HAIR_COLORS.length, HAIR_COLORS.length);
+  const glb = st.glb === -1 ? -1 : st.glb === 7 ? 7 : st.glb === 8 ? 8 : wrap(st.glb ?? (seed >> 2) % 7, 7);   // GUERRILLA: 0..6 = the GLB kids, -1 = old procedural body
+  return { ...st, hair, skin, outfit, eyes, hat, brows, hairCol, glb };
 }
 
 /** A complete random look (bots, "shuffle" in the locker). rng() → [0, 1). About a third of rolls wear headgear. */
@@ -119,4 +125,5 @@ export function applyStyleUniforms(u, st) {
   u.uSole.value.set(o.sole); u.uSock.value.set(o.sock); u.uStrap.value.set(o.strap); u.uPattern.value = o.pattern;
   const ir = IRIS[st.eyes] || IRIS[0];
   u.uIris.value.set(ir[0]); u.uIris2.value.set(ir[1]);
+  if (u.uHairC) u.uHairC.value.set(HAIR_COLORS[st.hairCol ?? 0] || HAIR_COLORS[0]);
 }

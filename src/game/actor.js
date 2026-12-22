@@ -49,6 +49,16 @@ export class Actor {
     this.wallN = new THREE.Vector3(0, 0, 1);
     this._ledgeHit = new Hit();
     this.character = new CharacterClass({ color: G.teamColors[team], weapon, style, name, isLocal });
+    // team marker: a glowing ring on the floor + a downward arrow over the head, in the team colour, so sides read at a glance
+    if (!isLocal) {
+      const mat = new THREE.MeshBasicMaterial({ color: G.teamColors[team].clone(), transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide });
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.7, 28), mat); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05;
+      const drop = [[0,0],[0.04,0.1],[0.12,0.25],[0.19,0.42],[0.21,0.56],[0.17,0.68],[0.09,0.76],[0,0.79]].map(([r, y]) => new THREE.Vector2(r, y));
+      const arrow = new THREE.Mesh(new THREE.LatheGeometry(drop, 16), mat); arrow.position.y = 1.35;   // a team-coloured water drop
+      ring.frustumCulled = arrow.frustumCulled = false; ring.renderOrder = arrow.renderOrder = 5;
+      this._teamMarker = { ring, arrow, mat };
+      this.character.root.add(ring, arrow);
+    }
     // Character → game bus: character.js calls this.onEvent(name, data) (e.g. 'footstep' at each foot plant) and it is
     // re-emitted as 'actor:<name>' with the actor and the surface under it (0 dry, 1 own ink, 2 enemy ink). See docs/EVENTS.md.
     this.character.onEvent = (name, data) => emit('actor:' + name, { actor: this, surface: this.groundTeam, ...(data || {}) });
@@ -197,9 +207,6 @@ export class Actor {
     G.fx?.splatted(_v, col);
     if (attacker) {
       attacker.stats.splats++;
-      // burst into the attacker's ink
-      _v.copy(this.pos); _v.y += 0.35;
-      attacker.addTurf(G.paint.splat(_v, 1.7, attacker.team, { seed: Math.random() }));
     }
     this.character.setVisible(false);
     if (this.isLocal) rumble(this, 0.8, 0.6, 260);
@@ -262,7 +269,7 @@ export class Actor {
 
     // ---- surface under feet (from last frame's ground probe; position hasn't moved since)
     this._surface();
-    this.submerged = isSquid && this.grounded && this.groundTeam === 1;
+    this.submerged = isSquid && this.grounded;   // no paint in this game: hold the skate button to glide on any floor
     const onEnemy = this.grounded && this.groundTeam === 2 && !this.submerged;
     this.onEnemy = onEnemy;
 
@@ -516,7 +523,7 @@ export class Actor {
     if (speed > 3) {
       this.character.trigger('land', speed);
       this.grounded = true; this._surface();
-      const swim = isSquid && this.groundTeam === 1;
+      const swim = isSquid;
       if (!this.specialActive && (this.isLocal || this._nearCamera())) G.audio?.play(swim ? 'swim_splash' : 'land', { pos: this.pos, volume: clamp(speed / 14, 0.25, 0.9) });
       emit('actor:land', { actor: this, speed, surface: this.groundTeam, pos: this.pos.clone() });
       if (this.isLocal && speed > 7) rumble(this, clamp((speed - 7) / 14, 0.05, 0.5), clamp(speed / 22, 0.1, 0.55), 70 + Math.min(90, speed * 4));

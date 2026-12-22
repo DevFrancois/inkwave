@@ -1,4 +1,7 @@
 // INKWAVE — boot, main loop and game-flow orchestration (menus ⇄ attract mode ⇄ matches ⇄ results).
+import { loadGlbKids } from './game/glb-kids.js';
+import { recordMatch } from './game/daily.js';
+import { TouchControls } from './core/touch.js';
 import * as THREE from 'three';
 import { G, on, emit, clamp, damp } from './core/ctx.js';
 import { Renderer } from './core/renderer.js';
@@ -30,7 +33,7 @@ const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
 // ------------------------------------------------------------------------------------------ persistence
 function loadJSON(key, def) { try { const v = JSON.parse(localStorage.getItem(key)); return v ? { ...def, ...v } : { ...def }; } catch { return { ...def }; } }
 function saveJSON(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* private mode */ } }
-const DEFAULT_PROFILE = { name: 'Player', level: 1, xp: 0, wins: 0, matches: 0, totalTurf: 0, weapon: 'shooter' };
+const DEFAULT_PROFILE = { name: 'Player', level: 1, xp: 0, wins: 0, matches: 0, totalTurf: 0, weapon: 'shooter', style: { glb: 8, kid: 'onyx', hat: 0, hair: 8, hairCol: 0, skin: 1, outfit: 0, eyes: 0, brows: 2 } };
 
 async function loadModule(path, stubName) {
   try { return await import(path); }
@@ -49,6 +52,14 @@ class Game {
     this.settings = G.settings = loadJSON('inkwave.settings', DEFAULT_SETTINGS);
     // v1.1: fov became horizontal — migrate old vertical values once
     if (this.settings.fovMode !== 'h') { this.settings.fov = DEFAULT_SETTINGS.fov; this.settings.fovMode = 'h'; saveJSON('inkwave.settings', this.settings); }
+    // phones/tablets: the 'high' preset (4096 shadow + paint atlases, MSAA x4, AO) exhausts iOS memory and the tab reloads → start on 'medium' once
+    try {
+      if (matchMedia('(pointer:coarse)').matches && !this.settings.qualityAuto) {
+        this.settings.qualityAuto = true;
+        if (this.settings.quality === 'high' || this.settings.quality === 'ultra' || !this.settings.quality) this.settings.quality = 'medium';
+        saveJSON('inkwave.settings', this.settings);
+      }
+    } catch (e) { /* ignore */ }
     this.profile = loadJSON('inkwave.profile', DEFAULT_PROFILE);
     const app = document.getElementById('app');
     this.uiRoot = document.getElementById('ui-root');
@@ -74,6 +85,7 @@ class Game {
     camera.position.set(0, 40, -60);
     this.R.setScene(scene, camera);
     this.input = G.input = new Input(this.R.renderer.domElement);
+    this.touch = new TouchControls(this.input);
     this.input.onKey = (e, repeat) => this._onKey(e, repeat);
     this.input.onUnlock = () => this._onPointerUnlock();
     // after a focus steal while the map was held, the next click on the game takes the mouse back (no pause detour)
@@ -112,7 +124,8 @@ class Game {
     scene.environmentIntensity = 0.66;
     G.renderer.toneMappingExposure = 0.94;
     if (G.env.hemi) G.env.hemi.intensity = Math.max(G.env.hemi.intensity, 0.38);
-    await progress(0.55, 'Teaching squids to swim…');
+    await loadGlbKids().catch(() => {});
+    await progress(0.55, 'Waxing the boards…');
     G.projectiles = new Projectiles(scene);
     G.fx = new fxMod.FX(scene, { quality: q });
     G.fx.setLighting?.(G.env.getSkyColors?.());
@@ -127,6 +140,7 @@ class Game {
     this.rig = new CameraRig(camera);
     G.post = this.R; G.game = this; G.rig = this.rig;
     // optional modules the VFX / screen-FX modules (absent = skipped)
+    try { (await import('./ui/combatfx.js')).initCombatFx(this); } catch (e) { console.warn('[guerrilla] combat fx', e); }
     try { const m = await import('./fx/fxHooks.js'); this.fxHooks = m.initFxHooks?.(G) || null; } catch (e) { if (!/Failed to fetch|Cannot find module|404/i.test(String(e))) console.error('[inkwave] fxHooks', e); }
     try { const m = await import('./fx/screenfx.js'); this.screenfx = m.ScreenFX ? new m.ScreenFX(this.R, G) : null; } catch (e) { if (!/Failed to fetch|Cannot find module|404/i.test(String(e))) console.error('[inkwave] screenfx', e); }
     this.showcase = new Showcase(G.renderer, this.CharacterClass);
@@ -616,7 +630,10 @@ class Game {
     const turf = Math.round(local.stats.turf);
     const gained = Math.round((won ? PROGRESSION.xpWin : PROGRESSION.xpLose) + turf * PROGRESSION.xpPerTurfPoint + local.stats.splats * PROGRESSION.xpPerSplat);
     const before = { level: p.level, xp: p.xp, toNext: PROGRESSION.xpForLevel(p.level) };
-    p.xp += gained; p.matches++; if (won) p.wins++; p.totalTurf += turf;
+    let daily = null;
+    try { daily = recordMatch({ won, splats: local.stats.splats, turf }); } catch (e) { daily = null; }
+    p.xp += gained + (daily ? daily.bonusXp : 0); p.matches++; if (won) p.wins++; p.totalTurf += turf;
+    this.lastDaily = daily;
     while (p.xp >= PROGRESSION.xpForLevel(p.level)) { p.xp -= PROGRESSION.xpForLevel(p.level); p.level++; }
     saveJSON('inkwave.profile', p);
     const data = {
@@ -629,9 +646,18 @@ class Game {
     const team = m.actors.filter((a) => a.team === 0);
     this.showcase.showResults(0, won, G.teamColors[0], team.map((a) => ({ weapon: a.weaponId, style: a.character.style || { hair: a.slot % 4, skin: (a.slot * 3) % 4 }, name: a.name })));
     this.menus?.showResults(data);
+    try { this._dailyToast(this.lastDaily); } catch (e) { /* cosmetic */ }
     this.menus?.show('results');
     G.audio?.play(won ? 'victory_fanfare' : 'defeat_jingle');
     setTimeout(() => this._playMusic(won ? 'results_win' : 'results_lose'), 2600);
+  }
+
+  _dailyToast(dl) {
+    if (!dl || (!dl.newlyDone.length && !dl.chest)) return;
+    const el = document.createElement('div'); el.className = 'gu-daily-toast';
+    el.innerHTML = dl.newlyDone.map((g) => `<div>✓ ${g.text} <b>+${g.xp} XP</b></div>`).join('') + (dl.chest ? `<div class="chest">🎁 ¡Cofre del día! <b>+${dl.chest.xp} XP</b></div>` : '');
+    (this.uiRoot || document.body).appendChild(el);
+    setTimeout(() => el.classList.add('out'), 5200); setTimeout(() => el.remove(), 5800);
   }
 
   _fade(to, ms) {
@@ -678,6 +704,7 @@ class Game {
   _frame(dt) {
     const tA = performance.now();
     G.renderer.info.reset();
+    if (G.hitStop > 0) { G.hitStop -= dt; dt *= 0.06; }   // hit-stop: a connection freezes the action for a beat
     G.time += dt;
     this.input.pollPad();
     this._padMenus();
@@ -753,6 +780,7 @@ class Game {
     // HUD
     if (m && !m.attract && this.hud && (m.state === 'playing' || m.state === 'intro' || m.state === 'finish')) this._updateHud(dt);
     this.menus?.update?.(dt);
+    this.touch?.update(G.mode === 'match' && this.match && !this.match.paused && !this.menus?.current);
     this.input.endFrame();
   }
 
@@ -878,7 +906,7 @@ class Game {
       else if (this._lowInkFlash > 0) { this._lowInkFlash -= dt; prompt = 'Low ink! Hold SHIFT in your ink to refill'; }
       else if (a.specialReady() && (this._hints.specialT = (this._hints.specialT || 0) + dt) > 2) prompt = `Special ready! Press F`;
       else if (inkF < 0.25 && a.form !== 'squid') prompt = 'Hold SHIFT to swim in your ink and refill';
-      else if (m.duration - m.time < 8 && !this._hints.shot) prompt = 'Paint the ground — most turf wins!';
+      else if (m.duration - m.time < 8 && !this._hints.shot) prompt = 'Soak the ground — most ground wins!';
       if (!a.specialReady()) this._hints.specialT = 0;
       if (a.intent.fire) this._hints.shot = true;
     }

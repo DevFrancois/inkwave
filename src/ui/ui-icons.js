@@ -132,18 +132,14 @@ export const SPECIAL_ICONS = {
 
 // ------------------------------------------------------------------ squid (team icons, avatar)
 export const SQUID = svg(`<g ${O} stroke-width="3.4">
-    <path d="M22 44 Q19 53 13 58 Q20 61 26 50 Z" fill="currentColor"/>
-    <path d="M29 46 Q28.5 55 25 61 Q32.5 61 33 48 Z" fill="currentColor"/>
-    <path d="M35 46 Q35.5 55 39 61 Q31.5 61 31 48 Z" fill="currentColor"/>
-    <path d="M42 44 Q45 53 51 58 Q44 61 38 50 Z" fill="currentColor"/>
-    <path d="M32 3 C36.5 3 50.5 17.5 55.5 24.5 C57.5 27.8 55.5 31 51.5 30.2 L46 29.4 L46 39.5 C46 46.5 41.5 49 32 49 C22.5 49 18 46.5 18 39.5 L18 29.4 L12.5 30.2 C8.5 31 6.5 27.8 8.5 24.5 C13.5 17.5 27.5 3 32 3 Z" fill="currentColor"/>
+    <path d="M32 3 C33 8 49 22 49 33 C49 42 41.5 48 32 48 C22.5 48 15 42 15 33 C15 22 31 8 32 3 Z" fill="currentColor"/>
+    <path d="M6 54.5 C6 50.8 9.6 49.5 14 49.5 L50 49.5 C54.4 49.5 58 50.8 58 54.5 C58 58.2 54.4 59.5 50 59.5 L14 59.5 C9.6 59.5 6 58.2 6 54.5 Z" fill="#fff"/>
   </g>
-  <path d="M25 13 Q29 8.5 32 8" stroke="#fff" stroke-opacity=".55" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <path d="M23 18 Q26 13 30 10.5" stroke="#fff" stroke-opacity=".6" stroke-width="3" fill="none" stroke-linecap="round"/>
   <g class="iw-squid-eyes">
-    <ellipse cx="26" cy="36" rx="4.6" ry="5.6" fill="#fff" stroke="${K}" stroke-width="2.4"/>
-    <ellipse cx="38" cy="36" rx="4.6" ry="5.6" fill="#fff" stroke="${K}" stroke-width="2.4"/>
-    <ellipse cx="27" cy="37" rx="2.2" ry="3" fill="${K}"/>
-    <ellipse cx="37" cy="37" rx="2.2" ry="3" fill="${K}"/>
+    <path d="M23 36 Q27.5 29.5 32 36 T41 36" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/>
+    <circle cx="19.5" cy="54.5" r="2.4" fill="${K}"/>
+    <circle cx="44.5" cy="54.5" r="2.4" fill="${K}"/>
   </g>`, '0 0 64 64', 'iw-squid');
 
 // ------------------------------------------------------------------ line glyphs (single colour, currentColor)
@@ -245,21 +241,13 @@ export function richText(str) {
 
 // ------------------------------------------------------------------ logo
 /** Big display logo: letters + ink splat + animated drips. size: 'xl' | 'md' | 'sm' */
-export function logoMarkup(title = 'INKWAVE', subtitle = 'Turf Riot', size = 'xl') {
+export function logoMarkup(title = 'GUERRILLA', subtitle = 'Skate · Fight · Win', size = 'xl') {
   const letters = [...title].map((ch, i) => `<span class="iw-logo__l" style="--i:${i}" data-l="${esc(ch)}">${esc(ch)}</span>`).join('');
-  const s = splatShape(300, 110, 88, { seed: 23, arms: 11, drops: 9, armLen: 0.55 });
-  // drips hanging off the splat, grow + drop
-  const drips = [[190, 150, 1.0], [262, 162, 1.35], [335, 158, 0.8], [402, 150, 1.15]].map(([x, y, k], i) =>
-    `<g class="iw-drip" style="--d:${i}"><path class="iw-fa" d="M${x - 7} ${y} L${x + 7} ${y} L${x + 5} ${y + 28 * k} Q${x} ${y + 38 * k} ${x - 5} ${y + 28 * k} Z"/>
-     <circle class="iw-fa iw-drip__drop" cx="${x}" cy="${y + 36 * k}" r="5.5"/></g>`).join('');
   return `<div class="iw-logo iw-logo--${size}">
     <svg class="iw-logo__splat" viewBox="0 0 600 240" aria-hidden="true">
-      <g transform="translate(300 110) scale(1.7 1.02) translate(-300 -110)">
-        <path class="iw-fb" transform="translate(-30 12) rotate(-10 300 110)" d="${s.core}"/>
-        <path class="iw-fa" d="${s.core}"/>
-      </g>
-      ${s.drops.map((d) => `<circle class="iw-fa" cx="${(300 + (d.x - 300) * 1.7).toFixed(1)}" cy="${d.y}" r="${d.r}"/>`).join('')}
-      ${drips}
+      <path class="iw-fb" d="M10 150 Q120 70 250 128 T500 104 Q560 92 592 70 Q570 150 480 176 Q360 206 250 172 T10 196 Z"/>
+      <path class="iw-fa" d="M30 138 Q140 62 270 118 T520 92 Q556 86 580 70 Q548 134 470 156 Q360 184 252 150 T30 176 Z"/>
+      <circle class="iw-fa" cx="70" cy="60" r="9"/><circle class="iw-fa" cx="540" cy="190" r="7"/><circle class="iw-fb" cx="110" cy="38" r="5"/>
     </svg>
     <div class="iw-logo__word">${letters}</div>
     ${subtitle ? `<div class="iw-logo__sub"><span>${esc(subtitle)}</span></div>` : ''}

@@ -419,13 +419,15 @@ function makeBlobMaterial() {
           float iwIgn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
           if (iwIgn > iwNear) discard;
         }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.74, 0.95, 1.0), 0.52);   // read as clear water tinted by the team colour`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         {
           float iwRim = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0);
           totalEmissiveRadiance += vColor.rgb * (0.16 + 0.55 * iwRim);
         }`);
   };
-  mat.customProgramCacheKey = () => 'iw-blob-3';
+  mat.customProgramCacheKey = () => 'iw-blob-4';
   return mat;
 }
 

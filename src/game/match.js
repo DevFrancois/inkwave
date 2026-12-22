@@ -4,7 +4,11 @@ import { G, emit, on, clamp } from '../core/ctx.js';
 import { MATCH, PLAYER, WEAPON_ORDER, BOT_NAMES, TEAM_NAMES } from '../config.js';
 import { Actor } from './actor.js';
 import { BotBrain } from './bots.js';
-import { randomStyle } from './character-style.js';
+import { randomStyle, PRESETS } from './character-style.js';
+const _PLUSH = PRESETS.filter((p) => p.style.glb === 8);
+let _plushN = (Math.random() * 6) | 0;
+// bots wear the plush kids too, cycling so a match shows a mix
+const botPlush = () => ({ ..._PLUSH[_plushN++ % _PLUSH.length].style });
 import { PlayerController } from './player.js';
 
 const _v = new THREE.Vector3();
@@ -53,7 +57,7 @@ export class Match {
           team, slot: s, weapon: weapons[s], isLocal, isBot: !isLocal,
           name: isLocal ? (o.playerName || 'You') : names[ni++ % names.length],
           // the local player wears their locker look; everyone else is rolled (outfit/eyes derive from the name seed)
-          style: isLocal && o.style ? { ...o.style } : randomStyle(), CharacterClass,
+          style: isLocal && o.style ? { ...o.style } : botPlush(), CharacterClass,
         });
         G.scene.add(a.character.root);
         if (!isLocal || o.autopilot) a.bot = new BotBrain(a, o.difficulty);
@@ -153,7 +157,9 @@ export class Match {
   }
 
   _judge() {
-    const cov = G.paint.coverage();
+    const k = [0, 0]; for (const a of this.actors) k[a.team] += a.stats.splats || 0;
+    const tot = k[0] + k[1];
+    const cov = tot ? [k[0] / tot, k[1] / tot] : [0.5, 0.5];
     const win = cov[0] === cov[1] ? (Math.random() < 0.5 ? 0 : 1) : cov[0] > cov[1] ? 0 : 1;
     this.result = { coverage: cov, winner: win };
     this.setState('judge');

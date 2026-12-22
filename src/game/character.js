@@ -32,6 +32,9 @@ import { getWeaponDef, getSubDef, FIST_OFFSET, GRIP_HOLE_L, WEAPON_KINDS, makeLa
 // ------------------------------------------------------------------------------------------------
 // (the catalog lives in character-style.js — owned by the appearance stream; re-exported here for older importers)
 import * as STYLE from './character-style.js';
+import { getGlbKid, loadGlbKids, glbKidMaterial, smoothKidMaterial } from './glb-kids.js';
+import { buildCartoonKid, CARTOON_KIDS, PLUSH_KIDS } from './kid-cartoon.js';
+import { buildNico } from './kid-nico.js';
 const { SKIN_TONES, OUTFITS, IRIS, HAIR_STYLES, resolveStyle } = STYLE;
 export { SKIN_TONES, OUTFITS, IRIS, HAIR_STYLES };
 
@@ -305,6 +308,9 @@ const FINGER_SPREAD = [-0.1, -0.03, 0.04, 0.11]; // index … pinky, about local
 // ------------------------------------------------------------------------------------------------
 // Character
 // ------------------------------------------------------------------------------------------------
+// test hook: ?head=x,y,z reshapes the head of the non-plush kids (for proposals)
+function _headShape() { try { const h = new URLSearchParams(location.search).get('head'); return h ? h.split(',').map(Number) : null; } catch (e) { return null; } }
+
 export class Character {
   /**
    * @param {{color?: THREE.Color|string, weapon?: string, style?: {hair?: number, skin?: number, outfit?: number, eyes?: number}, name?: string, isLocal?: boolean}} opts
@@ -326,6 +332,13 @@ export class Character {
     this.model = new THREE.Group(); this.root.add(this.model);
     this.kid = new THREE.Group(); this.model.add(this.kid);
     this.squidRoot = new THREE.Group(); this.model.add(this.squidRoot);
+    // GUERRILLA: a hydro-board the character skates on while diving through its own water (replaces the squid form)
+    this.skateK = 0;
+    this.board = new THREE.Mesh(
+      new THREE.CapsuleGeometry(0.16, 0.66, 4, 16),
+      new THREE.MeshStandardMaterial({ color: 0xe6f8ff, emissive: 0x2cc4ff, emissiveIntensity: 0.85, roughness: 0.22, metalness: 0.15, transparent: true, opacity: 0.94 }));
+    this.board.rotation.x = Math.PI / 2; this.board.position.y = 0.018; this.board.visible = false; this.board.castShadow = false;
+    this.model.add(this.board);
 
     // materials
     const u = this.u = makeCharUniforms();
@@ -351,6 +364,7 @@ export class Character {
     };
 
     this._buildRig();
+    this._applyGlb();
     this._buildTank();
     this._buildBomb();
     this._buildSquid();
@@ -477,6 +491,14 @@ export class Character {
       legR: lim('thighR', 'shinR', 'footR', new THREE.Vector3(1, 0, 0)),
     };
     this.legReach = (this.limbs.legL.a + this.limbs.legL.b) * 0.985;
+    // GUERRILLA: human proportions: smaller head, taller body
+    this.bones.head.scale.setScalar(0.47);
+    this.model.scale.setScalar(1.26);
+    const _gb = ['head', 'chest', 'hips', 'thighL', 'thighR'].map((n) => [this.bones[n], new Set(this.bones[n].children)]);
+    this._addFaceGear(this.style.acc, this.style.accCol);
+    this._addClothGear(this.style);
+    this._addVest();
+    this._gear = []; for (const [bn, before] of _gb) for (const c of bn.children) if (!before.has(c)) this._gear.push(c);
     this.faceRest = { browL: this.bones.browL.position.clone(), browR: this.bones.browR.position.clone() };
     // hair: bone refs + per-strand "into the head" direction (head-bone space) so the springs never swing through it
     this.hairBones = [];
@@ -529,6 +551,7 @@ export class Character {
     const fill = new THREE.Mesh(T.fill, this.mats.fill); fill.position.y = T.fillBottom; fill.castShadow = false;
     g.add(fill); g.add(glass);
     this.tank = { group: g, glass, fill, h: T.fillHeight, bottom: T.fillBottom, tilt: T.tilt };
+    g.visible = false;   // GUERRILLA: the ink level lives in the HUD; the back wears a vest instead
   }
 
   _buildSquid() {
@@ -749,6 +772,116 @@ export class Character {
     return out.copy(HEAD_CTR).applyMatrix4(this.bones.head.matrixWorld);
   }
 
+  /** GUERRILLA: tactical plate-carrier vest with the logo patch on the back (replaces the visible water tank). */
+  _addVest() {
+    const chest = this.bones.chest, hips = this.bones.hips; if (!chest || !hips) return;
+    if (this.tank) this.tank.group.visible = false;
+    const tb = (this.xb && this.xb.tank) || this.bones.tank; if (tb) tb.scale.setScalar(0.001);
+    const cv = document.createElement('canvas'); cv.width = cv.height = 128; const x = cv.getContext('2d');
+    x.fillStyle = '#10131a'; x.fillRect(0, 0, 128, 128);
+    x.fillStyle = '#1e7bff'; x.beginPath();
+    for (let i = 0; i < 20; i++) { const a = (i / 20) * Math.PI * 2 - Math.PI / 2, r = i % 2 ? 40 : 56; x.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r); }
+    x.closePath(); x.fill();
+    x.fillStyle = '#10131a'; x.beginPath(); x.moveTo(64, 36); x.lineTo(84, 70); x.lineTo(72, 70); x.lineTo(72, 92); x.lineTo(56, 92); x.lineTo(56, 70); x.lineTo(44, 70); x.closePath(); x.fill();
+    x.fillStyle = '#1e7bff'; for (const [dx] of [[-24], [-8], [10]]) { x.beginPath(); x.arc(64 + dx, 12, 4, 0, 7); x.fill(); }
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    const plate = new THREE.MeshStandardMaterial({ color: 0x151922, roughness: 0.85 });
+    const strap = new THREE.MeshStandardMaterial({ color: 0x0f1218, roughness: 0.8 });
+    const patch = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7 });
+    const back = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.15, 0.03), plate); back.position.set(0, 0.0, -0.092); chest.add(back);
+    const pt = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.11), patch); pt.position.set(0, 0.0, -0.1135); pt.rotation.y = Math.PI; chest.add(pt);
+    const front = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.12, 0.026), plate); front.position.set(0, -0.015, 0.088); chest.add(front);
+    for (const sx of [1, -1]) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.1, 0.15), strap); st.position.set(sx * 0.062, 0.04, -0.005); chest.add(st); }
+    const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.07, 28, 1, true), strap); belt.position.set(0, 0.07, -0.005); belt.scale.set(1, 1, 0.78); hips.add(belt);
+    const pouch = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.09, 0.05), plate); pouch.position.set(0.15, 0.06, -0.01); hips.add(pouch);
+  }
+
+  /** GUERRILLA: swap the procedural body for the rigid GLB kid (assets/models/personajes.glb) riding on the same bones. */
+  _applyGlb() {
+    const gi = this.style.glb; if (gi == null || gi < 0 || this._glbDone) return;
+    if (gi === 7 || gi === 8) {   // Nico / cartoon kids: one continuous skinned body + two projected texture patches, built from this rig's rest pose
+      this._glbDone = true;
+      for (const k in this.meshes) this.meshes[k].visible = false;
+      for (const g of this._gear || []) g.visible = false;
+      const kidSpec = gi === 8 ? (typeof this.style.kid === 'string' ? (CARTOON_KIDS[this.style.kid] || PLUSH_KIDS[this.style.kid]) : this.style.kid) : null;
+      if (kidSpec?.plush) {   // plush: squat body (model squashed in height), head kept round by counter-scaling the head bone
+        const ph = this.style.plushH ?? 0.66, hs = this.style.glbHead ?? 2.0;
+        this.model.scale.set(1.1, 1.1 * ph, 1.1); this._plushBody = true;
+        this.bones.head.scale.set(hs, hs / ph, hs);
+      } else {
+        this.model.scale.setScalar(1.12);
+        const hsc = this.style.glbHead ?? (gi === 8 ? 1.12 : 1.3), sh = _headShape();
+        if (sh) this.bones.head.scale.set(hsc * sh[0], hsc * sh[1], hsc * sh[2]); else this.bones.head.scale.setScalar(hsc);
+      }
+      const nk = gi === 8 ? buildCartoonKid(this.rest, BONE_INDEX, kidSpec) : buildNico(this.rest, BONE_INDEX);
+      const sm = new THREE.SkinnedMesh(nk.body, smoothKidMaterial); sm.bind(this.skeleton, IDENT);
+      sm.castShadow = true; sm.receiveShadow = true; sm.frustumCulled = false; sm.name = 'nico_body'; this.kid.add(sm);
+      this.glbParts = [sm];
+      for (const part of nk.patches) { const b = this.bones[part.bone]; const m = new THREE.Mesh(part.geo, part.mat); m.frustumCulled = false; m.name = part.name; m.position.copy(this.rest[part.bone]).negate(); b.add(m); this.glbParts.push(m); }
+      return;
+    }
+    const kid = getGlbKid(gi);
+    if (!kid) { if (!this._glbWait) { this._glbWait = true; loadGlbKids().then(() => { if (this.skeleton) this._applyGlb(); }).catch(() => {}); } return; }
+    this._glbDone = true;
+    for (const k in this.meshes) this.meshes[k].visible = false;
+    for (const g of this._gear || []) g.visible = false;
+    { const hsc = this.style.glbHead ?? 0.8, sh = _headShape(); if (sh) this.bones.head.scale.set(hsc * sh[0], hsc * sh[1], hsc * sh[2]); else this.bones.head.scale.setScalar(hsc); }
+    this.model.scale.setScalar(1.06);
+    this.glbParts = [];
+    for (const part of kid.parts) {
+      const b = this.bones[part.bone]; if (!b) continue;
+      const m = new THREE.Mesh(part.geo, part.mat || (part.smooth ? smoothKidMaterial : glbKidMaterial));
+      m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; m.name = part.name;
+      m.position.copy(this.rest[part.bone]).negate(); b.add(m);   // bones are at rest-offset translations; rest rotations are identity
+      this.glbParts.push(m);
+    }
+  }
+
+  /** GUERRILLA: streetwear details on bones: cargo pockets, strap, hood. */
+  _addClothGear(st) {
+    const o = STYLE.OUTFITS[st.outfit] || STYLE.OUTFITS[0];
+    const pants = new THREE.MeshStandardMaterial({ color: new THREE.Color(o.shorts), roughness: 0.8 });
+    const jk = new THREE.MeshStandardMaterial({ color: new THREE.Color(o.shirt), roughness: 0.75, side: THREE.DoubleSide });
+    const acc = new THREE.MeshStandardMaterial({ color: new THREE.Color(o.strap), roughness: 0.6 });
+    const metal = new THREE.MeshStandardMaterial({ color: 0xb9c0cc, roughness: 0.3, metalness: 0.9 });
+    const pk = new THREE.BoxGeometry(0.03, 0.12, 0.085), fl = new THREE.BoxGeometry(0.034, 0.03, 0.09), bt = new THREE.BoxGeometry(0.036, 0.1, 0.022);
+    for (const [n, sx] of [['thighL', 1], ['thighR', -1]]) {
+      const b = this.bones[n]; if (!b) continue;
+      const m = new THREE.Mesh(pk, pants); m.position.set(sx * 0.082, -0.14, 0.015); b.add(m);
+      const f = new THREE.Mesh(fl, pants); f.position.set(sx * 0.086, -0.075, 0.015); b.add(f);
+      const bl = new THREE.Mesh(bt, acc); bl.position.set(sx * 0.082, -0.07, 0.07); b.add(bl);
+    }
+    const chest = this.bones.chest;
+    if (chest && st.hood) {
+      const hood = new THREE.Mesh(new THREE.SphereGeometry(0.14, 20, 10, 0, Math.PI * 2, Math.PI * 0.42, Math.PI * 0.4), jk);
+      hood.scale.set(1.05, 0.8, 0.8); hood.position.set(0, 0.145, -0.06); hood.rotation.x = 0.35; chest.add(hood);
+    }
+    const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.03, 0.012), metal); buckle.position.set(0, 0.0, 0.0); buckle.visible = false;
+  }
+
+  /** GUERRILLA: sunglasses / headphones glued to the head bone ('shades' | 'phones'). */
+  _addFaceGear(acc, col) {
+    if (!acc) return;
+    const head = this.bones.head;
+    const g = new THREE.Group(); g.position.set(0, 0.164, 0.014); g.name = 'faceGear';
+    if (acc === 'shades') {
+      const lens = new THREE.MeshPhysicalMaterial({ color: 0x07080c, roughness: 0.08, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.05 });
+      const frame = new THREE.MeshStandardMaterial({ color: 0x0b0c10, roughness: 0.4 });
+      const lg = new THREE.BoxGeometry(0.056, 0.032, 0.01);
+      for (const sx of [1, -1]) {
+        const a = 0.34 * sx;
+        const m = new THREE.Mesh(lg, lens); m.position.set(0.046 * sx, 0.022, 0.172); m.rotation.y = sx * 0.25; g.add(m);
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.01, 0.17), frame); arm.position.set(sx * 0.152, 0.024, 0.085); arm.rotation.y = sx * -0.02; g.add(arm);
+      }
+      const br = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.01, 0.01), frame); br.position.set(0, 0.03, 0.178); g.add(br);
+    } else if (acc === 'phones') {
+      const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(col || '#2b5cff'), roughness: 0.35, metalness: 0.1 });
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.162, 0.0085, 8, 40, Math.PI), mat); band.rotation.z = 0; band.scale.y = 1.24; band.position.y = -0.004; g.add(band);
+      for (const sx of [1, -1]) { const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.03, 24), mat); cup.rotation.z = Math.PI / 2; cup.position.set(sx * 0.158, -0.012, -0.004); g.add(cup); }
+    }
+    head.add(g);
+  }
+
   dispose() {
     this.root.parent?.remove(this.root);
     for (const k of ['skin', 'cloth', 'hair', 'eye', 'fill', 'squid', 'squidGhost', 'glow']) this.mats[k].dispose();
@@ -799,7 +932,11 @@ export class Character {
     this.phys = this.inWorld ? G.physics : null;
 
     // ---- inputs ----
-    const form = s.form || 'kid';
+    // GUERRILLA: no squid. Holding dive on dry ground just walks slowly; in your own water (swim) or on a wall (climb)
+    // the character stays human and skates on a hydro-board (pose + board layered on top of the kid form).
+    const rawForm = s.form || 'kid';
+    const skateNow = rawForm === 'swim' || rawForm === 'climb' || rawForm === 'squid';
+    const form = rawForm === 'squid' || skateNow ? 'kid' : rawForm;
     this.grounded = s.grounded ?? true;
     if (form !== this.form) {
       const k0 = this.form === 'kid', k1 = form === 'kid';
@@ -808,6 +945,14 @@ export class Character {
     }
     this.formT += dt;
     this.kidForm = this.form === 'kid';
+    {
+      const tgt = skateNow && this.kidForm ? 1 : 0;
+      this.skateK += (tgt - this.skateK) * Math.min(1, dt * 14);
+      if (Math.abs(tgt - this.skateK) < 0.003) this.skateK = tgt;
+      const bk = this.skateK;
+      this.board.visible = bk > 0.02;
+      this.board.scale.set(1.15 * bk, bk, 0.23 * bk);
+    }
 
     this._trackRoot(dt, s);
     this._updateStates(dt, s);
@@ -1200,7 +1345,7 @@ export class Character {
     const P = this.P, sp = this.sp, H = this.hold, tr = this.tr;
     const t = this.t;
     poseNeutral(P);
-    const gw = this.gaitW, v = this.gs, rw = this.runW * gw;
+    const gw = this.gaitW * (1 - this.skateK), v = this.gs, rw = this.runW * gw;
     const ph = this.phase, duty = this.duty;
     const pL = frac(ph);
     const air = this.wAir;
@@ -1259,7 +1404,7 @@ export class Character {
       P[SPINE + 2] -= 0.07 * lat; P[CHEST + 2] -= 0.04 * lat; P[HIPS + 2] -= 0.03 * lat;
       // every footfall: a little squash on the compression, a stretch through the flight; a nod that the stabilised
       // head mostly soaks up
-      const sq2 = 0.024 * c2 * rn * gw;
+      const sq2 = (this._plushBody ? 0 : 0.024) * c2 * rn * gw;
       P[SQY] *= 1 - sq2; P[SQXZ] *= 1 + sq2 * 0.45;
       P[HEAD] -= 0.03 * c2 * rn * gw; P[NECK] += 0.02 * c2 * rn * gw;
     }
@@ -1285,7 +1430,7 @@ export class Character {
     const pelY = spr(sp, S_PELY, 0, 3.4, 0.42, dt);
     P[HIPS_P + 1] += clamp(pelY, -0.2, 0.08);
     const sq = spr(sp, S_SQ, 0, 4.8, 0.34, dt);
-    P[SQY] *= 1 + clamp(sq, -0.22, 0.16); P[SQXZ] *= 1 - clamp(sq, -0.22, 0.16) * 0.5;
+    P[SQY] *= 1 + clamp(sq, -0.22, 0.16) * (this._plushBody ? 0.2 : 1); P[SQXZ] *= 1 - clamp(sq, -0.22, 0.16) * (this._plushBody ? 0.2 : 1) * 0.5;
     const hp = spr(sp, S_HITP, 0, 3.4, 0.38, dt), hrl = spr(sp, S_HITR, 0, 3.4, 0.38, dt), hy = spr(sp, S_HITY, 0, 3.4, 0.42, dt);
     P[SPINE] += hp * 0.5; P[CHEST] += hp * 0.6; P[HIPS] += hp * 0.2;
     P[SPINE + 2] += hrl * 0.5; P[CHEST + 2] += hrl * 0.5;
@@ -1334,6 +1479,7 @@ export class Character {
     if (this.fidget >= 0) this._poseFidget(P, this.fidget, this.fidgetT);
     if (tr[T_LAND] < 0.8 && this.landAmp > 0.3 && this.kidForm && this.grounded && tr[T_SPAWN] > 1.4) this._poseLand(P, tr[T_LAND]);
     if (this.formT < 0.5) this._poseForm(P);
+    if (this.skateK > 0.002) this._poseSkate(P);
     if (tr[T_ADMIRE] < 1.6 || tr[T_FLIP] < 1.0 || tr[T_WINK] < 0.8) this._poseLocker(P);
     if (tr[T_SLOSH] < 0.66 && this.hold.fire === 'slosh') this._poseSlosh(P, tr[T_SLOSH]);
     if (tr[T_DODGE] < this.dodgeDur + 0.3) this._poseDodge(P, tr[T_DODGE]);
@@ -1662,6 +1808,25 @@ export class Character {
       X[MCURVE] += 0.7 * k; X[MTILT] += 0.25 * k; X[MOPEN] = Math.max(X[MOPEN], 0.15 * k); X[BROW] -= 0.2 * k; X[EARS] += 0.5 * k;
     }
     poseLerp(P, P, X, clamp(w * 4, 0, 1));
+  }
+
+  // Skating on water: surfer stance on the hydro-board: pelvis low, knees bent, feet staggered along the board, torso
+  // leaning into the run, head up, free arm out for balance. Blended in by skateK, so entering/leaving eases.
+  _poseSkate(P) {
+    const k = this.skateK, X = this.PX; X.set(P);
+    const fy = ANKLE_H + 0.034;
+    setE(X, FOOTL, 0.115, fy, 0.2); setE(X, FOOTLR, 0, 0.1, 0);
+    setE(X, FOOTR, -0.115, fy, -0.2); setE(X, FOOTRR, 0, -0.1, 0);
+    X[HIPS_P + 1] = -0.17; X[HIPS_P + 2] = -0.035;
+    X[SPINE] += 0.26; X[CHEST] += 0.12; X[NECK] -= 0.22; X[HEAD] -= 0.08;
+    X[UARML] = lerp(X[UARML], 0.55, 0.8); X[UARML + 2] = lerp(X[UARML + 2], 0.7, 0.8); X[FARML] = lerp(X[FARML], -0.25, 0.8);
+    X[HANDPL] = 2; X[EARS] += 0.5;
+    // glide: both feet stay glued to the board (no stepping, no plant/slide), gentle carve into turns, soft knee flex
+    X[WPL] = 0; X[WPR] = 0;
+    const carve = clamp(-this.yawRate * 0.06, -0.2, 0.2);
+    X[SPINE + 2] += carve; X[CHEST + 2] += carve * 0.6; X[HIPS + 2] += carve * 0.5;
+    X[HIPS_P + 1] += 0.012 * Math.sin(this.t * 5.5);
+    poseLerp(P, P, X, k);
   }
 
   // Kid-side acting for the transform: diving in, a dip with the free arm thrown up (like diving into water); springing

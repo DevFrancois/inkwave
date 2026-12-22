@@ -1260,7 +1260,7 @@ export class Showcase {
     a.time = G.time;
     a.grounded = !air; a.vy = vy;
     const sxz = 1 / Math.sqrt(sy);
-    c.root.position.set(0, stageY + PED.ink * 0.5 + y, 0);
+    c.root.position.set(0, stageY + PED.ink * 0.5 + y + ((c.style && c.style.glb === 8) ? 0 : 0), 0);
     c.root.scale.set(sxz, sy, sxz);
     c.root.rotation.y = -0.45 + yawStage + twirl;
     c.update(dt, a);
@@ -1441,12 +1441,13 @@ export class Showcase {
   _pedestalShot(mode, W, H, U, o) {
     const t = this.t, locker = mode === 'locker';
     const fov = locker ? 23 : 25, tanH = Math.tan((fov * Math.PI) / 360);
-    const freeL = U.panelR + W * 0.012, freeR = W * 0.985, freeW = Math.max(W * 0.18, freeR - freeL);
+    const portrait = H > W * 1.15;
+    const freeL = portrait ? W * 0.05 : U.panelR + W * 0.012, freeR = W * 0.985, freeW = Math.max(W * 0.18, freeR - freeL);
     const fy = locker ? 0.86 : LOAD_FOCUS_Y;
-    const kV = ((locker ? 0.56 : 0.6) * H) / CHAR_H, kW = ((locker ? 0.98 : 0.84) * freeW) / (2 * (PED.R + PED.flange.out));
+    const kV = ((portrait ? 0.36 : locker ? 0.56 : 0.6) * H) / CHAR_H, kW = ((locker ? 0.98 : 0.84) * freeW) / (2 * (PED.R + PED.flange.out));
     const k = Math.min(kV, kW);
     let dist = H / (2 * k * tanH);
-    const sx = (freeL + freeR) * 0.5, sy = (locker ? 0.8 : 0.735) * H - fy * k;
+    const sx = (freeL + freeR) * 0.5, sy = (portrait ? 0.84 : locker ? 0.8 : 0.735) * H - fy * k;
     const e = eOut3(t / 1.45);
     let yaw = 0.36 * (1 - e) + 0.03 * Math.sin(t * 0.41) * e;
     let pitch = (locker ? -0.07 : -0.1) - 0.05 * (1 - e) + 0.012 * Math.sin(t * 0.29 + 1.3) * e;

@@ -77,6 +77,7 @@ function inject(shader, o) {
 export function makeCharUniforms() {
   return {
     uTeam: { value: new THREE.Color('#ff8a14') },
+    uHairC: { value: new THREE.Color('#2a1d16') },
     uShirt: { value: new THREE.Color('#f3f1ec') },
     uShorts: { value: new THREE.Color('#2a3350') },
     uShoe: { value: new THREE.Color('#2a2d36') },
@@ -147,11 +148,11 @@ export function makeSkinMaterial(u, skinHex) {
   if (u.uFreckle && Math.abs(lum - 0.5) < 0.2 && tone.r > 0.8) u.uFreckle.value = 1;
   m.userData.iwLum = lum;
   m.onBeforeCompile = (shader) => {
-    for (const k of ['uHurt', 'uHurtSeed', 'uFlash', 'uMouth', 'uTeam', 'uFreckle']) shader.uniforms[k] = u[k];
+    for (const k of ['uHurt', 'uHurtSeed', 'uFlash', 'uMouth', 'uTeam', 'uHairC', 'uFreckle']) shader.uniforms[k] = u[k];
     shader.uniforms.uSkinLum = { value: lum };
     inject(shader, {
       vPars: bodyVPars + 'attribute vec3 aHead; varying vec3 vHead;', vBegin: bodyVBegin + 'vHead = aHead;',
-      fPars: bodyFPars + 'uniform vec4 uMouth; uniform vec3 uTeam; uniform float uFreckle; uniform float uSkinLum; varying vec3 vHead;' + FACE_GLSL,
+      fPars: bodyFPars + 'uniform vec4 uMouth; uniform vec3 uTeam; uniform vec3 uHairC; uniform float uFreckle; uniform float uSkinLum; varying vec3 vHead;' + FACE_GLSL,
       fColor: /* glsl */`
         float iwVisor = 0.0; float iwVisorH = 0.0; float iwHairP = 0.0; float iwH = 0.0; float iwNail = 0.0; float iwMouthIn = 0.0; float iwAO = 1.0;
         float iwSub = floor(vEx + 0.5);
@@ -178,7 +179,7 @@ export function makeSkinMaterial(u, skinHex) {
             iwHairP = smoothstep(-hw, hw, hs);
             float capShadow = smoothstep(-0.09, 0.0, hs) * (1.0 - iwHairP);
             diffuseColor.rgb *= 1.0 - 0.22 * capShadow;
-            diffuseColor.rgb = mix(diffuseColor.rgb, uTeam * 0.55, iwHairP);
+            diffuseColor.rgb = mix(diffuseColor.rgb, uHairC * 0.7, iwHairP);
             // ---- freckles across the nose bridge + cheeks
             if (uFreckle > 0.5) {
               vec2 fp = vec2(az, el + 0.12) * 42.0;
@@ -194,7 +195,7 @@ export function makeSkinMaterial(u, skinHex) {
             float nose = exp(-pow(az / 0.06, 2.0) - pow((el + 0.125) / 0.06, 2.0));
             diffuseColor.rgb *= mix(vec3(1.0), vec3(1.0, 0.9, 0.88), nose * 0.6);
             // ---- visor: raised, bevelled goggle mask
-            float sd = iwVisorSD(az, el);
+            float sd = -1.0;   // GUERRILLA: no goggle mask, a human face
             float w = max(fwidth(sd), 1e-4);
             iwVisor = smoothstep(-w, w, sd);
             iwVisorH = smoothstep(0.0, 0.03, sd);
@@ -911,21 +912,22 @@ void iwHatShade(float cls, vec2 uv, vec3 bp, inout vec3 col, inout float h, inou
 export function makeHairMaterial(u) {
   const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.3, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.08, sheen: 1, sheenRoughness: 0.4, sheenColor: new THREE.Color(1, 1, 1) });
   m.onBeforeCompile = (shader) => {
-    for (const k of ['uHurt', 'uHurtSeed', 'uFlash', 'uTeam', 'uGlow', 'uShirt', 'uShorts', 'uStrap']) shader.uniforms[k] = u[k];
+    for (const k of ['uHurt', 'uHurtSeed', 'uFlash', 'uTeam', 'uHairC', 'uGlow', 'uShirt', 'uShorts', 'uStrap']) shader.uniforms[k] = u[k];
     inject(shader, {
       vPars: `varying vec3 vBindPos; attribute float aTint; varying float vTint; varying vec4 vStrand; varying float vSinA; varying vec3 vGearCol;
         #ifndef USE_COLOR
         attribute vec3 color;
         #endif`,
       vBegin: 'vBindPos = position; vTint = aTint; vStrand = vec4(color.r, color.g, uv.x, uv.y); vSinA = color.b * 2.0 - 1.0; vGearCol = color;',
-      fPars: bodyFPars.replace('varying float vEx;', '') + 'uniform vec3 uTeam; uniform vec3 uGlow; uniform vec3 uShirt; uniform vec3 uShorts; uniform vec3 uStrap; varying float vTint; varying vec4 vStrand; varying float vSinA; varying vec3 vGearCol;' + EMBLEM + HAT_GLSL,
+      fPars: bodyFPars.replace('varying float vEx;', '') + 'uniform vec3 uTeam; uniform vec3 uHairC; uniform vec3 uGlow; uniform vec3 uShirt; uniform vec3 uShorts; uniform vec3 uStrap; varying float vTint; varying vec4 vStrand; varying float vSinA; varying vec3 vGearCol;' + EMBLEM + HAT_GLSL,
       fColor: /* glsl */`
         float iwSuck = 0.0; float iwGear = 0.0; float iwGearCls = 0.0; float iwH = 0.0; float iwTipK = 0.0; float iwAO = 1.0;
         {
           vec3 tc = uTeam;
-          float lum = dot(tc, vec3(0.299, 0.587, 0.114));
-          vec3 light = mix(tc, vec3(1.0), 0.55);
-          vec3 dark = tc * mix(1.0, 0.45, clamp(lum * 1.4, 0.0, 1.0));
+          vec3 hc = uHairC;
+          float lum = dot(hc, vec3(0.299, 0.587, 0.114));
+          vec3 light = mix(hc, vec3(1.0), 0.32);
+          vec3 dark = hc * mix(1.0, 0.55, clamp(lum * 1.4, 0.0, 1.0));
           if (vTint <= -1.5) {
             // ---------------- gear accessory ----------------
             iwGear = 1.0; iwGearCls = floor(-vTint - 2.0 + 0.5);
@@ -949,12 +951,12 @@ export function makeHairMaterial(u) {
             iwH -= 0.0016 * groove;
             iwAO *= 1.0 - 0.3 * groove;
             float edge = smoothstep(0.0, 0.25, vGearCol.g); // g = distance above the hairline (0 at the rolled lip)
-            diffuseColor.rgb = mix(dark, tc, 0.55 + 0.45 * edge);
+            diffuseColor.rgb = mix(dark, hc, 0.55 + 0.45 * edge);
             diffuseColor.rgb = mix(diffuseColor.rgb, light, 0.18 * smoothstep(0.8, 1.5, el));
           } else {
             // ---------------- strand ----------------
             float t = vStrand.x, on = vStrand.y, dist = vStrand.z, cs = vStrand.w;
-            diffuseColor.rgb = vTint >= 0.0 ? mix(tc, light, vTint) : mix(tc, dark, -vTint);
+            diffuseColor.rgb = vTint >= 0.0 ? mix(hc, light, vTint) : mix(hc, dark, -vTint);
             // root → tip: deeper at the root, brighter toward the tip
             diffuseColor.rgb = mix(diffuseColor.rgb * mix(0.78, 1.0, smoothstep(0.0, 0.35, t)), mix(diffuseColor.rgb, light, 0.22), smoothstep(0.55, 1.0, t));
             iwTipK = smoothstep(0.6, 1.0, t);
@@ -968,7 +970,7 @@ export function makeHairMaterial(u) {
             // underside darker (occluded by the head), top brighter
             diffuseColor.rgb *= mix(0.82, 1.0, smoothstep(-0.8, 0.3, cs));
             // suction cups: two staggered rows along the underside toward the tip (raised rim + cupped centre)
-            if (on > 0.5 && t > 0.3 && t < 0.97 && cs < -0.15) {
+            if (false && on > 0.5 && t > 0.3 && t < 0.97 && cs < -0.15) {
               float side = vSinA;
               float row = side > 0.0 ? 0.5 : 0.0;
               float fa = fract(dist / 0.021 + row) - 0.5;
@@ -997,7 +999,7 @@ export function makeHairMaterial(u) {
           else { material.clearcoat = mix(1.0, 0.55, iwSuck); }
         #endif
         #ifdef USE_SHEEN
-          material.sheenColor = iwGear > 0.5 ? (iwGearCls == 2.0 ? vec3(0.6) : iwGearCls > 3.5 ? mix(vec3(1.0), diffuseColor.rgb, 0.5) * 0.45 : vec3(0.0)) : mix(vec3(0.16), mix(uTeam, vec3(1.0), 0.5) * 0.5, iwTipK);
+          material.sheenColor = iwGear > 0.5 ? (iwGearCls == 2.0 ? vec3(0.6) : iwGearCls > 3.5 ? mix(vec3(1.0), diffuseColor.rgb, 0.5) * 0.45 : vec3(0.0)) : mix(vec3(0.16), mix(uHairC, vec3(1.0), 0.4) * 0.35, iwTipK);
           material.sheenRoughness = 0.35;
         #endif
       `,

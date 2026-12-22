@@ -27,6 +27,8 @@
 import * as THREE from 'three';
 
 const MAX_QUADS = 6000;
+const INK_LIFE = 11;        // seconds a wet patch stays before it has dried away (GPU fade + gameplay grid agree)
+const DRY_RATE = 0.83 / INK_LIFE * 255;   // wetness steps (1/255) per second
 const RIP_N = 24;
 const _rel = new THREE.Vector3();
 
@@ -278,6 +280,8 @@ export class PaintSystem {
     }
     this.grid = new Uint8Array(total);      // 0 none, 1 team0, 2 team1
     this.dead = new Uint8Array(total);      // cells buried inside other geometry
+    this.born = new Float32Array(total);    // paint clock when a cell was last wetted (water dries away after INK_LIFE)
+    this._scan = 0;
     this.turfTotal = 0;
     this.turfArea = 0;
     this.counts = [0, 0];                   // live turf cells per team
@@ -365,7 +369,7 @@ export class PaintSystem {
     r.clear(true, false, false);
     r.setRenderTarget(prev);
     r.setClearColor(cc, ca);
-    this.grid.fill(0);
+    this.grid.fill(0); if (this.born) this.born.fill(0); this._scan = 0;
     this.counts[0] = this.counts[1] = 0;
     this.quads = 0;
     if (this.growing) this.growing.length = 0;
@@ -390,6 +394,8 @@ export class PaintSystem {
   // center: Vector3, radius (m), team 0|1, opts: { stretch: Vector3 dir, stretchAmt, seed, kind, instant, cosmetic }
   // Returns the area (m²) newly claimed by `team` (for turf points / special gauge).
   splat(center, radius, team, opts = {}) {
+    return 0;   // GUERRILLA: nothing is painted; combat is won by defeats, not by coverage
+    // eslint-disable-next-line no-unreachable
     const seed = opts.seed ?? Math.random();
     const cosmetic = !!opts.cosmetic;
     const st = opts.stretch;
@@ -557,6 +563,7 @@ export class PaintSystem {
         }
         const k = f.grid + j * f.nu + i;
         const prev = this.grid[k];
+        this.born[k] = this.clock;
         if (prev === val) continue;
         this.grid[k] = val;
         claimed += cellA;
@@ -610,17 +617,39 @@ export class PaintSystem {
       }
       this._emitGrowth(g, Math.min(tn, 3), dT, bodyDone);
     }
-    // drying: 1/255 of wetness every 1/40 s (≈ 6.4 s from landing to dry), applied in steps of ≥ 2
+    // drying: the wetness channel runs down over INK_LIFE seconds; the level shader fades the water out as it hits 0
     this._dryAcc += dt;
-    const n = Math.floor(this._dryAcc * 40);
+    const n = Math.floor(this._dryAcc * DRY_RATE);
     if (n >= 2) {
       const k = Math.min(n, 12);
-      this._dryAcc -= k / 40;
+      this._dryAcc -= k / DRY_RATE;
       this._dryU.uDry.value = k / 255;
       this.dryMesh.visible = true;
     }
+    this._expire();
     this._drawQuads();
     this.dryMesh.visible = false;
+  }
+
+  // Gameplay grid: cells that have been dry for INK_LIFE seconds lose their team (rolling slice, full cycle ≈ 0.5 s).
+  _expire() {
+    const N = this.grid.length, step = Math.ceil(N / 30);
+    const a = this._scan, b = Math.min(N, a + step);
+    const g = this.grid, born = this.born, lim = this.clock - INK_LIFE;
+    let changed = false;
+    for (let k = a; k < b; k++) {
+      const v = g[k];
+      if (v && born[k] < lim) { g[k] = 0; changed = true; if (!this.dead[k]) this._turfDec(k, v - 1); }
+    }
+    this._scan = b >= N ? 0 : b;
+    if (changed) this.version++;
+  }
+  _turfDec(k, team) {
+    if (this._turfFace === undefined) {
+      this._turfFace = new Uint8Array(this.grid.length);
+      for (const f of this.paintFaces) if (f.turf) this._turfFace.fill(1, f.grid, f.grid + f.nu * f.nv);
+    }
+    if (this._turfFace[k]) this.counts[team]--;
   }
 
   _drawQuads() {

@@ -124,31 +124,32 @@ export const ADDED_BONES = EXTRA_BONES.map((b) => b[0]);
 // ------------------------------------------------------------------------------------------------
 // Head surface (analytic, so face decals and hair hug it exactly)
 // ------------------------------------------------------------------------------------------------
-export const HEAD_C = new V3(0, 1.214, 0.012);
-const HR = { x: 0.178, y: 0.176, z: 0.165 };
+export const HEAD_C = new V3(0, 1.196, 0.012);
+const HR = { x: 0.158, y: 0.178, z: 0.170 };
 
 /** Sculpted head: unit direction (dx,dy,dz) → surface point relative to HEAD_C. */
 function headShape(dx, dy, dz, out) {
   let x = dx * HR.x, y = dy * HR.y, z = dz * HR.z;
   if (dy < 0) {
-    const k = Math.pow(-dy, 1.3);
-    x *= 1 - 0.235 * k;
-    if (dz > 0) z *= 1 - 0.04 * k;
-    y *= 1 - 0.03 * k;
+    const k = Math.pow(-dy, 1.15);
+    x *= 1 - 0.12 * k;
+    if (dz > 0) z *= 1 - 0.03 * k;
+    y *= 1 - 0.015 * k;
   }
   if (dz < 0) z *= 1 + 0.06 * -dz * (1 - Math.abs(dy));       // fuller back of the skull
   if (dy > 0) y *= 1 - 0.045 * dy * dy;                        // slightly flattened crown
   const az = Math.atan2(dx, dz), el = Math.asin(clamp(dy, -1, 1));
   const aa = Math.abs(az);
   let off = 0;
-  off += 0.0088 * Math.exp(-(((aa - 0.6) / 0.36) ** 2) - (((el + 0.31) / 0.22) ** 2));   // cheeks
-  off += 0.0058 * Math.exp(-((az / 0.24) ** 2) - (((el + 0.84) / 0.15) ** 2));           // chin
-  off += 0.0056 * Math.exp(-((az / 0.058) ** 2) - (((el + 0.128) / 0.064) ** 2));        // nose
-  off += 0.0012 * Math.exp(-((az / 0.1) ** 2) - (((el + 0.06) / 0.07) ** 2));            // nose bridge
-  off -= 0.0032 * Math.exp(-((az / 0.55) ** 2) - (((el - 0.14) / 0.2) ** 2));            // mask plane
+  off += 0.0055 * Math.exp(-(((aa - 0.62) / 0.34) ** 2) - (((el + 0.2) / 0.2) ** 2));   // cheekbones
+  off += 0.0125 * Math.exp(-((az / 0.26) ** 2) - (((el + 0.9) / 0.2) ** 2));            // chin
+  off += 0.0185 * Math.exp(-((az / 0.07) ** 2) - (((el + 0.25) / 0.085) ** 2));         // nose
+  off += 0.0045 * Math.exp(-((az / 0.09) ** 2) - (((el + 0.08) / 0.12) ** 2));             // nose bridge
+  off -= 0.0035 * Math.exp(-(((aa - 0.27) / 0.2) ** 2) - (((el - 0.03) / 0.1) ** 2));     // eye sockets
   off -= 0.0034 * Math.exp(-(((aa - 1.15) / 0.25) ** 2) - (((el - 0.25) / 0.2) ** 2));   // temples
-  off += 0.0018 * Math.exp(-((az / 0.5) ** 2) - (((el - 0.4) / 0.1) ** 2));              // soft brow
-  off -= 0.0025 * Math.exp(-((az / 0.16) ** 2) - (((el + 0.6) / 0.06) ** 2));            // under-lip dip
+  off += 0.0075 * Math.exp(-((az / 0.62) ** 2) - (((el - 0.24) / 0.075) ** 2));            // brow ridge
+  off += 0.0035 * Math.exp(-((az / 0.14) ** 2) - (((el + 0.53) / 0.07) ** 2));            // lips
+  off -= 0.0025 * Math.exp(-((az / 0.16) ** 2) - (((el + 0.67) / 0.06) ** 2));            // under-lip dip
   const r = Math.hypot(x, y, z);
   return out.set(x, y, z).multiplyScalar((r + off) / r);
 }
@@ -181,9 +182,9 @@ export function capOffset(az, el) {
   return 0.0075 + 0.003 * sstep(0.45, 1.0, el) + 0.0135 * back * sstep(-0.7, 0.4, el) + 0.0025 * sstep(0.8, 1.4, el);
 }
 
-export const EYE = { az: 0.355, el: 0.14, daz: 0.172, del: 0.222, tilt: 0.1 };
-export const MOUTH = { el: -0.45, halfAz: 0.11 };
-export const BROW = { az0: 0.19, az1: 0.54, el: 0.455 };
+export const EYE = { az: 0.27, el: 0.03, daz: 0.112, del: 0.07, tilt: 0.05 };
+export const MOUTH = { el: -0.6, halfAz: 0.1 };
+export const BROW = { az0: 0.13, az1: 0.43, el: 0.19 };
 const EAR = { az: 1.5, el: -0.035 };
 
 // face bone rest positions (derived from the head surface; see docs/RIG.md)
@@ -565,13 +566,13 @@ function buildEarGeo(sx) {
   const A = new V3(sx * 0.63, 0.43, -0.65).normalize();                 // ear axis: out, up, back
   const F = new V3(sx * 0.46, 0.1, 0.88); F.addScaledVector(A, -F.dot(A)).normalize(); // concha faces forward-out
   const W = new V3().crossVectors(A, F).normalize();
-  const L = 0.106, nU = 18, nTh = 16;
+  const L = 0.056, nU = 18, nTh = 16;
   const rows = [], meta = [];
   const C = new V3();
   for (let j = 0; j <= nU; j++) {
     const u = j / nU;
     C.copy(root).addScaledVector(A, u * L).addScaledVector(F, -0.011 * u * u).addScaledVector(W, 0.004 * Math.sin(Math.PI * u));
-    const w = 0.0268 * Math.pow(1 - u, 0.8) * sstep(-0.4, 0.28, u) + 0.0011;
+    const w = 0.0225 * Math.pow(1 - u, 0.55) * sstep(-0.4, 0.28, u) + 0.0011;
     const t = 0.0075 * (1 - 0.55 * u) + 0.0009;
     const dent = 0.62 * t * sstep(0.1, 0.34, u) * sstep(0.94, 0.62, u);
     const row = [];
@@ -800,13 +801,13 @@ export const TANK = { center: new V3(0, 0.848, -0.176), tilt: -0.1, r: 0.066, h:
 
 // tee torso: y → half-width a, half-depth b, superellipse n, centre z
 const TEE = {
-  y: [0.698, 0.72, 0.76, 0.80, 0.84, 0.875, 0.905, 0.93, 0.95, 0.968, 0.982, 0.992, 0.998],
-  a: [0.118, 0.114, 0.108, 0.107, 0.112, 0.118, 0.122, 0.125, 0.123, 0.108, 0.085, 0.064, 0.05],
-  b: [0.086, 0.084, 0.081, 0.082, 0.086, 0.088, 0.086, 0.08, 0.072, 0.064, 0.057, 0.051, 0.046],
-  n: [2.3, 2.3, 2.35, 2.4, 2.5, 2.6, 2.7, 2.9, 3.0, 2.7, 2.4, 2.2, 2.0],
-  zc: [-0.012, -0.012, -0.012, -0.012, -0.011, -0.011, -0.011, -0.012, -0.012, -0.012, -0.011, -0.009, -0.007],
+  y: [0.60, 0.64, 0.698, 0.72, 0.76, 0.80, 0.84, 0.875, 0.905, 0.93, 0.95, 0.968, 0.982, 0.992, 0.998],
+  a: [0.142, 0.14, 0.13, 0.126, 0.12, 0.12, 0.126, 0.133, 0.138, 0.14, 0.137, 0.116, 0.088, 0.064, 0.05],
+  b: [0.108, 0.106, 0.096, 0.094, 0.09, 0.09, 0.094, 0.096, 0.094, 0.086, 0.076, 0.066, 0.057, 0.051, 0.046],
+  n: [2.3, 2.3, 2.3, 2.3, 2.35, 2.4, 2.5, 2.6, 2.7, 2.9, 3.0, 2.7, 2.4, 2.2, 2.0],
+  zc: [-0.012, -0.012, -0.012, -0.012, -0.012, -0.012, -0.011, -0.011, -0.011, -0.012, -0.012, -0.012, -0.011, -0.009, -0.007],
 };
-const TEE_HEM = 0.698, TEE_TOP = 0.998;
+const TEE_HEM = 0.60, TEE_TOP = 0.998;
 /** Point on the tee at angle th (0 = front, +pi/2 = +X) and height y, offset outward by `off`. */
 function teePoint(th, y, off, out) {
   const a = interpTable(TEE.y, TEE.a, y), b = interpTable(TEE.y, TEE.b, y), n = interpTable(TEE.y, TEE.n, y), zc = interpTable(TEE.y, TEE.zc, y);
@@ -900,9 +901,9 @@ function addTee(B) {
     const d = el.clone().sub(sh).normalize();
     const side = new V3(sx, 0, 0).addScaledVector(d, -d.x * sx).normalize();
     const fwd = new V3().crossVectors(d, side).normalize().multiplyScalar(sx);
-    const L = 0.1, S0 = -0.035, nTh = 20;
-    const ss = densitySamples(11, S0, L, (x) => 1 + 1.6 * gauss(x - S0, 0.018) + 1.2 * gauss(x - L, 0.015));
-    const rad = (x) => (x < 0 ? 0.0505 * Math.sqrt(Math.max(0.004, 1 - (x / (S0 * 1.03)) ** 2)) : lerp(0.0505, 0.0468, x / L) + 0.0016 * sstep(L - 0.016, L, x));
+    const L = 0.37, S0 = -0.035, nTh = 20;
+    const ss = densitySamples(22, S0, L, (x) => 1 + 1.6 * gauss(x - S0, 0.018) + 1.2 * gauss(x - L, 0.015));
+    const rad = (x) => (x < 0 ? 0.0455 * Math.sqrt(Math.max(0.004, 1 - (x / (S0 * 1.03)) ** 2)) : lerp(0.0495, 0.0425, Math.min(1, x / L)) + 0.0016 * sstep(L - 0.016, L, x));
     const ctr = (x) => sh.clone().addScaledVector(d, x).addScaledVector(side, 0.005 * sstep(0.012, S0, x));
     const ring = (c, r) => { const row = []; for (let i = 0; i < nTh; i++) { const th = (i / nTh) * TAU; row.push(c.clone().addScaledVector(side, r * Math.cos(th)).addScaledVector(fwd, r * 0.93 * Math.sin(th))); } return row; };
     const rows = ss.map((x) => ring(ctr(x), rad(x)));
@@ -911,7 +912,7 @@ function addTee(B) {
     const g = gridGeo(rows, { wrapU: true, poles: { start: ctr(S0 - 0.0008) }, outward: (p, out) => { const k = p.clone().sub(sh).dot(d); out.copy(sh).addScaledVector(d, k); }, uv: (i, j) => [i / nTh, svals[j] - S0] });
     B.add(g, {
       ex: CS.shirt, uv: true, v3: cl(PART.sleeve, MC.jersey, L - S0),
-      weights: (p) => { const k = p.clone().sub(sh).dot(d); const w = sstep(-0.03, 0.016, k); return [['uArm' + s, w], ['clav' + s, (1 - w) * 0.75], ['chest', (1 - w) * 0.25]]; },
+      weights: (p) => { const k = p.clone().sub(sh).dot(d); const w = sstep(-0.03, 0.016, k); const u = sstep(0.24, 0.18, k); return [['uArm' + s, w * u], ['clav' + s, (1 - w) * 0.75 * u], ['chest', (1 - w) * 0.25 * u], ['fArm' + s, 1 - u]]; },
     });
   }
 }
@@ -927,24 +928,29 @@ function addShorts(B) {
     const d = kn.clone().sub(hp).normalize();
     const side = new V3(sx, 0, 0).addScaledVector(d, -d.x * sx).normalize();
     const fwd = new V3(0, 0, 1).addScaledVector(d, -d.z).normalize();
-    const L = 0.158, nT = 28;
-    const r0 = (x) => 0.0685 + 0.0065 * sstep(0, L, x);
-    const ctr = (x) => hp.clone().addScaledVector(d, x).addScaledVector(side, 0.004);
-    // theta from the front: 0.25 = outer side, 0.75 = inseam
-    const ring = (x, r) => { const c = ctr(x); const row = []; for (let i = 0; i < nT; i++) { const th = (i / nT) * TAU; row.push(c.clone().addScaledVector(fwd, r * 0.95 * Math.cos(th)).addScaledVector(side, r * Math.sin(th))); } return row; };
-    const xs = densitySamples(9, -0.03, L - 0.008, (x) => 1 + 1.2 * gauss(x - L, 0.03));
-    const rows = xs.map((x) => ring(x, r0(x)));
-    const lg = gridGeo(rows, { wrapU: true, outward: (p, out) => { const k = p.clone().sub(hp).dot(d); out.copy(hp).addScaledVector(d, k); }, uv: (i, j) => [i / nT, xs[j]] });
-    const legW = (p) => { const k = p.clone().sub(hp).dot(d); const w = sstep(-0.005, 0.075, k); return [['hips', 1 - w], ['thigh' + s, w]]; };
-    B.add(lg, { ex: CS.shorts, uv: true, v3: cl(PART.shortLeg, MC.twill, L), weights: legW });
-    // rolled cuff
+    const nT = 28;
+    const an = R['foot' + s].clone(); an.y = 0.118;
+    const dA = kn.clone().sub(hp).normalize(), dB = an.clone().sub(kn).normalize();
+    const lenA = kn.distanceTo(hp), lenB = an.distanceTo(kn);
+    const rY = (y) => interpTable([0.118, 0.25, 0.347, 0.45, 0.58, 0.64], [0.058, 0.055, 0.058, 0.063, 0.07, 0.072], y);
+    const at = (t) => (t <= lenA ? hp.clone().addScaledVector(dA, t) : kn.clone().addScaledVector(dB, t - lenA));
+    const frame = (t) => { const d = t <= lenA ? dA : dB; const side = new V3(sx, 0, 0).addScaledVector(d, -d.x * sx).normalize(); const fwd = new V3(0, 0, 1).addScaledVector(d, -d.z).normalize(); return { side, fwd }; };
+    const ring = (t, dr = 0) => { const c0 = at(t); c0.x += sx * 0.002; const { side, fwd } = frame(t); const r = rY(c0.y) + dr; const row = []; for (let i = 0; i < nT; i++) { const th = (i / nT) * TAU; row.push(c0.clone().addScaledVector(fwd, r * 0.95 * Math.cos(th)).addScaledVector(side, r * Math.sin(th))); } return row; };
+    const Ltot = lenA + lenB;
+    const ts = densitySamples(24, -0.03, Ltot - 0.006, (x) => 1 + 1.0 * gauss(x - lenA, 0.05) + 1.2 * gauss(x - Ltot, 0.03));
+    const rows = ts.map((t) => ring(t));
+    const axisAtY = (y, out) => { const t = y >= kn.y ? (hp.y - y) / (hp.y - kn.y) * lenA : lenA + (kn.y - y) / (kn.y - an.y) * lenB; out.copy(at(t)); out.x += sx * 0.002; return out; };
+    const lg = gridGeo(rows, { wrapU: true, outward: (p, out) => axisAtY(p.y, out), uv: (i, j) => [i / nT, ts[j]] });
+    const legW = (p) => { const k = hp.y - p.y; const wh = sstep(-0.005, 0.075, k); const sh = sstep(0.38, 0.31, p.y); return [['hips', (1 - wh) * (1 - sh)], ['thigh' + s, wh * (1 - sh)], ['shin' + s, sh]]; };
+    B.add(lg, { ex: CS.shorts, uv: true, v3: cl(PART.shortLeg, MC.twill, Ltot), weights: legW });
+    // cuff band
     const prof = [[-0.017, 0.0005], [-0.014, 0.0038], [0.002, 0.0044], [0.0062, 0.0024], [0.0071, -0.0004], [0.0035, -0.0028], [-0.006, -0.0032]];
-    const crow = prof.map(([dx, dr]) => ring(L + dx, r0(L) + dr));
-    const cg = gridGeo(crow, { wrapU: true, outward: (p, out) => { const k = p.clone().sub(hp).dot(d); out.copy(hp).addScaledVector(d, k); }, uv: (i, j) => [i / nT, j / (prof.length - 1)] });
+    const crow = prof.map(([dx, dr]) => ring(Ltot + dx, dr));
+    const cg = gridGeo(crow, { wrapU: true, outward: (p, out) => axisAtY(p.y, out), uv: (i, j) => [i / nT, j / (prof.length - 1)] });
     B.add(cg, { ex: CS.team, uv: true, v3: cl(PART.cuff, MC.twill), weights: legW });
   }
   // drawcords peeking out under the tee hem
-  for (const sx of [1, -1]) {
+  for (const sx of []) {
     const x = 0.011 * sx;
     const pts = [new V3(x, 0.708, 0.0705), new V3(x, 0.699, 0.0735), new V3(x + 0.0018 * sx, 0.684, 0.0838), new V3(x + 0.0038 * sx, 0.668, 0.0928)];
     const sw = sweep(pts, { seg: 7, radial: 5, capSteps: 2, radius: () => 0.0021, outward: (P, o) => o.set(0, 0, 1) });
@@ -1424,6 +1430,27 @@ const STYLES = [
     cap: { pole: [0.52, 0.8, 0.3] },
     gear: 'swoop',
   },
+  { // 8 — "Crop": short natural cut, no loose locks (just the scalp cap)
+    name: 'Crop',
+    strands: [],
+    cap: { pole: [0, 1, 0] },
+  },
+  { // 9 — "Quiff": short sides, a small swept-up front
+    name: 'Quiff',
+    strands: [
+      { pts: [IN(0.12, 1.12), S(0.1, 0.98, 0.006), [0.0, 0.205, 0.128], [0.0, 0.222, 0.172], [0.0, 0.214, 0.2]], r0: 0.032, r1: 0.014, flat: 0.5, K: 2.4, G: 0.15, suck: false, curl: 0.2 },
+    ],
+    cap: { pole: [0, 1, 0.1] },
+  },
+  { // 10 — "Long": slim straight locks to the shoulders, centre part
+    name: 'Long',
+    strands: (() => {
+      const lock = (a, r0, y2) => ({ pts: [IN(a, 0.95), S(a, 0.45), S(a, 0.0), [Math.sin(a) * 0.17, -0.1, Math.cos(a) * 0.15], [Math.sin(a) * 0.178, y2 * 0.7, Math.cos(a) * 0.15 - 0.01], [Math.sin(a) * 0.172, y2, Math.cos(a) * 0.13 - 0.02]], r0, r1: 0.02, flat: 0.5, K: 1.3, G: 1.0, suck: true, curl: 0.1 });
+      const L = [lock(1.1, 0.046, -0.28), lock(1.5, 0.05, -0.3), lock(2.0, 0.05, -0.34), lock(2.6, 0.05, -0.33)];
+      return [...L, ...L.map((l) => ({ ...l, pts: mirror(l.pts) })), ];
+    })(),
+    cap: { pole: [0, 1, 0] },
+  },
 ];
 export const HAIR_STYLE_NAMES = STYLES.map((s) => s.name);
 
@@ -1873,7 +1900,7 @@ function strandSpec(sd, si, capCenter) {
   }
   const radius = (t) => {
     let r = lerp(sd.r0, sd.r1 * 0.92, Math.pow(sstep(0.0, 0.88, t), sd.taper ?? 0.78)); // firm taper (taper > 1 stays full longer)
-    if (!sd.noClub) r *= 1 + 0.24 * Math.exp(-(((t - 0.83) / 0.06) ** 2));          // tentacle club near the tip
+    if (!sd.noClub) r *= 1 + 0.0 * Math.exp(-(((t - 0.83) / 0.06) ** 2));          // tentacle club near the tip
     return r * lerp(1, 0.62, sstep(0.91, 1, t));
   };
   // lens-shaped ribbon: thin crisp edges, a soft ridge along the top, flatter sucker side underneath.

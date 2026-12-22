@@ -398,9 +398,9 @@ function drawAtlas(x) {
     x.strokeStyle = '#f2eee6'; x.lineWidth = 15; x.lineCap = 'round';
     x.beginPath(); x.moveTo(56, 150); x.bezierCurveTo(74, 72, 140, 62, 160, 110); x.bezierCurveTo(175, 150, 120, 170, 110, 135); x.bezierCurveTo(102, 110, 135, 100, 140, 120); x.stroke();
     x.beginPath(); x.moveTo(52, 180); x.quadraticCurveTo(80, 164, 108, 180); x.quadraticCurveTo(136, 196, 164, 180); x.stroke();
-    txt(x, 'KRAKEN', 355, 100, 74, FD, '#f2eee6', null, 0, 280);
-    txt(x, 'LINES', 355, 168, 60, FD, '#e5b94d', null, 0, 280);
-    txt(x, 'HARBOR FREIGHT  ·  EST. 1998', 355, 218, 18, FT, '#9fb0cc', null, 0, 280);
+    txt(x, 'CARIBE', 355, 100, 74, FD, '#f2eee6', null, 0, 280);
+    txt(x, 'LÍNEAS', 355, 168, 60, FD, '#e5b94d', null, 0, 280);
+    txt(x, 'PUERTO LIBRE  ·  DESDE 1998', 355, 218, 18, FT, '#9fb0cc', null, 0, 280);
   });
   // --- sign1: TIDE SNACKS
   region(x, 'sign1', (x, w, h) => {
@@ -413,9 +413,9 @@ function drawAtlas(x) {
     x.fillStyle = '#fff'; x.beginPath(); x.arc(84, 116, 15, 0, TAU); x.fill(); x.fillStyle = '#2c2e35'; x.beginPath(); x.arc(80, 116, 8, 0, TAU); x.fill();
     x.strokeStyle = '#2c2e35'; x.lineWidth = 5; x.lineCap = 'round'; x.beginPath(); x.arc(92, 146, 14, 0.2, 1.9); x.stroke();
     x.fillStyle = '#c4614f'; for (const [px, py] of [[122, 108], [140, 132], [118, 156], [152, 110]]) { x.beginPath(); x.arc(px, py, 5, 0, TAU); x.fill(); }
-    txt(x, 'TIDE', 368, 92, 86, FD, '#e9836c', '#fff', 14, 260);
-    txt(x, 'SNACKS', 368, 172, 58, FD, '#35405a', '#fff', 10, 270);
-    x.save(); x.translate(470, 36); x.rotate(0.25); x.fillStyle = '#35405a'; rr(x, -44, -16, 88, 32, 10); x.fill(); txt(x, 'CRUNCH!', 0, 1, 20, FD, '#f0c65c', null, 0, 80); x.restore();
+    txt(x, 'TACOS', 368, 92, 86, FD, '#e9836c', '#fff', 14, 260);
+    txt(x, 'Y ELOTES', 368, 172, 58, FD, '#35405a', '#fff', 10, 270);
+    x.save(); x.translate(470, 36); x.rotate(0.25); x.fillStyle = '#35405a'; rr(x, -44, -16, 88, 32, 10); x.fill(); txt(x, '¡RICO!', 0, 1, 20, FD, '#f0c65c', null, 0, 80); x.restore();
   });
   // --- sign2: SQUIDKID SKATE
   region(x, 'sign2', (x, w, h) => {
@@ -496,7 +496,7 @@ function drawAtlas(x) {
   });
   // vending headers (glow)
   region(x, 'head0', (x, w, h) => { const g = x.createLinearGradient(0, 0, w, 0); g.addColorStop(0, '#2f7f78'); g.addColorStop(1, '#47aea3'); x.fillStyle = g; x.fillRect(0, 0, w, h); txt(x, 'FIZZ CURRENT', w / 2, h / 2 + 4, 64, FD, '#ffffff', null, 0, w - 60); for (const [bx, by, br] of [[26, 30, 9], [44, 80, 6], [486, 40, 8], [470, 92, 5]]) { x.strokeStyle = '#d9fff8'; x.lineWidth = 4; x.beginPath(); x.arc(bx, by, br, 0, TAU); x.stroke(); } });
-  region(x, 'head1', (x, w, h) => { const g = x.createLinearGradient(0, 0, w, 0); g.addColorStop(0, '#c4614f'); g.addColorStop(1, '#e9836c'); x.fillStyle = g; x.fillRect(0, 0, w, h); txt(x, 'TIDE SNACKS', w / 2, h / 2 + 4, 64, FD, '#fff4dc', null, 0, w - 60); });
+  region(x, 'head1', (x, w, h) => { const g = x.createLinearGradient(0, 0, w, 0); g.addColorStop(0, '#c4614f'); g.addColorStop(1, '#e9836c'); x.fillStyle = g; x.fillRect(0, 0, w, h); txt(x, 'TACOS Y ELOTES', w / 2, h / 2 + 4, 64, FD, '#fff4dc', null, 0, w - 60); });
   // container stencil (alpha)
   region(x, 'stencil', (x, w, h) => {
     x.clearRect(0, 0, w, h);

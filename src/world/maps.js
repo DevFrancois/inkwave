@@ -18,6 +18,14 @@ const C = {
   spawn: '#eae6de', wood: '#c9a27c', planter: '#b9ad9a', white: '#f3f1ec',
 };
 
+// Latin-American palettes: colonial plaza (Tidewater), barrio on the docks (Kelpline), Caribbean malecon (Halyard).
+const CT = { ...C, deck: '#e0b48a', deckEdge: '#c98a5e', tile: '#f2d27a', cream: '#f6e6c4', sand: '#f0b36a', slate: '#2f9a9a', stone: '#d9a074',
+  trim: '#a5502f', teal: '#1fa6a0', rust: '#e0603f', mustard: '#f2b632', lav: '#d9548a', spawn: '#f4e3c0', wood: '#b9763f', planter: '#c9703f', white: '#fbf1da' };
+const CK = { ...C, deck: '#c9a98a', deckEdge: '#8d5a3a', tile: '#74c7c2', cream: '#f4e2c0', sand: '#f4c25a', slate: '#3d7f9a', stone: '#c99a78',
+  trim: '#7a3b2a', teal: '#2bb3a6', rust: '#e5533d', mustard: '#f7c53b', lav: '#e86aa0', spawn: '#f1ddb8', wood: '#a8683a', planter: '#bf6a3a', white: '#fbf0d8' };
+const CH = { ...C, deck: '#f0dcb4', deckEdge: '#d4a56a', tile: '#8fd6d0', cream: '#fff0d0', sand: '#f7d58a', slate: '#2f93a8', stone: '#e8c79a',
+  trim: '#b5532f', teal: '#27b8b0', rust: '#f0704a', mustard: '#ffc83d', lav: '#f06a9a', spawn: '#fbe9c8', wood: '#c88a4e', planter: '#d98a4a', white: '#fff6e0' };
+
 function B(x0, x1, y0, y1, z0, z1, o = {}) {
   return { kind: 'box', min: [x0, y0, z0], max: [x1, y1, z1], ...o };
 }
@@ -33,68 +41,68 @@ export const TIDEWATER = {
   // Blocks that are their own mirror image (centered on the origin).
   single: [
     // Main deck slab
-    B(-21, 21, -1.2, 0, -44, 44, { color: C.deck, pattern: PATTERN.deck }),
+    B(-21, 21, -1.2, 0, -44, 44, { color: CT.deck, pattern: PATTERN.deck }),
     // Central tower
-    B(-5, 5, 0, 2.8, -5, 5, { color: C.tile, pattern: PATTERN.tiles }),
-    B(-1.6, 1.6, 2.8, 3.8, -0.45, 0.45, { color: C.cream, pattern: PATTERN.plain }),
+    B(-5, 5, 0, 2.8, -5, 5, { color: CT.tile, pattern: PATTERN.tiles }),
+    B(-1.6, 1.6, 2.8, 3.8, -0.45, 0.45, { color: CT.cream, pattern: PATTERN.plain }),
   ],
   half: [
     // ---- side deck strips (water notch between them) ----
-    B(-25, -21, -1.2, 0, -44, 6, { color: C.deckEdge, pattern: PATTERN.wood }),
-    B(-25, -21, -1.2, 0, 14, 44, { color: C.deckEdge, pattern: PATTERN.wood }),
+    B(-25, -21, -1.2, 0, -44, 6, { color: CT.deckEdge, pattern: PATTERN.wood }),
+    B(-25, -21, -1.2, 0, 14, 44, { color: CT.deckEdge, pattern: PATTERN.wood }),
     // sea railings along the long edges (low, jumpable)
-    B(-25, -24.4, 0, 1.05, -43.4, 6, { color: C.slate, pattern: PATTERN.metal }),
-    B(-25, -24.4, 0, 1.05, 14, 43.4, { color: C.slate, pattern: PATTERN.metal }),
+    B(-25, -24.4, 0, 1.05, -43.4, 6, { color: CT.slate, pattern: PATTERN.metal }),
+    B(-25, -24.4, 0, 1.05, 14, 43.4, { color: CT.slate, pattern: PATTERN.metal }),
     // back wall behind the Alpha spawn
-    B(-25, 25, 0, 3.6, -44, -43.4, { color: C.cream, pattern: PATTERN.concrete, mural: [{ n: [0, 0, 1], id: 0 }] }),
+    B(-25, 25, 0, 3.6, -44, -43.4, { color: CT.cream, pattern: PATTERN.concrete, mural: [{ n: [0, 0, 1], id: 0 }] }),
 
     // ---- Alpha spawn deck ----
-    B(-9, 9, 0, 2.2, -43.4, -35, { color: C.spawn, pattern: PATTERN.spawn }),
-    R([-16, 0, -39.2], [-9, 2.2, -39.2], 4.2, { color: C.stone, pattern: PATTERN.hazard }),
-    R([16, 0, -39.2], [9, 2.2, -39.2], 4.2, { color: C.stone, pattern: PATTERN.hazard }),
+    B(-9, 9, 0, 2.2, -43.4, -35, { color: CT.spawn, pattern: PATTERN.spawn }),
+    R([-16, 0, -39.2], [-9, 2.2, -39.2], 4.2, { color: CT.stone, pattern: PATTERN.hazard }),
+    R([16, 0, -39.2], [9, 2.2, -39.2], 4.2, { color: CT.stone, pattern: PATTERN.hazard }),
     // low parapets on the deck front corners (cover while leaving spawn)
-    B(-9, -6.2, 2.2, 3.0, -35.6, -35, { color: C.cream, pattern: PATTERN.plain }),
-    B(6.2, 9, 2.2, 3.0, -35.6, -35, { color: C.cream, pattern: PATTERN.plain }),
+    B(-9, -6.2, 2.2, 3.0, -35.6, -35, { color: CT.cream, pattern: PATTERN.plain }),
+    B(6.2, 9, 2.2, 3.0, -35.6, -35, { color: CT.cream, pattern: PATTERN.plain }),
 
     // ---- base flanks ----
     // container stack (left)
-    B(-22.2, -19.8, 0, 2.5, -33, -27, { color: C.teal, pattern: PATTERN.container, mural: [{ n: [1, 0, 0], id: 3 }, { n: [-1, 0, 0], id: 3 }] }),
-    B(-22.2, -16.2, 2.5, 5.0, -30.6, -28.2, { color: C.rust, pattern: PATTERN.container, mural: [{ n: [0, 0, 1], id: 3 }, { n: [0, 0, -1], id: 3 }] }),
+    B(-22.2, -19.8, 0, 2.5, -33, -27, { color: CT.teal, pattern: PATTERN.container, mural: [{ n: [1, 0, 0], id: 3 }, { n: [-1, 0, 0], id: 3 }] }),
+    B(-22.2, -16.2, 2.5, 5.0, -30.6, -28.2, { color: CT.rust, pattern: PATTERN.container, mural: [{ n: [0, 0, 1], id: 3 }, { n: [0, 0, -1], id: 3 }] }),
     // kiosk (right back)
-    B(17.5, 22, 0, 3.2, -40, -35, { color: C.sand, pattern: PATTERN.concrete, mural: [{ n: [-1, 0, 0], id: 2 }, { n: [0, 0, 1], id: 2 }] }),
+    B(17.5, 22, 0, 3.2, -40, -35, { color: CT.sand, pattern: PATTERN.concrete, mural: [{ n: [-1, 0, 0], id: 2 }, { n: [0, 0, 1], id: 2 }] }),
     // right base platform with ramp
-    B(14, 21, 0, 1.3, -30, -22, { color: C.stone, pattern: PATTERN.tiles }),
-    R([17.5, 0, -16.5], [17.5, 1.3, -22], 3.6, { color: C.stone, pattern: PATTERN.hazard }),
+    B(14, 21, 0, 1.3, -30, -22, { color: CT.stone, pattern: PATTERN.tiles }),
+    R([17.5, 0, -16.5], [17.5, 1.3, -22], 3.6, { color: CT.stone, pattern: PATTERN.hazard }),
     // crates
-    B(-7.2, -5.8, 0, 1.4, -27.8, -26.4, { color: C.wood, pattern: PATTERN.wood }),
-    B(4.4, 5.8, 0, 1.4, -25.2, -23.8, { color: C.wood, pattern: PATTERN.wood }),
-    B(5.8, 7.2, 0, 1.4, -25.2, -23.8, { color: C.wood, pattern: PATTERN.wood }),
-    B(5.1, 6.5, 1.4, 2.8, -25.2, -23.8, { color: C.wood, pattern: PATTERN.wood }),
+    B(-7.2, -5.8, 0, 1.4, -27.8, -26.4, { color: CT.wood, pattern: PATTERN.wood }),
+    B(4.4, 5.8, 0, 1.4, -25.2, -23.8, { color: CT.wood, pattern: PATTERN.wood }),
+    B(5.8, 7.2, 0, 1.4, -25.2, -23.8, { color: CT.wood, pattern: PATTERN.wood }),
+    B(5.1, 6.5, 1.4, 2.8, -25.2, -23.8, { color: CT.wood, pattern: PATTERN.wood }),
 
     // ---- mid-base ----
     // tall dividing wall (left-centre)
-    B(-10.2, -9.2, 0, 3.0, -23, -13, { color: C.cream, pattern: PATTERN.concrete, mural: [{ n: [1, 0, 0], id: 1 }, { n: [-1, 0, 0], id: 1 }] }),
+    B(-10.2, -9.2, 0, 3.0, -23, -13, { color: CT.cream, pattern: PATTERN.concrete, mural: [{ n: [1, 0, 0], id: 1 }, { n: [-1, 0, 0], id: 1 }] }),
     // planter (right-centre)
-    B(8, 12.5, 0, 0.9, -18.5, -15, { color: C.planter, pattern: PATTERN.planter, tag: 'planter' }),
+    B(8, 12.5, 0, 0.9, -18.5, -15, { color: CT.planter, pattern: PATTERN.planter, tag: 'planter' }),
     // low bench wall
-    B(-17, -12.5, 0, 0.85, -20.2, -19.4, { color: C.stone, pattern: PATTERN.plain }),
+    B(-17, -12.5, 0, 0.85, -20.2, -19.4, { color: CT.stone, pattern: PATTERN.plain }),
 
     // ---- side-lane platform (left, ramp faces Alpha) ----
-    B(-21, -14, 0, 1.6, -8, 8, { color: C.lav, pattern: PATTERN.tiles }),
-    R([-17.5, 0, -13.5], [-17.5, 1.6, -8], 4.0, { color: C.stone, pattern: PATTERN.hazard }),
-    B(-18.4, -17, 1.6, 2.8, 1, 2.4, { color: C.wood, pattern: PATTERN.wood }),
+    B(-21, -14, 0, 1.6, -8, 8, { color: CT.lav, pattern: PATTERN.tiles }),
+    R([-17.5, 0, -13.5], [-17.5, 1.6, -8], 4.0, { color: CT.stone, pattern: PATTERN.hazard }),
+    B(-18.4, -17, 1.6, 2.8, 1, 2.4, { color: CT.wood, pattern: PATTERN.wood }),
 
     // ---- mid cover ----
-    R([2.2, 0, -12], [2.2, 2.8, -5], 3.6, { color: C.stone, pattern: PATTERN.hazard }),
-    B(-10.4, -9, 0, 1.4, 3, 4.4, { color: C.wood, pattern: PATTERN.wood }),
-    B(-10.4, -9, 1.4, 2.8, 3, 4.4, { color: C.wood, pattern: PATTERN.wood }),
-    B(-10.4, -9, 0, 1.4, 4.4, 5.8, { color: C.wood, pattern: PATTERN.wood }),
-    B(9.5, 13, 0, 2.4, -2.2, -1.2, { color: C.cream, pattern: PATTERN.concrete }),
+    R([2.2, 0, -12], [2.2, 2.8, -5], 3.6, { color: CT.stone, pattern: PATTERN.hazard }),
+    B(-10.4, -9, 0, 1.4, 3, 4.4, { color: CT.wood, pattern: PATTERN.wood }),
+    B(-10.4, -9, 1.4, 2.8, 3, 4.4, { color: CT.wood, pattern: PATTERN.wood }),
+    B(-10.4, -9, 0, 1.4, 4.4, 5.8, { color: CT.wood, pattern: PATTERN.wood }),
+    B(9.5, 13, 0, 2.4, -2.2, -1.2, { color: CT.cream, pattern: PATTERN.concrete }),
   ],
   // non-colliding decoration anchors (built by level.js decor)
   decor: {
     lamps: [[-23.5, -42], [-23.5, -20], [-23.5, 22], [23.5, 2], [-12, -42], [12, -42]],
-    palms: [[10.25, -16.75]],
+    palms: [[10.25, -16.75], [-18, -24], [18, -30], [-12, -8], [16, -6]],
     flags: [[-8.2, 2.2, -42.6], [8.2, 2.2, -42.6]],
   },
 };
@@ -105,9 +113,9 @@ export const TIDEWATER = {
 // trench across the middle crossed by grate bridges (squids drop through grates; kids can stand under them), and a central gantry deck with
 // un-inkable steel sides so it can only be climbed from the front/back.
 const K = {
-  asphalt: '#9da3a9', concrete: '#ddd6c8', deck: '#b9c5d0', steel: '#5f7592', teal: '#5f9ea0', rust: '#c47a5e',
-  navy: '#58668e', mustard: '#d6ae52', cream: '#e8dfcf', spawn: '#e9e6df', wood: '#c29a72', trench: '#8f969c', planter: '#b9ad9a',
-  pavers: '#d6c7ad',
+  asphalt: '#d98a62', concrete: '#f1d9a8', deck: '#e8b04a', steel: '#2e8f9c', teal: '#1fb3a4', rust: '#e5533d',
+  navy: '#c8456f', mustard: '#f7c53b', cream: '#f6e3bd', spawn: '#f4e2c0', wood: '#b06a3a', trench: '#8a5a44', planter: '#c9703f',
+  pavers: '#e9c58e',
 };
 export const KELPLINE = {
   id: 'kelpline',
@@ -176,7 +184,7 @@ export const KELPLINE = {
   ],
   decor: {
     lamps: [[-23, -40], [-23, -25], [23, -12], [-8.5, -46.5], [8.5, -46.5]],
-    palms: [[-1, -21.75]],
+    palms: [[-1, -21.75], [-20, -30], [19, -12], [-14, -40]],
     flags: [[-9.2, 3.2, -46.6], [9.2, 3.2, -46.6]],
   },
 };
@@ -195,10 +203,10 @@ export const KELPLINE = {
 //   • squid-only gaps (~3.5–5.5 m of water): fuel dock ↔ boatyard, side lanes ↔ ferry ends. Ink a runway, swim,
 //     dolphin-jump across. Kids take the gangways.
 const M = {
-  pavers: '#dccbb0', stone: '#cfc6b6', deck: '#cdb89a', finger: '#c7ae8c', yard: '#bdb8af', clubhouse: '#efe8da',
-  spawn: '#eae6de', hut: '#f1ece2', navy: '#3f5372', ferryDeck: '#b8c3bb', cabin: '#f3f0ea', tug: '#9c4838',
-  tugHouse: '#efe9dd', house: '#8fb8b4', houseTop: '#f0ebe0', steel: '#98a0a6', wood: '#c29a72', orange: '#e79a4b',
-  beacon: '#e9e4d8', boat: '#4f6f96', planter: '#b9ad9a', carDeck: '#a1ada3', render: '#efe8da', office: '#e8e4dc',
+  pavers: '#efc98f', stone: '#e0b58a', deck: '#d8a066', finger: '#c98d52', yard: '#d9a77a', clubhouse: '#f7d46b',
+  spawn: '#f4e2c0', hut: '#f06a9a', navy: '#1f7f9a', ferryDeck: '#e8c27a', cabin: '#fff0d0', tug: '#d9483a',
+  tugHouse: '#ffd45a', house: '#2bbdb0', houseTop: '#fff0d0', steel: '#98a0a6', wood: '#c88a4e', orange: '#ff8a3d',
+  beacon: '#fff0d0', boat: '#e8503a', planter: '#d98a4a', carDeck: '#e0a070', render: '#f5a34f', office: '#f29ab8',
 };
 const deck = (o = {}) => ({ color: M.deck, pattern: PATTERN.planks, ...o });
 export const HALYARD = {
@@ -271,9 +279,130 @@ export const HALYARD = {
   ],
   decor: {
     lamps: [[-23.5, -32.2], [23.5, -32.2], [-23.6, -14], [23.6, -9], [-5.7, -31.8], [5.7, -31.8]],
-    palms: [[-15.5, -38.5], [15.5, -38]],
+    palms: [[-15.5, -38.5], [15.5, -38], [-20, -22], [20, -16], [-12, -26]],
     flags: [[-8, 2.4, -44.6], [8, 2.4, -44.6]],
   },
 };
 
-export const MAP_LAYOUTS = { tidewater: TIDEWATER, kelpline: KELPLINE, halyard: HALYARD };
+
+// ---- Cartagena: walled colonial city (Colombia). Second floor = the wall walk + balcony houses; tunnels = the clock-tower
+// gate and an arched passage under a house. Palette: Caribbean colonial façades.
+const G_ = { cobble: '#d8b98a', wall: '#e8d2a6', wallTop: '#cfae78', yellow: '#f5c84a', pink: '#ee6f9c', teal: '#2bb3a6', orange: '#ee8a3c',
+  blue: '#3a8fd0', cream: '#f8ebc8', brick: '#c9694a', wood: '#a8683a', spawn: '#f4e2c0', planter: '#cf7a45', stone: '#d9bd90' };
+export const CARTAGENA = {
+  id: 'cartagena',
+  bounds: { minX: -25, maxX: 25, minZ: -44, maxZ: 44 },
+  spawnPads: [[0, 2.2, -39.2], [0, 2.2, 39.2]],
+  spawnBarrier: 4.2,
+  single: [
+    // cobbled city floor
+    B(-25, 25, -1.2, 0, -44, 44, { color: G_.cobble, pattern: PATTERN.pavers }),
+    // low sea parapets on both long sides
+    B(-25, -24.4, 0, 1.05, -43.4, 43.4, { color: G_.wall, pattern: PATTERN.concrete }),
+    B(24.4, 25, 0, 1.05, -43.4, 43.4, { color: G_.wall, pattern: PATTERN.concrete }),
+    // THE WALL across the middle (walkable top at y = 4, "la muralla") with a tunnel gate in the centre
+    B(-25, -6, 0, 4.0, -2.2, 2.2, { color: G_.wall, pattern: PATTERN.brick, mural: [{ n: [0, 0, 1], id: 1 }, { n: [0, 0, -1], id: 1 }] }),
+    B(6, 25, 0, 4.0, -2.2, 2.2, { color: G_.wall, pattern: PATTERN.brick, mural: [{ n: [0, 0, 1], id: 1 }, { n: [0, 0, -1], id: 1 }] }),
+    B(-6, 6, 3.0, 4.0, -2.2, 2.2, { color: G_.wallTop, pattern: PATTERN.stonestep }),            // gate lintel (tunnel 3 m high)
+    // clock tower (Torre del Reloj) standing on the gate
+    B(-1.8, 1.8, 4.0, 8.0, -1.6, 1.6, { color: G_.yellow, pattern: PATTERN.render, mural: [{ n: [0, 0, 1], id: 2 }, { n: [0, 0, -1], id: 2 }] }),
+    B(-2.2, 2.2, 8.0, 8.5, -2.0, 2.0, { color: G_.brick, pattern: PATTERN.plain }),
+    // wall-walk parapets (cover on the second floor)
+    B(-25, -6, 4.0, 4.7, -2.2, -1.6, { color: G_.wallTop, pattern: PATTERN.concrete }),
+    B(6, 25, 4.0, 4.7, 1.6, 2.2, { color: G_.wallTop, pattern: PATTERN.concrete }),
+  ],
+  half: [
+    // ---- Alpha spawn deck
+    B(-9, 9, 0, 2.2, -43.4, -35, { color: G_.spawn, pattern: PATTERN.spawn }),
+    B(-25, 25, 0, 3.6, -44, -43.4, { color: G_.pink, pattern: PATTERN.plain, mural: [{ n: [0, 0, 1], id: 0 }] }),
+    R([-16, 0, -39.2], [-9, 2.2, -39.2], 4.2, { color: G_.stone, pattern: PATTERN.stonestep }),
+    R([16, 0, -39.2], [9, 2.2, -39.2], 4.2, { color: G_.stone, pattern: PATTERN.stonestep }),
+    B(-9, -6.2, 2.2, 3.0, -35.6, -35, { color: G_.cream, pattern: PATTERN.plain }),
+    B(6.2, 9, 2.2, 3.0, -35.6, -35, { color: G_.cream, pattern: PATTERN.plain }),
+
+    // ---- balcony house (right): flat roof terrace = second floor, stair up from the plaza
+    B(11, 22, 0, 3.0, -31, -21, { color: G_.orange, pattern: PATTERN.render, mural: [{ n: [-1, 0, 0], id: 2 }] }),
+    B(11, 22, 3.0, 3.7, -31, -30.5, { color: G_.cream, pattern: PATTERN.plain }),
+    B(21.5, 22, 3.0, 3.7, -31, -21, { color: G_.cream, pattern: PATTERN.plain }),
+    R([6, 0, -25.5], [11, 3.0, -25.5], 3.0, { color: G_.stone, pattern: PATTERN.treads }),
+    // ---- arched passage house (left): two walls + lid, tunnel 2.2 m high, roof walkable
+    B(-23, -21.8, 0, 3.0, -17, -9, { color: G_.teal, pattern: PATTERN.render }),
+    B(-15.2, -14, 0, 3.0, -17, -9, { color: G_.teal, pattern: PATTERN.render }),
+    B(-23, -14, 2.2, 3.0, -17, -9, { color: G_.blue, pattern: PATTERN.render }),
+    R([-18.5, 0, -22], [-18.5, 3.0, -17], 3.4, { color: G_.stone, pattern: PATTERN.treads }),
+    // ---- ramp up to the wall walk (Alpha side) and low walls for cover
+    R([14, 0, -12], [14, 4.0, -2.2], 3.6, { color: G_.stone, pattern: PATTERN.treads }),
+    B(-4, -1.2, 0, 0.95, -19, -18.2, { color: G_.wall, pattern: PATTERN.concrete }),
+    B(1.2, 4, 0, 0.95, -13, -12.2, { color: G_.wall, pattern: PATTERN.concrete }),
+    // fountain plaza: round-ish planter block in the middle of Alpha's half
+    B(-3, 3, 0, 0.9, -27, -23, { color: G_.planter, pattern: PATTERN.planter, tag: 'planter' }),
+    B(-12, -9, 0, 1.4, -30, -27, { color: G_.yellow, pattern: PATTERN.render }),
+    // vendor carts (cover)
+    B(-8, -6, 0, 1.1, -8, -5, { color: G_.pink, pattern: PATTERN.render }),
+    B(3, 6, 0, 1.1, -7, -4.4, { color: G_.blue, pattern: PATTERN.render }),
+  ],
+  decor: {
+    lamps: [[-23.8, -30], [23.8, -22], [-23.8, -8], [23.8, -8], [-8, -34.5], [8, -34.5]],
+    palms: [[-7, -22], [8, -18], [-20, -28], [18, -9], [-13, -4.5]],
+    flags: [[-8.2, 2.2, -42.6], [8.2, 2.2, -42.6]],
+  },
+};
+
+// ---- Parque Acuatico (Volcano Bay style): volcano island in a lagoon (open water around it), beach strips down both sides,
+// causeways + a water-level bridge to the island, volcano tiers with lava slides, beach slide towers joined to the
+// volcano by a HIGH bridge, thatched tiki cabanas.
+const W_ = { sand: '#f0d9a5', rock: '#6f6a78', rock2: '#85808f', lava: '#ff6a2a', thatch: '#c8964f', teal: '#1fb8b0', pink: '#ff5fa2',
+  yellow: '#ffd23f', blue: '#2f9bff', green: '#3ed18a', cream: '#fff3d6', wood: '#a8683a', spawn: '#f4e8d0' };
+export const PARQUE = {
+  id: 'parque',
+  bounds: { minX: -25, maxX: 25, minZ: -44, maxZ: 44 },
+  spawnPads: [[0, 2.2, -39.2], [0, 2.2, 39.2]],
+  spawnBarrier: 4.2,
+  single: [
+    // beach strips (lagoon = open water between them) and the central causeway
+    B(-25, -17, -1.2, 0, -44, 44, { color: W_.sand, pattern: PATTERN.pavers }),
+    B(17, 25, -1.2, 0, -44, 44, { color: W_.sand, pattern: PATTERN.pavers }),
+    B(-3, 3, -1.2, 0, -26, 26, { color: W_.sand, pattern: PATTERN.planks }),
+    // water-level bridge across the lagoon to the volcano
+    B(-17, 17, -0.4, 0, -1.6, 1.6, { color: W_.wood, pattern: PATTERN.planks }),
+    // VOLCANO: three tiers
+    B(-8, 8, -1.2, 2.2, -8, 8, { color: W_.rock, pattern: PATTERN.concrete }),
+    B(-5.5, 5.5, 2.2, 4.4, -5.5, 5.5, { color: W_.rock2, pattern: PATTERN.concrete }),
+    B(-3, 3, 4.4, 6.4, -3, 3, { color: W_.rock, pattern: PATTERN.concrete }),
+    B(-1.4, 1.4, 6.4, 6.9, -1.4, 1.4, { color: W_.lava, pattern: PATTERN.plain }),
+    // lava slides off the middle tier, both sides
+    R([14, 0, 0], [5.5, 4.4, 0], 3.2, { color: W_.lava, pattern: PATTERN.gelcoat }),
+    R([-14, 0, 0], [-5.5, 4.4, 0], 3.2, { color: W_.blue, pattern: PATTERN.gelcoat }),
+  ],
+  half: [
+    // spawn pier at the beach end
+    B(-9, 9, -1.2, 2.2, -43.4, -35, { color: W_.spawn, pattern: PATTERN.spawn }),
+    B(-25, 25, 0, 3.6, -44, -43.4, { color: W_.teal, pattern: PATTERN.plain, mural: [{ n: [0, 0, 1], id: 0 }] }),
+    R([-16, 0, -39.2], [-9, 2.2, -39.2], 4.2, { color: W_.rock2, pattern: PATTERN.stonestep }),
+    R([16, 0, -39.2], [9, 2.2, -39.2], 4.2, { color: W_.rock2, pattern: PATTERN.stonestep }),
+    B(-9, -6.2, 2.2, 3.0, -35.6, -35, { color: W_.cream, pattern: PATTERN.plain }),
+    B(6.2, 9, 2.2, 3.0, -35.6, -35, { color: W_.cream, pattern: PATTERN.plain }),
+    // stairs up the volcano base tier from the causeway
+    R([0, 0, -16], [0, 2.2, -8], 3.4, { color: W_.rock2, pattern: PATTERN.stonestep }),
+    // beach slide tower (4.4 m) + its stair + HIGH bridge to the volcano middle tier
+    B(19, 24, 0, 4.4, -6, -1, { color: W_.pink, pattern: PATTERN.render }),
+    R([21.5, 0, -15], [21.5, 4.4, -6], 3.0, { color: W_.rock2, pattern: PATTERN.treads }),
+    B(5.5, 19, 4.2, 4.4, -4, -2.6, { color: W_.yellow, pattern: PATTERN.gangdeck }),
+    // beach tower on the other side (left): slide straight down to the sand
+    B(-24, -19, 0, 3.4, -24, -18, { color: W_.thatch, pattern: PATTERN.weatherboard }),
+    R([-21.5, 0, -33], [-21.5, 3.4, -24], 3.0, { color: W_.rock2, pattern: PATTERN.treads }),
+    R([-19, 0, -12], [-19, 3.4, -18], 2.6, { color: W_.green, pattern: PATTERN.gelcoat }),
+    // tiki cabanas = cover
+    B(19, 24, 0, 2.4, -34, -29, { color: W_.thatch, pattern: PATTERN.weatherboard }),
+    B(-24, -20, 0, 1.2, -14, -10, { color: W_.thatch, pattern: PATTERN.weatherboard }),
+    B(-2.4, 2.4, 0, 1.0, -22, -20.5, { color: W_.rock, pattern: PATTERN.concrete }),
+    B(18, 21, 0, 1.0, -12, -9.5, { color: W_.rock2, pattern: PATTERN.concrete }),
+  ],
+  decor: {
+    lamps: [[-24, -30], [24, -30], [-24, -8], [24, -8], [-8, -34.5], [8, -34.5]],
+    palms: [[-20, -36], [21, -38], [-22, -26], [20, -20], [-20, -4], [22, 5], [2.4, -25]],
+    flags: [[-8.2, 2.2, -42.6], [8.2, 2.2, -42.6]],
+  },
+};
+
+export const MAP_LAYOUTS = { parque: PARQUE, tidewater: TIDEWATER, kelpline: KELPLINE, halyard: HALYARD, cartagena: CARTAGENA };
