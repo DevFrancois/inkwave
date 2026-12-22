@@ -10,6 +10,7 @@ const b64 = (s, T) => { const bin = atob(s), u = new Uint8Array(bin.length); for
 export function loadRiggedKid(url, texUrl) {
   if (!cache.has(url)) {
     cache.set(url, Promise.all([fetch(url).then((r) => r.json()), new THREE.TextureLoader().loadAsync(texUrl)]).then(([j, tex]) => {
+      if (j.flipY === false) tex.flipY = false;
       tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
       return { bones: j.bones, n: j.verts, pos: b64(j.pos, Float32Array), nrm: b64(j.nrm, Float32Array), uv: b64(j.uvb, Float32Array), si: b64(j.si, Uint16Array), sw: b64(j.sw, Float32Array), tex };
     }));
@@ -29,12 +30,12 @@ function gameBone(name) {
 /** → SkinnedMesh (unbound) in the rig's rest space. */
 export function buildRiggedKid(kid, opts = {}) {
   const n = kid.n, B = kid.bones, names = []; for (const k in B) names[B[k][0]] = k;
-  const s = opts.scale ?? 0.64 / B.Hips[2], hz = B.Hips[3];
+  const s = opts.scale ?? 0.622 / B.LeftUpLeg[2], hz = B.Hips[3];
   const P = new Float32Array(kid.pos), N = new Float32Array(kid.nrm);
-  const ang = (opts.armAngle ?? 83.5) * Math.PI / 180;
   const armW = (name, side) => (name.startsWith(side === 1 ? 'Left' : 'Right') && /(Arm|ForeArm|Hand)/.test(name) && !/Shoulder/.test(name));
   for (const side of [1, -1]) {
-    const piv = B[side === 1 ? 'LeftArm' : 'RightArm'], isArm = names.map((nm) => armW(nm, side));
+    const piv = B[side === 1 ? 'LeftArm' : 'RightArm'], hnd = B[side === 1 ? 'LeftHand' : 'RightHand'];
+    const dep = Math.atan2(piv[2] - hnd[2], (hnd[1] - piv[1]) * side), ang = opts.armAngle != null ? opts.armAngle * Math.PI / 180 : Math.max(0, Math.PI / 2 - dep - 0.07), isArm = names.map((nm) => armW(nm, side));
     for (let i = 0; i < n; i++) {
       let w = 0; for (let j = 0; j < 4; j++) if (isArm[kid.si[4 * i + j]]) w += kid.sw[4 * i + j];
       if (w <= 0) continue;
