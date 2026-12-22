@@ -431,7 +431,7 @@ class Game {
         G.hitStop = Math.max(G.hitStop || 0, 0.07);
         this.rig.addShake?.(0.12);
         const names = ['', '', 'DOBLE!', 'TRIPLE!', 'RACHA x4!', 'IMPARABLE x5!'];
-        this.hud?.banner('custom', local.streak >= 2 ? (names[Math.min(local.streak, 5)] || 'IMPARABLE') + '  +CHORRO' : '+CHORRO');
+        this.hud?.banner('custom', (local.streak >= 2 ? (names[Math.min(local.streak, 5)] || 'IMPARABLE') + '  ' : '') + 'SPLAT ' + String(victim.name || '').toUpperCase() + '  +CHORRO');
       } else if (victim.isLocal) {
         victim.streak = 0; victim.killBoostT = 0;
         G.audio?.play('splatted_self');
@@ -446,6 +446,8 @@ class Game {
         this.hud?.feed({ text: `${victim.name} was splatted${attacker ? ' by ' + attacker.name : ''}`, color: G.teamHex[victim.enemyTeam], kind: 'death' });
       } else if (attacker && attacker.team === local?.team) {
         this.hud?.feed({ text: `${attacker.name} splatted ${victim.name}`, color: G.teamHex[attacker.team], kind: 'ally' });
+      } else if (attacker) {
+        this.hud?.feed({ text: `${attacker.name} splatted ${victim.name}`, color: G.teamHex[attacker.team], kind: 'death' });
       }
     });
     on('respawn', ({ actor }) => {

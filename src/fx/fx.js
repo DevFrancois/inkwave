@@ -28,7 +28,7 @@
 // Ambient: a GPU dust-mote field around the camera (no CPU cost) — fx.motes.visible to toggle.
 //
 // Pools: glossy droplets (sphere impostors stretched along velocity, 2 tris; matte mode for dust grains), soft puffs
-// (billboards, alpha: mist / storm cloud / feather / squid ghost / dust), glows (billboards, additive HDR → bloom above the
+// (billboards, alpha: mist / storm cloud / feather / drop ghost / dust), glows (billboards, additive HDR → bloom above the
 // engine's 2.4 threshold: soft glow / star glint / bubble / halo ring), rings (normal-aligned decal quads: ink shockwave,
 // ripple, splash disc, bomb danger ring, super-jump target, dust ring, splat blot, thin shockwave), shells (displaced ink
 // spheres), beams (geysers + immediate light pillars), motes. Peak geometry ≈ 2 tris per sprite/droplet + 320/shell +
@@ -187,26 +187,17 @@ void main() {
     a = smoothstep(1.0, edge * 0.4, r + (n2 - 0.5) * 0.35) * (0.72 + 0.28 * n2);
     col = vCol.rgb * (0.86 + 0.24 * clamp(vUv.y * 0.8 + 0.2, -1.0, 1.0)) * (0.92 + 0.12 * n2);
   } else if (kind > 2.5) {
-    // squid ghost: pointed mantle with fins, round head, two dark eyes, four wavy tentacles
-    vec2 q = vUv * vec2(1.0, 1.05);
-    float t = clamp((q.y - 0.05) / 0.9, 0.0, 1.0);
-    float mw = mix(0.46, 0.0, pow(t, 0.9));
-    float fin = 0.22 * exp(-pow((q.y - 0.3) / 0.12, 2.0));
-    float mantle = step(0.02, q.y) * step(q.y, 0.95) * smoothstep(mw + fin + 0.025, mw + fin - 0.025, abs(q.x));
-    float head = smoothstep(0.43, 0.39, length(q - vec2(0.0, -0.12)));
-    float tent = 0.0;
-    for (int i = 0; i < 4; i++) {
-      float fi = float(i);
-      float wx = -0.27 + 0.18 * fi + 0.05 * sin(q.y * 9.0 + vMisc.z * 14.0 + fi * 1.7);
-      tent = max(tent, smoothstep(0.07, 0.045, abs(q.x - wx)) * smoothstep(-0.95, -0.85, q.y) * step(q.y, -0.25));
-    }
-    float body = max(max(mantle, head), tent);
-    float eyes = max(smoothstep(0.105, 0.085, length(q - vec2(-0.15, -0.1))), smoothstep(0.105, 0.085, length(q - vec2(0.15, -0.1))));
-    float shine = smoothstep(0.035, 0.02, length(q - vec2(-0.17, -0.07))) + smoothstep(0.035, 0.02, length(q - vec2(0.13, -0.07)));
-    a = body;
-    col = mix(vCol.rgb, vec3(1.0), 0.3) * (0.88 + 0.22 * clamp(q.y + 0.4, 0.0, 1.0));
-    col = mix(col, vec3(0.06, 0.06, 0.1), eyes * 0.9);
-    col = mix(col, vec3(1.0), clamp(shine, 0.0, 1.0));
+    // drop ghost: a floating water drop with two dark eyes and a soft ripple under it
+    vec2 q = vUv * 2.0 - 1.0; q.y = -q.y;
+    float w = mix(0.0, 0.62, smoothstep(-0.9, 0.35, q.y)) * (1.0 - 0.55 * smoothstep(0.35, 0.95, q.y));
+    float drop = step(-0.9, q.y) * step(q.y, 0.9) * smoothstep(w + 0.03, w - 0.03, abs(q.x));
+    float rip = smoothstep(0.05, 0.02, abs(length((q - vec2(0.0, 0.95)) * vec2(1.0, 3.2)) - 0.62)) * 0.7;
+    float eyes = max(smoothstep(0.09, 0.07, length(q - vec2(-0.2, 0.3))), smoothstep(0.09, 0.07, length(q - vec2(0.2, 0.3))));
+    float shine = smoothstep(0.06, 0.03, length(q - vec2(-0.3, 0.05)));
+    a = max(drop, rip);
+    col = mix(vCol.rgb, vec3(1.0), 0.3) * (0.88 + 0.22 * clamp(0.5 - q.y * 0.5, 0.0, 1.0));
+    col = mix(col, vec3(0.06, 0.06, 0.1), eyes * 0.9 * drop);
+    col = mix(col, vec3(1.0), clamp(shine, 0.0, 1.0) * drop);
   } else if (kind > 1.5) {
     // feather: tapered curved vane with barbs, a notch and a quill
     vec2 q = vUv;
@@ -2116,7 +2107,7 @@ export class FX {
     this._dustRing(_v2, _sc, 8, 3);
   }
 
-  // the victim's squid ghost floating up out of the splat
+  // the victim's drop ghost floating up out of the splat
   ghost(pos, color) {
     const col = this._color(color, this._col);
     this._colB.copy(col).lerp(_white, 0.3);

@@ -882,6 +882,9 @@ export class Character {
       for (const g of this._gear || []) g.visible = false;
       this.model.scale.setScalar(1.12);
       this.bones.head.scale.setScalar(1);
+      // toy-like shoes are far too long for a child's stride: shrink the feet so only a small shoe shows
+      this._rigKid = true;
+      for (const n of ['footL', 'footR']) this.bones[n].scale.set(0.8, 0.9, 0.8);
       const sm = buildRiggedKid(this._autoKid, this.style.fit || {});
       sm.bind(this.skeleton, IDENT); sm.castShadow = true; sm.receiveShadow = true; sm.frustumCulled = false; sm.name = 'rigged_body';
       this.kid.add(sm); this.glbParts = [sm];
@@ -1147,9 +1150,9 @@ export class Character {
     const v = this.moving ? Math.max(this.gv, 0.6) : this.gs;   // gait params follow the real ground speed (no lag)
     const rw = this.runW = sstep(1.7, 4.3, v);
     this.duty = lerp(0.62, 0.3, rw) + 0.06 * this.wGoo;
-    const half = lerp(0.19, 0.265, sstep(0.4, 5, v)) * (1 - 0.18 * this.wGoo);
+    const half = lerp(0.19, 0.265, sstep(0.4, 5, v)) * (1 - 0.18 * this.wGoo) * (this._rigKid ? 0.82 : 1);
     this.cad = clamp(Math.max(v, 0.6) * this.duty / (2 * half), 1.1, 4.4) * (1 - 0.1 * this.wGoo);
-    this.liftH = lerp(0.05, 0.2, sstep(1.2, 5.5, v)) * (1 + 0.9 * this.wGoo);
+    this.liftH = lerp(0.05, 0.2, sstep(1.2, 5.5, v)) * (1 + 0.9 * this.wGoo) * (this._rigKid ? 0.7 : 1);
     this.gaitW = damp(this.gaitW, this.moving ? 1 : 0, this.moving ? 7 : 4.5, dt);
     // hips twist toward the travel direction when strafing (legs run "diagonal"), upper body counter-rotates
     let tw = 0;
@@ -1475,7 +1478,7 @@ export class Character {
       // vaults over the planted leg (highest mid-stance)
       const c2 = Math.cos(TAU * 2 * (ph - duty * 0.45));
       const bob = lerp(0.014, -0.036, rn) * c2 * gw * sstep(0.3, 2.0, v);
-      P[HIPS_P + 1] += gw * lerp(-0.024, -0.064, rn) * (1 + 0.5 * this.wGoo) + bob;
+      P[HIPS_P + 1] += (gw * lerp(-0.024, -0.064, rn) * (1 + 0.5 * this.wGoo) + bob) * (this._rigKid ? 0.4 : 1) + (this._rigKid ? 0.012 * gw : 0);
       P[HIPS_P] += swayX;
       P[HIPS + 1] += this.hipTwist + yawOsc;
       P[HIPS + 2] += rollOsc;
@@ -1484,7 +1487,7 @@ export class Character {
       P[SPINE + 2] -= rollOsc * 0.6; P[CHEST + 2] -= rollOsc * 0.35;
       // run posture: a real forward lean into the stride (less when aiming, backwards when backpedalling); goo wading
       // hunches forward. The stabilised head stays level, so the lean reads as drive, not as falling over.
-      const lean = gw * (lerp(0.05, 0.3, rn) * (1 - bk * 1.3) * (1 - 0.55 * this.wAim) + 0.14 * this.wGoo);
+      const lean = gw * (this._rigKid ? 0.8 : 1) * (lerp(0.05, 0.3, rn) * (1 - bk * 1.3) * (1 - 0.55 * this.wAim) + 0.14 * this.wGoo);
       P[HIPS] += lean * 0.3; P[SPINE] += lean * 0.45; P[CHEST] += lean * 0.25;
       // strafing leans into the direction of travel (a sideways shuffle-run banks, it doesn't stay bolt upright)
       const lat = clamp(this.kgx / 6, -1, 1) * gw * (1 - 0.3 * this.wGoo);
