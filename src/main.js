@@ -34,6 +34,17 @@ const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
 // ------------------------------------------------------------------------------------------ persistence
 function loadJSON(key, def) { try { const v = JSON.parse(localStorage.getItem(key)); return v ? { ...def, ...v } : { ...def }; } catch { return { ...def }; } }
 function saveJSON(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* private mode */ } }
+// Phones/tablets: pick the starting graphics preset from what the browser reveals (RAM on Android, cores + screen on iOS).
+// The dynamic-resolution loop still adapts from there; players can change it in Settings.
+function deviceTier() {
+  try {
+    const mem = navigator.deviceMemory || 0, cores = navigator.hardwareConcurrency || 4;
+    const px = screen.width * screen.height * Math.min(devicePixelRatio || 1, 3) ** 2;
+    if ((mem && mem <= 3) || cores <= 4) return 'low';
+    if (mem >= 8 && cores >= 8 && px < 3.2e6) return 'high';
+    return 'medium';
+  } catch (e) { return 'medium'; }
+}
 const DEFAULT_PROFILE = { name: 'Player', level: 1, xp: 0, wins: 0, matches: 0, totalTurf: 0, weapon: 'shooter', style: { glb: 10, rigged: 'assets/models/kid-c3.json', riggedTex: 'assets/models/kid-c3.jpg', hair: 8, hairCol: 0, skin: 1, outfit: 0, eyes: 0, hat: 0, brows: 2 } };
 
 async function loadModule(path, stubName) {
@@ -57,10 +68,12 @@ class Game {
     try {
       if (matchMedia('(pointer:coarse)').matches && !this.settings.qualityAuto) {
         this.settings.qualityAuto = true;
-        if (this.settings.quality === 'high' || this.settings.quality === 'ultra' || !this.settings.quality) this.settings.quality = 'medium';
+        if (this.settings.quality === 'high' || this.settings.quality === 'ultra' || !this.settings.quality) this.settings.quality = deviceTier();
         saveJSON('inkwave.settings', this.settings);
       }
     } catch (e) { /* ignore */ }
+    // test/QA overrides: ?quality=low|medium|high|ultra and ?fps=1 (frame counter) — not saved
+    try { const q = new URLSearchParams(location.search); if (QUALITY[q.get('quality')]) this.settings.quality = q.get('quality'); if (q.get('fps') === '1') this.settings.showFps = true; } catch (e) { /* ignore */ }
     this.profile = loadJSON('inkwave.profile', DEFAULT_PROFILE);
     // the plush kids and Nexo are gone: anyone who had one picked goes back to the default kid
     if (!this.profile.style || this.profile.style.glb !== 10 || !/kid-c[38]/.test(this.profile.style.rigged || '')) this.profile.style = { ...DEFAULT_PROFILE.style };
@@ -82,7 +95,7 @@ class Game {
 
     // renderer / scene
     this.R = new Renderer(app, this.settings);
-    G.renderer = this.R.renderer;
+    G.renderer = this.R.renderer; G.rig_ = this.R;
     const scene = (G.scene = new THREE.Scene());
     const camera = (G.camera = new THREE.PerspectiveCamera(this.settings.fov, innerWidth / innerHeight, 0.15, 6500));
     camera.position.set(0, 40, -60);

@@ -1324,7 +1324,8 @@ export class HUD {
     L.fpsT = (L.fpsT || 0) + dt;
     if (L.fpsT < 0.25 && L.fpsTxt) return;
     L.fpsT = 0;
-    const txt = `${Math.round(fps)} FPS`;
+    const R = G.rig_, extra = R && R.dynScale ? ` · ${(G.settings?.quality || '').slice(0, 3)} · ${Math.round(R.dynScale * 100)}%` : '';
+    const txt = `${Math.round(fps)} FPS${extra}`;
     if (txt !== L.fpsTxt) { L.fpsTxt = txt; this.fpsEl.textContent = txt; this.fpsEl.classList.toggle('is-bad', fps < 45); }
   }
 
