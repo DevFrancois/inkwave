@@ -846,6 +846,28 @@ export class Character {
     }
   }
 
+  /** Water-tank backpack for the rigged kids: clear shell, a water column that follows the ink level, straps, cap and hose nozzle. */
+  _buildRigTank() {
+    if (this._rigTank) return;
+    const g = new THREE.Group(); g.name = 'water_tank';
+    const shell = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.22, 6, 18), new THREE.MeshPhysicalMaterial({ color: 0xbfeaff, roughness: 0.08, metalness: 0, transparent: true, opacity: 0.38, depthWrite: false, clearcoat: 1 }));
+    shell.scale.set(1, 1, 0.72); g.add(shell);
+    const wm = new THREE.MeshStandardMaterial({ color: 0x2cc4ff, emissive: 0x1692d6, emissiveIntensity: 0.7, roughness: 0.2, transparent: true, opacity: 0.88 });
+    const water = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.072, 0.3, 18), wm); water.scale.z = 0.72; g.add(water);
+    const dark = new THREE.MeshStandardMaterial({ color: 0x14243a, roughness: 0.55, metalness: 0.2 });
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 0.04, 14), dark); cap.position.y = 0.19; g.add(cap);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.03, 18), dark); base.position.y = -0.18; base.scale.z = 0.72; g.add(base);
+    const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.07, 10), dark); nozzle.position.set(0.075, -0.13, 0.02); nozzle.rotation.z = Math.PI / 2; g.add(nozzle);
+    const strapG = new THREE.BoxGeometry(0.035, 0.3, 0.012);
+    for (const sx of [-1, 1]) {
+      const st = new THREE.Mesh(strapG, dark); st.position.set(sx * 0.07, 0.03, 0.085); st.rotation.x = -0.12; g.add(st);
+    }
+    for (const m of g.children) { m.castShadow = true; m.frustumCulled = false; }
+    g.position.set(0, 0.07, -0.135);
+    this.bones.chest.add(g); this._rigTank = { g, water, base: 0.3 };
+    this.glbParts.push(g);
+  }
+
   /** GUERRILLA: swap the procedural body for the rigid GLB kid (assets/models/personajes.glb) riding on the same bones. */
   _applyGlb() {
     const gi = this.style.glb; if (gi == null || gi < 0 || this._glbDone) return;
@@ -889,6 +911,7 @@ export class Character {
       this.kid.add(sm); this.glbParts = [sm];
       if (this._autoKid.face && this.style.face) { const f = buildFace(this._autoKid.face, this.style.face); f.position.copy(this.rest.head).negate(); this.bones.head.add(f); this.glbParts.push(f); }
       if (this.skates) { const ox = this.style.skateX ?? 0; this.skates[0].position.x = ox; this.skates[1].position.x = -ox; }
+      this._buildRigTank();
       return;
     }
     if (gi === 10) {   // auto-skinned image-to-3D kid (style.model = url of a static GLB)
@@ -1493,7 +1516,10 @@ export class Character {
       P[SPINE + 2] -= 0.07 * lat; P[CHEST + 2] -= 0.04 * lat; P[HIPS + 2] -= 0.03 * lat;
       // every footfall: a little squash on the compression, a stretch through the flight; a nod that the stabilised
       // head mostly soaks up
-      const sq2 = (this._plushBody ? 0 : 0.024) * c2 * rn * gw;
+      // toy gait (from War of Toys): every footfall bounces the body (|sin| hop) and squashes/stretches it like a spring toy
+      const toyHop = this._rigKid ? 0.05 * Math.abs(Math.sin(TAU * (ph - duty * 0.25))) * gw * sstep(0.3, 2.5, v) : 0;
+      P[HIPS_P + 1] += toyHop;
+      const sq2 = this._rigKid ? 0.05 * c2 * (0.45 + 0.55 * rn) * gw * sstep(0.3, 2.0, v) : (this._plushBody ? 0 : 0.024) * c2 * rn * gw;
       P[SQY] *= 1 - sq2; P[SQXZ] *= 1 + sq2 * 0.45;
       P[HEAD] -= 0.03 * c2 * rn * gw; P[NECK] += 0.02 * c2 * rn * gw;
     }
@@ -2876,6 +2902,7 @@ export class Character {
 
   _applyJiggle(P, dt) {
     const xb = this.xb, sp = this.sp;
+    if (this._rigTank) { const w = this._rigTank.water, l = Math.max(0.04, this.inkS); w.scale.y = l; w.position.y = -0.15 + 0.15 * l; w.visible = this.inkS > 0.01; }
     // toes stay flat on the ground while the heel peels up (planted feet; posed feet only when they touch the ground)
     for (let i = 0; i < 2; i++) {
       const toe = i === 0 ? xb.toeL : xb.toeR; if (!toe) continue;
