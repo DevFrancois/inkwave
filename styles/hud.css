@@ -266,7 +266,7 @@
 @keyframes iw-dd-hit { 0% { scale: 1.25; filter: brightness(1.8); } }
 
 /* ------------------------------------------------------------------ minimap + super-jump beacons */
-.iw-map-dim { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 50%, rgba(10, 8, 18, .45), rgba(10, 8, 18, .72)); opacity: 0; transition: opacity .25s; }
+.iw-map-dim { position: absolute; inset: calc(var(--sai-t) * -1) calc(var(--sai-r) * -1) calc(var(--sai-b) * -1) calc(var(--sai-l) * -1); background: radial-gradient(ellipse at 50% 50%, rgba(10, 8, 18, .45), rgba(10, 8, 18, .72)); opacity: 0; transition: opacity .25s; }
 .iw-map-dim.is-on { opacity: 1; }
 .iw-map { position: absolute; left: 0; top: 0; width: 200px; height: 200px; border-radius: calc(var(--u) * 1.5); will-change: transform; }
 .iw-map__frame { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; background: #22314a;

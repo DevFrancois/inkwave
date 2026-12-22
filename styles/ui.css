@@ -11,7 +11,7 @@
 #ui-root { position: fixed; inset: 0; z-index: 10; pointer-events: none; overflow: hidden; user-select: none; -webkit-user-select: none; }
 
 .iw-ui, .iw-hud, .iw-hud-over {
-  --u: min(1vw, 1.7778vh);
+  --u: min((100vw - var(--sai-l) - var(--sai-r)) / 100, (100vh - var(--sai-t) - var(--sai-b)) * 1.7778 / 100);
   --k: #071530; --k2: #0e2250; --k3: #173372;
   --muted: #b5c9ea;
   --spring: cubic-bezier(.34, 1.56, .64, 1);
@@ -49,7 +49,10 @@
 .iw-ui { z-index: 20; pointer-events: none; }
 .iw-ui.is-active { pointer-events: auto; }
 .iw-ui__layer { position: absolute; inset: 0; }
-.iw-screen { position: absolute; inset: 0; overflow: hidden; }
+.iw-screen { position: absolute; inset: var(--sai-t) var(--sai-r) var(--sai-b) var(--sai-l); overflow: hidden; }
+/* full-bleed screens and tints still cover the notch area */
+.iw-screen.iw-loading, .iw-screen.iw-title { inset: 0; }
+.iw-scrim-left, .iw-scrim-full { position: fixed !important; inset: 0 !important; }
 .iw-hud { top: var(--sai-t); right: var(--sai-r); bottom: var(--sai-b); left: var(--sai-l); width: auto; height: auto; z-index: 10; pointer-events: none; transition: opacity .35s var(--out), visibility 0s linear 0s; }
 .iw-hud.is-hidden { opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s linear .3s; }
 .iw-hud-over { z-index: 30; pointer-events: none; }
@@ -1567,3 +1570,6 @@ circle.iw-ico-cut { fill: var(--cut, #fff); }
 /* weapon model art */
 .iw-wimg { display: block; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 3px 0 rgba(0, 0, 0, .3)); pointer-events: none; }
 .iw-wcard__icon .iw-wimg { height: calc(var(--u) * 5.6); }
+
+/* short landscape phones: the corner version tag collides with the main-menu hint */
+@media (max-height: 480px) { .iw-main .iw-corner { display: none; } }

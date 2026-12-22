@@ -120,7 +120,7 @@
 
 /* ---- portrait phones: the 16:9 menu re-flowed into one column (game itself plays fine in portrait) ---- */
 @media (orientation:portrait) and (max-aspect-ratio: 4/5) {
-  :root { --u: min(2.6vw, 1.7778vh); }
+  :root { --u: min((100vw - var(--sai-l) - var(--sai-r)) * .026, (100vh - var(--sai-t) - var(--sai-b)) * 1.7778 / 100); }
   .iw-main__logo { left: 50%; transform: translateX(-50%); --u: 4.7vw; top: 22px; }
   .iw-main__menu { left: 50%; top: 43%; transform: translate(-50%, -50%); width: min(86vw, 380px); gap: 10px; }
   .iw-main__menu .iw-btn--menu:not(.iw-btn--xl) { height: 52px; font-size: 22px; }
