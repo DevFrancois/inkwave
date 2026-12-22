@@ -16,7 +16,7 @@ export function loadRiggedKid(url, texUrl) {
     cache.set(key, Promise.all([jsonCache.get(url), texCache.get(texUrl)]).then(([j, tex]) => {
       if (j.flipY === false) tex.flipY = false;
       tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-      return { bones: j.bones, n: j.verts, pos: b64(j.pos, Float32Array), nrm: b64(j.nrm, Float32Array), uv: b64(j.uv || j.uvb, Float32Array), si: b64(j.si, Uint16Array), sw: b64(j.sw, Float32Array), tex };
+      return { face: j.face, bones: j.bones, n: j.verts, pos: b64(j.pos, Float32Array), nrm: b64(j.nrm, Float32Array), uv: b64(j.uv || j.uvb, Float32Array), si: b64(j.si, Uint16Array), sw: b64(j.sw, Float32Array), tex };
     }));
   }
   return cache.get(key);
