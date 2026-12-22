@@ -460,6 +460,7 @@ export class Character {
       if (p) { byName[p].add(b); b.position.copy(rest[n]).sub(rest[p]); } else { this.kid.add(b); b.position.copy(rest[n]); }
     }
     this.bones = byName; this.boneList = bones;
+    this._buildSkates();
     this.rest = rest;
     this.skeleton = new THREE.Skeleton(bones, getBoneInverses(this.style));
     const sh = getKidShared();
@@ -797,6 +798,24 @@ export class Character {
     const pouch = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.09, 0.05), plate); pouch.position.set(0.15, 0.06, -0.01); hips.add(pouch);
   }
 
+  /** Inline skates (Jet Set Radio-style): a boot plate, frame and four glowing wheels on each foot bone; shown while skating. */
+  _buildSkates() {
+    if (this.skates) return;
+    const frameM = new THREE.MeshStandardMaterial({ color: 0x14102a, roughness: 0.5, metalness: 0.3 });
+    const plateM = new THREE.MeshStandardMaterial({ color: 0xff2d95, roughness: 0.4, metalness: 0.1 });
+    const wheelM = new THREE.MeshStandardMaterial({ color: 0x35f0ff, emissive: 0x16b7d6, emissiveIntensity: 0.9, roughness: 0.3 });
+    const wG = new THREE.CylinderGeometry(0.036, 0.036, 0.03, 18); wG.rotateZ(Math.PI / 2);
+    this.skates = [];
+    for (const side of ['footL', 'footR']) {
+      const g = new THREE.Group(); g.visible = false;
+      const plate = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.016, 0.25), plateM); plate.position.set(0, -ANKLE_H - 0.008, 0.045); g.add(plate);
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.03, 0.22), frameM); frame.position.set(0, -ANKLE_H - 0.031, 0.045); g.add(frame);
+      for (const z of [-0.07, -0.023, 0.023, 0.07]) { const w = new THREE.Mesh(wG, wheelM); w.position.set(0, -ANKLE_H - 0.046, 0.045 + z); g.add(w); }
+      for (const m of g.children) { m.castShadow = true; m.frustumCulled = false; }
+      this.bones[side].add(g); this.skates.push(g);
+    }
+  }
+
   /** GUERRILLA: swap the procedural body for the rigid GLB kid (assets/models/personajes.glb) riding on the same bones. */
   _applyGlb() {
     const gi = this.style.glb; if (gi == null || gi < 0 || this._glbDone) return;
@@ -836,6 +855,7 @@ export class Character {
       const sm = buildAutoSkinned(this._autoKid, this.rest, this.style.fit || { cx: -0.04, cz: 0 });
       sm.bind(this.skeleton, IDENT); sm.castShadow = true; sm.receiveShadow = true; sm.frustumCulled = false; sm.name = 'auto_body';
       this.kid.add(sm); this.glbParts = [sm];
+      if (this.skates) { const ox = this.style.skateX ?? 0.087; this.skates[0].position.x = ox; this.skates[1].position.x = -ox; }   // this mesh's feet stand wider than the rig's
       return;
     }
     const kid = getGlbKid(gi);
@@ -968,8 +988,8 @@ export class Character {
       this.skateK += (tgt - this.skateK) * Math.min(1, dt * 14);
       if (Math.abs(tgt - this.skateK) < 0.003) this.skateK = tgt;
       const bk = this.skateK;
-      this.board.visible = bk > 0.02;
-      this.board.scale.set(1.15 * bk, bk, 0.23 * bk);
+      this.board.visible = false;
+      if (this.skates) for (const g of this.skates) g.visible = bk > 0.02;
     }
 
     this._trackRoot(dt, s);
@@ -1832,16 +1852,16 @@ export class Character {
   // leaning into the run, head up, free arm out for balance. Blended in by skateK, so entering/leaving eases.
   _poseSkate(P) {
     const k = this.skateK, X = this.PX; X.set(P);
-    const fy = ANKLE_H + 0.034;
-    setE(X, FOOTL, 0.115, fy, 0.2); setE(X, FOOTLR, 0, 0.1, 0);
-    setE(X, FOOTR, -0.115, fy, -0.2); setE(X, FOOTRR, 0, -0.1, 0);
+    const fy = ANKLE_H + 0.062;
+    setE(X, FOOTL, 0.105, fy, 0.11); setE(X, FOOTLR, 0, 0.06, 0);
+    setE(X, FOOTR, -0.105, fy, -0.11); setE(X, FOOTRR, 0, -0.06, 0);
     X[HIPS_P + 1] = -0.17; X[HIPS_P + 2] = -0.035;
     X[SPINE] += 0.26; X[CHEST] += 0.12; X[NECK] -= 0.22; X[HEAD] -= 0.08;
     X[UARML] = lerp(X[UARML], 0.55, 0.8); X[UARML + 2] = lerp(X[UARML + 2], 0.7, 0.8); X[FARML] = lerp(X[FARML], -0.25, 0.8);
     X[HANDPL] = 2; X[EARS] += 0.5;
     // glide: both feet stay glued to the board (no stepping, no plant/slide), gentle carve into turns, soft knee flex
     X[WPL] = 0; X[WPR] = 0;
-    const carve = clamp(-this.yawRate * 0.06, -0.2, 0.2);
+    const carve = clamp(-this.yawRate * 0.11, -0.38, 0.38);
     X[SPINE + 2] += carve; X[CHEST + 2] += carve * 0.6; X[HIPS + 2] += carve * 0.5;
     X[HIPS_P + 1] += 0.012 * Math.sin(this.t * 5.5);
     poseLerp(P, P, X, k);
