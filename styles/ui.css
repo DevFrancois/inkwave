@@ -6,6 +6,8 @@
 @font-face { font-family: 'Guerrilla Display'; src: url('../assets/fonts/BarlowCondensed-800i-latin.woff2') format('woff2'); font-weight: 400 900; font-style: normal; font-display: block; }
 @font-face { font-family: 'Rubik'; src: url('../assets/fonts/Rubik-latin.woff2') format('woff2'); font-weight: 400 900; font-style: normal; font-display: block; }
 
+/* safe areas (notch / home bar): --force-* lets tests simulate them */
+:root { --sai-t: max(env(safe-area-inset-top, 0px), var(--force-t, 0px)); --sai-r: max(env(safe-area-inset-right, 0px), var(--force-r, 0px)); --sai-b: max(env(safe-area-inset-bottom, 0px), var(--force-b, 0px)); --sai-l: max(env(safe-area-inset-left, 0px), var(--force-l, 0px)); }
 #ui-root { position: fixed; inset: 0; z-index: 10; pointer-events: none; overflow: hidden; user-select: none; -webkit-user-select: none; }
 
 .iw-ui, .iw-hud, .iw-hud-over {
@@ -48,7 +50,7 @@
 .iw-ui.is-active { pointer-events: auto; }
 .iw-ui__layer { position: absolute; inset: 0; }
 .iw-screen { position: absolute; inset: 0; overflow: hidden; }
-.iw-hud { z-index: 10; pointer-events: none; transition: opacity .35s var(--out), visibility 0s linear 0s; }
+.iw-hud { top: var(--sai-t); right: var(--sai-r); bottom: var(--sai-b); left: var(--sai-l); width: auto; height: auto; z-index: 10; pointer-events: none; transition: opacity .35s var(--out), visibility 0s linear 0s; }
 .iw-hud.is-hidden { opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s linear .3s; }
 .iw-hud-over { z-index: 30; pointer-events: none; }
 

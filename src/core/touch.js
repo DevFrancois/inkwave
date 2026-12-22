@@ -3,7 +3,7 @@
 import { G } from './ctx.js';
 
 const CSS = `
-#touch{position:fixed;inset:0;z-index:30;pointer-events:none;display:none;touch-action:none;user-select:none;-webkit-user-select:none}
+#touch{--t:min(1vh,.5vw);position:fixed;inset:0;z-index:30;pointer-events:none;display:none;touch-action:none;user-select:none;-webkit-user-select:none}
 #touch.on{display:block}
 #touch .zone{position:absolute;top:0;bottom:0;pointer-events:auto;touch-action:none}
 #touch .zl{left:0;width:42%}
@@ -12,12 +12,12 @@ const CSS = `
 #touch .knob{position:absolute;left:50%;top:50%;width:46%;height:46%;margin:-23% 0 0 -23%;border-radius:50%;background:rgba(25,184,255,.8);box-shadow:0 0 14px rgba(25,184,255,.7)}
 #touch .btn{position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;display:grid;place-items:center;font:800 italic 13px 'Guerrilla Display',Arial,sans-serif;color:#fff;background:rgba(10,30,70,.55);border:2px solid rgba(120,200,255,.7);letter-spacing:.5px}
 #touch .btn.hot{background:rgba(255,61,127,.85);border-color:#fff}
-#touch .fire{right:max(18px,3vw);bottom:max(26px,6vh);width:min(24vw,118px);height:min(24vw,118px);font-size:18px;background:rgba(255,61,127,.55);border-color:#ff9cc2}
-#touch .jump{right:max(18px,3vw);bottom:calc(max(26px,6vh) + min(26vw,128px));width:min(16vw,76px);height:min(16vw,76px)}
-#touch .dive{right:calc(max(18px,3vw) + min(26vw,128px));bottom:max(26px,6vh);width:min(17vw,82px);height:min(17vw,82px);background:rgba(25,184,255,.45)}
-#touch .sub{right:calc(max(18px,3vw) + min(22vw,108px));bottom:calc(max(26px,6vh) + min(20vw,100px));width:min(14vw,66px);height:min(14vw,66px)}
-#touch .spec{right:calc(max(18px,3vw) + min(8vw,40px));bottom:calc(max(26px,6vh) + min(44vw,200px));width:min(14vw,66px);height:min(14vw,66px)}
-#touch .pause{right:12px;top:12px;width:44px;height:44px;font-size:16px}
+#touch .fire{right:calc(var(--t)*3 + var(--sai-r,0px));bottom:calc(var(--t)*5 + var(--sai-b,0px));width:calc(var(--t)*30);height:calc(var(--t)*30);font-size:18px;background:rgba(255,61,127,.55);border-color:#ff9cc2}
+#touch .jump{right:calc(var(--t)*5 + var(--sai-r,0px));bottom:calc(var(--t)*37 + var(--sai-b,0px));width:calc(var(--t)*19);height:calc(var(--t)*19)}
+#touch .dive{right:calc(var(--t)*35 + var(--sai-r,0px));bottom:calc(var(--t)*5 + var(--sai-b,0px));width:calc(var(--t)*21);height:calc(var(--t)*21);background:rgba(25,184,255,.45)}
+#touch .sub{right:calc(var(--t)*35 + var(--sai-r,0px));bottom:calc(var(--t)*28 + var(--sai-b,0px));width:calc(var(--t)*16);height:calc(var(--t)*16)}
+#touch .spec{right:calc(var(--t)*27 + var(--sai-r,0px));bottom:calc(var(--t)*46 + var(--sai-b,0px));width:calc(var(--t)*16);height:calc(var(--t)*16)}
+#touch .pause{left:calc(12px + var(--sai-l,0px));top:calc(12px + var(--sai-t,0px));width:44px;height:44px;font-size:16px}
 `;
 
 export class TouchControls {

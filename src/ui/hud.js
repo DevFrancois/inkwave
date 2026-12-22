@@ -1102,7 +1102,10 @@ export class HUD {
     const a = k * (target - this._mapT) - c * this._mapV;
     this._mapV += a * Math.min(dt, 0.05); this._mapT += this._mapV * Math.min(dt, 0.05);
     if (Math.abs(target - this._mapT) < 0.001 && Math.abs(this._mapV) < 0.001) { this._mapT = target; this._mapV = 0; }
-    const W = innerWidth, H = innerHeight;
+    // the HUD layer is inset by the safe areas, so lay the map out in its own box
+    const sk = innerWidth + 'x' + innerHeight;
+    if (this._sk !== sk || !this._hw || (this._skN = (this._skN || 0) + 1) % 45 === 0) { const cw = this.el.clientWidth, ch = this.el.clientHeight; if (cw > 0 && ch > 0) { this._sk = sk; this._hw = cw; this._hh = ch; } }
+    const W = this._hw || innerWidth, H = this._hh || innerHeight;
     const u = Math.min(W / 100, (H * 1.7778) / 100);
     const asp = (m.canvas.width || 1) / (m.canvas.height || 1);
     const fit = (sz) => (asp >= 1 ? [sz, sz / asp] : [sz * asp, sz]);
