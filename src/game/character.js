@@ -880,8 +880,9 @@ export class Character {
       this._glbDone = true;
       for (const k in this.meshes) this.meshes[k].visible = false;
       for (const g of this._gear || []) g.visible = false;
-      this.model.scale.setScalar(1.12);
-      this.bones.head.scale.setScalar(1);
+      // child proportions: slim body, head only a little bigger
+      this.model.scale.set(0.96, 1.05, 0.96);   // slimmer
+      this.bones.head.scale.setScalar(1.1);
       this._rigKid = true;   // the shoe keeps its modelled shape and size (rigid on the foot bone); only the gait is tuned
       const sm = buildRiggedKid(this._autoKid, this.style.fit || {});
       sm.bind(this.skeleton, IDENT); sm.castShadow = true; sm.receiveShadow = true; sm.frustumCulled = false; sm.name = 'rigged_body';
