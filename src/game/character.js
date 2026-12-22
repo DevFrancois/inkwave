@@ -15,7 +15,7 @@
 //   application   → kid squash/stretch → pelvis reach solve → torso FK → stabilised head look → two-bone IK legs/arms
 //                   → face → hair spring chains → tank slosh → weapon extras
 import * as THREE from 'three';
-import { PLAYER } from '../config.js';
+import { PLAYER, WEAPONS } from '../config.js';
 import { G } from '../core/ctx.js';
 import {
   BONE_NAMES, BONE_PARENT, BONE_INDEX, HAIR_MAX, HAIR_SEGS, REST,
@@ -663,6 +663,8 @@ export class Character {
   }
 
   setWeapon(kind, id) {
+    // menus/portraits pass a weapon id (e.g. 'scatter'): resolve it to its kind + its model
+    if (!id && WEAPONS[kind]) { id = kind; kind = WEAPONS[kind].kind; }
     if (!HOLD[kind]) kind = 'shooter';
     const key = id || kind;
     if (key === this.weaponKey && kind === this.weaponKind) return;
