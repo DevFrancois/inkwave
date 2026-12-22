@@ -498,7 +498,7 @@ export class HUD {
     const ready = R.powerReady, act = R.powerT > 0;
     this._pw.classList.toggle('is-ready', ready); this._pw.classList.toggle('is-active', act);
     this._pw.firstChild.style.transform = `scaleX(${act ? Math.max(0, R.powerT / 1.5) : ready ? 1 : R.powerCharge})`;
-    const txt = act ? '¡PODER!' : ready ? '¡PODER LISTO! · dispara' : 'PODER';
+    const txt = act ? '¡PODER!' : ready ? '¡LISTO!' : 'PODER';
     if (this._pwTxt !== txt) { this._pwTxt = txt; this._pw.lastChild.textContent = txt; }
   }
   _specialId() { const a = this._local(); const w = a && WEAPONS[a.weaponId]; return w ? w.special : 'slam'; }

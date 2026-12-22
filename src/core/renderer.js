@@ -102,7 +102,7 @@ export class Renderer {
     r.setPixelRatio(pr);
     const w = window.innerWidth, h = window.innerHeight;
     r.setSize(w, h);
-    const rt = new THREE.WebGLRenderTarget(w * pr, h * pr, { type: THREE.HalfFloatType, samples: (COARSE && pr >= 1.6) ? 0 : (q.msaa || 0) });
+    const rt = new THREE.WebGLRenderTarget(w * pr, h * pr, { type: THREE.HalfFloatType, samples: COARSE ? 2 : (q.msaa || 0) });
     const comp = (this.composer = new EffectComposer(r, rt));
     comp.setPixelRatio(pr);
     comp.setSize(w, h);
@@ -152,7 +152,7 @@ export class Renderer {
 
   // Dynamic resolution (never on ultra): scale the render density between 0.75 and 1 of the quality preset.
   setDynamicScale(s) {
-    s = Math.max(COARSE ? 0.55 : 0.75, Math.min(1, s));
+    s = Math.max(COARSE ? 0.75 : 0.75, Math.min(1, s));
     if (Math.abs(s - this.dynScale) < 0.01) return;
     this.dynScale = s;
     const pr = this._pr(this.q) * s;

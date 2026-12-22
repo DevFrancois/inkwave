@@ -730,7 +730,7 @@ class Game {
     const m = this.match;
     if (this.settings.quality === 'ultra' || document.hidden || !m || m.attract || m.state !== 'playing') { d.fast = 0; return; }
     const s = this.R.dynScale || 1;
-    if (avg > 1 / 40 && s > (this._coarse ? 0.56 : 0.76)) { this.R.setDynamicScale(s - 0.125); d.fast = 0; }
+    if (avg > 1 / 40 && s > (this._coarse ? 0.74 : 0.76)) { this.R.setDynamicScale(s - 0.125); d.fast = 0; }
     else if (avg < 1 / 75 && s < 1 && d.ups < 2) { if (++d.fast >= 3) { this.R.setDynamicScale(s + 0.125); d.fast = 0; d.ups++; } }
     else d.fast = 0;
   }
