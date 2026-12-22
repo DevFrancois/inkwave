@@ -1904,8 +1904,8 @@ export class Character {
     const fy = ANKLE_H + 0.062;
     setE(X, FOOTL, 0.105, fy, 0.11); setE(X, FOOTLR, 0, 0.06, 0);
     setE(X, FOOTR, -0.105, fy, -0.11); setE(X, FOOTRR, 0, -0.06, 0);
-    X[HIPS_P + 1] = -0.17; X[HIPS_P + 2] = -0.035;
-    X[SPINE] += 0.26; X[CHEST] += 0.12; X[NECK] -= 0.22; X[HEAD] -= 0.08;
+    X[HIPS_P + 1] = -0.06; X[HIPS_P + 2] = -0.02;
+    X[SPINE] += 0.16; X[CHEST] += 0.08; X[NECK] -= 0.14; X[HEAD] -= 0.05;
     X[UARML] = lerp(X[UARML], 0.55, 0.8); X[UARML + 2] = lerp(X[UARML + 2], 0.7, 0.8); X[FARML] = lerp(X[FARML], -0.25, 0.8);
     X[HANDPL] = 2; X[EARS] += 0.5;
     // glide: both feet stay glued to the board (no stepping, no plant/slide), gentle carve into turns, soft knee flex
