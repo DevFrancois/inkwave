@@ -70,6 +70,7 @@ export const BROW_NAMES = ['Classic', 'Bold', 'Arched', 'Straight'];
 
 // ---- named full looks ("characters") the locker can offer one-click -----------------------------------------------
 export const PRESETS = [
+  { id: 'dario', art: 'assets/art/chars/dario.jpg', name: 'Dario', blurb: 'Blue crown hoodie, curls and big sneakers.', style: { glb: 10, rigged: 'assets/models/kid-dario.json', riggedTex: 'assets/models/kid-dario.jpg', hair: 8, hairCol: 0, skin: 1, outfit: 0, eyes: 0, hat: 0, brows: 2 } },
   { id: 'kiara', art: 'assets/art/chars/kiara.jpg', name: 'Kiara', blurb: 'Pink cap, curls and cargo pants.', style: { glb: 10, model: 'assets/models/kid-kiara.glb', fit: { cx: 0, cz: 0, tpose: {} }, hair: 8, hairCol: 0, skin: 1, outfit: 0, eyes: 0, hat: 0, brows: 2 } },
   { id: 'raven', art: 'assets/art/chars/raven.jpg', name: 'Raven', blurb: 'Cap, headphones and a black jacket. Quiet and fast.', style: { glb: 7, hair: 8, hairCol: 1, skin: 1, outfit: 0, eyes: 0, hat: 1, acc: 'phones', accCol: '#2b5cff', brows: 2 } },
   { id: 'cash', art: 'assets/art/chars/cash.jpg', name: 'Cash', blurb: 'Curly top, dark shades, grey hoodie.', style: { glb: 1, hood: true, hair: 9, hairCol: 0, skin: 7, outfit: 2, eyes: 1, hat: 0, acc: 'shades', brows: 1 } },

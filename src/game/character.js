@@ -35,6 +35,7 @@ import * as STYLE from './character-style.js';
 import { getGlbKid, loadGlbKids, glbKidMaterial, smoothKidMaterial } from './glb-kids.js';
 import { buildCartoonKid, CARTOON_KIDS, PLUSH_KIDS } from './kid-cartoon.js';
 import { loadAutoKid, buildAutoSkinned } from './kid-auto.js';
+import { loadRiggedKid, buildRiggedKid } from './kid-rigged.js';
 import { buildNico } from './kid-nico.js';
 const { SKIN_TONES, OUTFITS, IRIS, HAIR_STYLES, resolveStyle } = STYLE;
 export { SKIN_TONES, OUTFITS, IRIS, HAIR_STYLES };
@@ -838,6 +839,24 @@ export class Character {
       sm.castShadow = true; sm.receiveShadow = true; sm.frustumCulled = false; sm.name = 'nico_body'; this.kid.add(sm);
       this.glbParts = [sm];
       for (const part of nk.patches) { const b = this.bones[part.bone]; const m = new THREE.Mesh(part.geo, part.mat); m.frustumCulled = false; m.name = part.name; m.position.copy(this.rest[part.bone]).negate(); b.add(m); this.glbParts.push(m); }
+      return;
+    }
+    if (gi === 10 && this.style.rigged) {   // pre-rigged kid: own skin weights folded onto this rig
+      const base = (f) => new URL('../../' + f, import.meta.url).href;
+      if (!this._autoWait) {
+        this._autoWait = true;
+        loadRiggedKid(base(this.style.rigged), base(this.style.riggedTex)).then((kid) => { this._autoKid = kid; if (this.skeleton) this._applyGlb(); }).catch((e) => console.warn('[guerrilla] rigged kid', e));
+      }
+      if (!this._autoKid) return;
+      this._glbDone = true;
+      for (const k in this.meshes) this.meshes[k].visible = false;
+      for (const g of this._gear || []) g.visible = false;
+      this.model.scale.setScalar(1.12);
+      this.bones.head.scale.setScalar(1);
+      const sm = buildRiggedKid(this._autoKid, this.style.fit || {});
+      sm.bind(this.skeleton, IDENT); sm.castShadow = true; sm.receiveShadow = true; sm.frustumCulled = false; sm.name = 'rigged_body';
+      this.kid.add(sm); this.glbParts = [sm];
+      if (this.skates) { const ox = this.style.skateX ?? 0; this.skates[0].position.x = ox; this.skates[1].position.x = -ox; }
       return;
     }
     if (gi === 10) {   // auto-skinned image-to-3D kid (style.model = url of a static GLB)

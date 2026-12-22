@@ -1,0 +1,62 @@
+// Pre-rigged kid (Mixamo-style 52-bone skeleton from an image-to-3D + auto-rig tool): the mesh keeps its own skin weights,
+// which are folded onto this game's rig (fingers → hand, toes → foot, ...). The T-pose is swung into the rig's arms-down rest
+// pose with the same weights, then the whole mesh is scaled so its hips/shoulders land on the rig's joints.
+import * as THREE from 'three';
+import { BONE_INDEX } from './character-geo.js';
+
+const cache = new Map();
+const b64 = (s, T) => { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new T(u.buffer); };
+
+export function loadRiggedKid(url, texUrl) {
+  if (!cache.has(url)) {
+    cache.set(url, Promise.all([fetch(url).then((r) => r.json()), new THREE.TextureLoader().loadAsync(texUrl)]).then(([j, tex]) => {
+      tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+      return { bones: j.bones, n: j.verts, pos: b64(j.pos, Float32Array), nrm: b64(j.nrm, Float32Array), uv: b64(j.uvb, Float32Array), si: b64(j.si, Uint16Array), sw: b64(j.sw, Float32Array), tex };
+    }));
+  }
+  return cache.get(url);
+}
+
+function gameBone(name) {
+  const side = name.startsWith('Left') ? 'L' : name.startsWith('Right') ? 'R' : '', n = name.replace(/^(Left|Right)/, '');
+  if (n === 'Hips') return 'hips'; if (n === 'Spine' || n === 'Spine1') return 'spine'; if (n === 'Spine2') return 'chest';
+  if (n === 'Neck') return 'neck'; if (n === 'Head') return 'head'; if (n === 'Shoulder') return 'clav' + side;
+  if (n === 'Arm') return 'uArm' + side; if (n === 'ForeArm') return 'fArm' + side; if (n.startsWith('Hand')) return 'hand' + side;
+  if (n === 'UpLeg') return 'thigh' + side; if (n === 'Leg') return 'shin' + side; if (n === 'Foot' || n === 'ToeBase') return 'foot' + side;
+  return 'hips';
+}
+
+/** → SkinnedMesh (unbound) in the rig's rest space. */
+export function buildRiggedKid(kid, opts = {}) {
+  const n = kid.n, B = kid.bones, names = []; for (const k in B) names[B[k][0]] = k;
+  const s = opts.scale ?? 0.64 / B.Hips[2], hz = B.Hips[3];
+  const P = new Float32Array(kid.pos), N = new Float32Array(kid.nrm);
+  const ang = (opts.armAngle ?? 83.5) * Math.PI / 180;
+  const armW = (name, side) => (name.startsWith(side === 1 ? 'Left' : 'Right') && /(Arm|ForeArm|Hand)/.test(name) && !/Shoulder/.test(name));
+  for (const side of [1, -1]) {
+    const piv = B[side === 1 ? 'LeftArm' : 'RightArm'], isArm = names.map((nm) => armW(nm, side));
+    for (let i = 0; i < n; i++) {
+      let w = 0; for (let j = 0; j < 4; j++) if (isArm[kid.si[4 * i + j]]) w += kid.sw[4 * i + j];
+      if (w <= 0) continue;
+      const a = ang * Math.min(1, w), c = Math.cos(a), sn = Math.sin(a);
+      const dx = (P[3 * i] - piv[1]) * side, dy = P[3 * i + 1] - piv[2];
+      P[3 * i] = piv[1] + side * (dx * c + dy * sn); P[3 * i + 1] = piv[2] + (-dx * sn + dy * c);
+      const nx = N[3 * i] * side, ny = N[3 * i + 1];
+      N[3 * i] = side * (nx * c + ny * sn); N[3 * i + 1] = -nx * sn + ny * c;
+    }
+  }
+  for (let i = 0; i < n; i++) { P[3 * i] *= s; P[3 * i + 1] *= s; P[3 * i + 2] = (P[3 * i + 2] - hz) * s; }
+  const SI = new Uint16Array(n * 4), SW = new Float32Array(n * 4), gb = names.map((nm) => BONE_INDEX[gameBone(nm)]);
+  for (let i = 0; i < n; i++) {
+    const acc = new Map();
+    for (let j = 0; j < 4; j++) { const w = kid.sw[4 * i + j]; if (w > 0) { const g = gb[kid.si[4 * i + j]]; acc.set(g, (acc.get(g) || 0) + w); } }
+    let sum = 0; for (const w of acc.values()) sum += w; let j = 0;
+    for (const [g, w] of acc) { SI[4 * i + j] = g; SW[4 * i + j] = w / (sum || 1); j++; }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(kid.uv, 2));
+  geo.setAttribute('skinIndex', new THREE.BufferAttribute(SI, 4)); geo.setAttribute('skinWeight', new THREE.BufferAttribute(SW, 4));
+  const mat = new THREE.MeshStandardMaterial({ map: kid.tex, roughness: 0.72, metalness: 0 });
+  return new THREE.SkinnedMesh(geo, mat);
+}
