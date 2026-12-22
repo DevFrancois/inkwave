@@ -7,15 +7,19 @@ import { BONE_INDEX } from './character-geo.js';
 const cache = new Map();
 const b64 = (s, T) => { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new T(u.buffer); };
 
+const jsonCache = new Map(), texCache = new Map();
 export function loadRiggedKid(url, texUrl) {
-  if (!cache.has(url)) {
-    cache.set(url, Promise.all([fetch(url).then((r) => r.json()), new THREE.TextureLoader().loadAsync(texUrl)]).then(([j, tex]) => {
+  const key = url + '|' + texUrl;
+  if (!cache.has(key)) {
+    if (!jsonCache.has(url)) jsonCache.set(url, fetch(url).then((r) => r.json()));
+    if (!texCache.has(texUrl)) texCache.set(texUrl, new THREE.TextureLoader().loadAsync(texUrl));
+    cache.set(key, Promise.all([jsonCache.get(url), texCache.get(texUrl)]).then(([j, tex]) => {
       if (j.flipY === false) tex.flipY = false;
       tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-      return { bones: j.bones, n: j.verts, pos: b64(j.pos, Float32Array), nrm: b64(j.nrm, Float32Array), uv: b64(j.uvb, Float32Array), si: b64(j.si, Uint16Array), sw: b64(j.sw, Float32Array), tex };
+      return { bones: j.bones, n: j.verts, pos: b64(j.pos, Float32Array), nrm: b64(j.nrm, Float32Array), uv: b64(j.uv || j.uvb, Float32Array), si: b64(j.si, Uint16Array), sw: b64(j.sw, Float32Array), tex };
     }));
   }
-  return cache.get(url);
+  return cache.get(key);
 }
 
 function gameBone(name) {
