@@ -27,6 +27,7 @@ export class TouchControls {
     this.ids = {};   // pointerId → role
     this.stick = { id: null, ox: 0, oy: 0 };
     this.look = { id: null, x: 0, y: 0 };
+    this.fireLook = { id: null, x: 0, y: 0 };   // the thumb holding FIRE can also drag to aim
     if (!this.supported) return;
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     const root = this.root = document.createElement('div'); root.id = 'touch';
@@ -38,8 +39,8 @@ export class TouchControls {
     root.querySelector('.zl').addEventListener('pointerdown', (e) => this._stickDown(e));
     root.querySelector('.zr').addEventListener('pointerdown', (e) => this._lookDown(e));
     for (const b of root.querySelectorAll('.btn')) {
-      b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); b.classList.add('hot'); this._btn(b.dataset.k, true); });
-      const up = (e) => { b.classList.remove('hot'); this._btn(b.dataset.k, false); };
+      b.addEventListener('pointerdown', (e) => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (_) { /* pointer already gone */ } b.classList.add('hot'); this._btn(b.dataset.k, true); if (b.dataset.k === 'fire') { this.fireLook.id = e.pointerId; this.fireLook.x = e.clientX; this.fireLook.y = e.clientY; } });
+      const up = (e) => { b.classList.remove('hot'); this._btn(b.dataset.k, false); if (e.pointerId === this.fireLook.id) this.fireLook.id = null; };
       b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
     }
     window.addEventListener('pointermove', (e) => this._move(e), { passive: false });
@@ -61,15 +62,13 @@ export class TouchControls {
     i.lastDevice = 'kbm';
   }
   _stickDown(e) {
-    if (this.stick.id !== null) return;
-    e.preventDefault();
+    e.preventDefault();   // a stuck old touch never blocks a new one: the newest finger takes over
     this.stick.id = e.pointerId; this.stick.ox = e.clientX; this.stick.oy = e.clientY;
     const s = this.stickEl; s.style.display = 'block';
     const r = s.offsetWidth / 2; s.style.left = (e.clientX - r) + 'px'; s.style.top = (e.clientY - r) + 'px';
     this.knob.style.transform = 'translate(0,0)';
   }
   _lookDown(e) {
-    if (this.look.id !== null) return;
     e.preventDefault(); this.look.id = e.pointerId; this.look.x = e.clientX; this.look.y = e.clientY;
   }
   _move(e) {
@@ -86,15 +85,16 @@ export class TouchControls {
       const a = Math.atan2(dy, dx);
       this.input.touchMove.x = Math.cos(a) * mag; this.input.touchMove.y = -Math.sin(a) * mag;
       this.input.lastDevice = 'kbm';
-    } else if (e.pointerId === this.look.id) {
+    } else if (e.pointerId === this.look.id || e.pointerId === this.fireLook.id) {
       e.preventDefault();
+      const L = e.pointerId === this.look.id ? this.look : this.fireLook;
       // every coalesced touch sample (120 Hz screens) with a light speed curve: slow drags stay precise, fast flicks turn quickly
       const evs = (e.getCoalescedEvents && e.getCoalescedEvents()) || [];
       for (const s of (evs.length ? evs : [e])) {
-        const ddx = s.clientX - this.look.x, ddy = s.clientY - this.look.y;
+        const ddx = s.clientX - L.x, ddy = s.clientY - L.y;
         const k = 1.25 + Math.min(1.0, Math.hypot(ddx, ddy) * 0.05);
         this.input.mouse.dx += ddx * k; this.input.mouse.dy += ddy * k;
-        this.look.x = s.clientX; this.look.y = s.clientY;
+        L.x = s.clientX; L.y = s.clientY;
       }
       this.input.lastDevice = 'kbm';
     }
@@ -102,11 +102,12 @@ export class TouchControls {
   _end(e) {
     if (e.pointerId === this.stick.id) { this.stick.id = null; this.stickEl.style.display = 'none'; this.input.touchMove.x = 0; this.input.touchMove.y = 0; }
     if (e.pointerId === this.look.id) this.look.id = null;
+    if (e.pointerId === this.fireLook.id) this.fireLook.id = null;
   }
   /** call every frame: show only during a live round. */
   update(show) {
     if (!this.supported) return;
     this.root.classList.toggle('on', !!show);
-    if (!show && (this.stick.id !== null || this.look.id !== null)) { this.stick.id = this.look.id = null; this.stickEl.style.display = 'none'; this.input.touchMove.x = this.input.touchMove.y = 0; }
+    if (!show && (this.stick.id !== null || this.look.id !== null)) { this.stick.id = this.look.id = this.fireLook.id = null; this.stickEl.style.display = 'none'; this.input.touchMove.x = this.input.touchMove.y = 0; }
   }
 }
