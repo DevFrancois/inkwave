@@ -26,6 +26,24 @@ const DEG = Math.PI / 180;
 const HAND_R = Object.freeze({ hand: 0, valueOf() { return 1; } }), HAND_L = Object.freeze({ hand: 1, valueOf() { return 1; } });
 
 // ---------------------------------------------------------------------------------------------- per-actor runner
+// ---- Power shot: every POWER_EVERY seconds each weapon charges an empowered mode with its own personality.
+// `dur` = how long the empowered stats stay active once the trigger is pulled; `mod(w)` returns the boosted copy.
+export const POWER_EVERY = 9;
+const X = (w, o) => ({ ...w, ...o, id: w.id, kind: w.kind });
+const POWER = {
+  shooter:   { dur: 1.7, name: 'Ráfaga', mod: (w) => X(w, { fireInterval: w.fireInterval * 0.55, damage: w.damage * 1.45, spreadGround: w.spreadGround * 0.5, spreadAir: w.spreadAir * 0.6, inkPerShot: 0 }) },
+  fan:       { dur: 1.6, name: 'Marea', mod: (w) => X(w, { pellets: 9, pelletSpread: 26, damage: w.damage * 1.7, range: w.range * 1.7, inkPerShot: 0 }) },
+  dualies:   { dur: 2.0, name: 'Doble furia', mod: (w) => X(w, { fireInterval: w.fireInterval * 0.6, damage: w.damage * 1.4, bloomPerShot: 0, inkPerShot: 0 }) },
+  scatter:   { dur: 0.45, name: 'Cañonazo', mod: (w) => X(w, { pellets: 15, pelletSpread: 12, damage: w.damage * 1.5, range: w.range * 1.5, inkPerShot: 0 }) },
+  burst:     { dur: 1.3, name: 'Ráfaga doble', mod: (w) => X(w, { burst: 6, damage: w.damage * 1.4, burstRest: 0.3, inkPerShot: 0 }) },
+  blaster:   { dur: 0.5, name: 'Bomba', mod: (w) => X(w, { directDamage: w.directDamage * 1.5, splashDamageMax: w.splashDamageMax * 1.6, splashRadius: w.splashRadius * 1.7, burstRadius: w.burstRadius * 1.7, impactRadius: w.impactRadius * 1.5, inkPerShot: 0 }) },
+  ring:      { dur: 0.5, name: 'Tsunami', mod: (w) => X(w, { splashDamageMax: w.splashDamageMax * 1.5, splashRadius: w.splashRadius * 1.8, burstRadius: (w.burstRadius || w.splashRadius) * 1.8, impactRadius: w.impactRadius * 1.5, inkPerShot: 0 }) },
+  charger:   { dur: 1.8, name: 'Rayo', mod: (w) => X(w, { chargeTime: w.chargeTime * 0.2, damageMin: w.damageMax, rangeMin: w.rangeMax, inkFull: 0 }) },
+  slosher:   { dur: 0.7, name: 'Ola gigante', mod: (w) => X(w, { drops: 14, damageHead: w.damageHead * 1.5, damageTail: w.damageTail * 1.6, splashRadius: w.splashRadius * 1.6, splashDamage: w.splashDamage * 1.6, inkPerShot: 0 }) },
+  splatling: { dur: 3.2, name: 'Tormenta', mod: (w) => X(w, { chargeTime: w.chargeTime * 0.3, burstMin: w.burstMax, burstMax: w.burstMax * 1.6, damage: w.damage * 1.35, inkPerShot: 0 }) },
+};
+export const powerName = (w) => POWER[w.id]?.name || null;
+
 export class WeaponRunner {
   constructor(actor) {
     this.a = actor;
@@ -44,6 +62,7 @@ export class WeaponRunner {
     this._dodgeDir = this._dodgeDir || new THREE.Vector3();
     // slosher windup · splatling stream
     this.slosh = -1; this.streaming = false; this.burstT = 0; this.burstDur = 0; this.burstFrac = 0;
+    this.powerCharge = 0; this.powerReady = false; this.powerT = 0; this.powerW = null;   // power shot
     this.spinLoop?.stop(0.08); this.spinLoop = null;
   }
   onDeath() { this.reset(); }
@@ -77,7 +96,18 @@ export class WeaponRunner {
   }
 
   update(dt, inp) {
-    const a = this.a, w = a.weapon;
+    const a = this.a, base = a.weapon, P = POWER[base.id];
+    // power shot: fills with time, then the next trigger pull fires the empowered mode for a short window
+    if (this.powerT > 0) { this.powerT -= dt; if (this.powerT <= 0) { this.powerW = null; this.powerCharge = 0; } }
+    else if (P && !this.powerReady && a.alive) {
+      this.powerCharge = Math.min(1, this.powerCharge + dt / POWER_EVERY);
+      if (this.powerCharge >= 1) { this.powerReady = true; if (a.isLocal) { G.audio?.play('special_ready', { volume: 0.5, pitch: 1.4 }); emit('powerready', { actor: a }); } }
+    }
+    if (P && this.powerReady && inp.fire && this.powerT <= 0) {
+      this.powerReady = false; this.powerT = P.dur; this.powerW = P.mod(base);
+      if (a.isLocal) { G.audio?.play('special_activate', { volume: 0.35, pitch: 1.6 }); emit('powerfire', { actor: a, name: P.name }); }
+    }
+    const w = this.powerT > 0 && this.powerW ? this.powerW : base;
     this.cooldown -= dt; this.emptyCd -= dt; this.rumbleT -= dt;
     this.firingT = Math.max(0, this.firingT - dt);
     this.flickRecover = Math.max(0, this.flickRecover - dt);

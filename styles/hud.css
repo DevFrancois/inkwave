@@ -676,3 +676,12 @@
 
 /* while the diorama is up: no crosshair, name tags, corner minimap or prompts over the view */
 body.iw-dio-on .iw-xh, body.iw-dio-on .iw-mks, body.iw-dio-on .iw-map, body.iw-dio-on .iw-prompt, body.iw-dio-on .iw-callouts { opacity: 0; transition: opacity .12s; }
+
+/* power shot meter */
+.iw-power{position:absolute;left:50%;bottom:calc(var(--iw-pad,16px) + 74px);transform:translateX(-50%);width:min(34vw,210px);height:14px;border-radius:9px;background:rgba(8,28,70,.55);border:2px solid rgba(160,220,255,.6);overflow:hidden;pointer-events:none}
+.iw-power__fill{position:absolute;inset:0;background:linear-gradient(90deg,#19b8ff,#7ff0ff);transform-origin:left center;transform:scaleX(0);transition:transform .12s linear}
+.iw-power__txt{position:absolute;inset:0;display:grid;place-items:center;font-size:9px;letter-spacing:.08em;color:#fff;text-shadow:0 1px 2px rgba(0,30,80,.8);white-space:nowrap}
+.iw-power.is-ready{border-color:#fff3a8;box-shadow:0 0 16px rgba(255,220,90,.85);animation:iwPowerPulse .7s ease-in-out infinite}
+.iw-power.is-ready .iw-power__fill{background:linear-gradient(90deg,#ffb23d,#ffe27a)}
+.iw-power.is-active .iw-power__fill{background:linear-gradient(90deg,#ff3d7f,#ffb0cf)}
+@keyframes iwPowerPulse{50%{transform:translateX(-50%) scale(1.07)}}

@@ -245,6 +245,7 @@ export class HUD {
     this._updCrosshair(f, dt);
     this._updTank(f, dt);
     this._updSpecial(f, dt);
+    this._updPower();
     this._updTurf(dt);
     this._updHp(f.hp);
     this._updMap(f.map, dt);
@@ -484,6 +485,22 @@ export class HUD {
   _local() { return this.lab ? this.lab.local : G.match?.local || null; }
   _actors() { return this.lab ? this.lab.actors || [] : G.match?.actors || G.actors || []; }
   _now() { return this._fxTime; }
+  // power-shot meter: fills for ~9 s, glows when the next trigger pull fires the weapon's empowered mode
+  _updPower() {
+    const me = this._local(), R = me && me.weaponRunner;
+    if (!this._pw) {
+      this._pw = h('div', { class: 'iw-power' }, h('div', { class: 'iw-power__fill' }), h('span', { class: 'iw-power__txt iw-display' }));
+      this.el.appendChild(this._pw);
+    }
+    const on = !!(R && me.alive && this._live());
+    this._pw.style.display = on ? '' : 'none';
+    if (!on) return;
+    const ready = R.powerReady, act = R.powerT > 0;
+    this._pw.classList.toggle('is-ready', ready); this._pw.classList.toggle('is-active', act);
+    this._pw.firstChild.style.transform = `scaleX(${act ? Math.max(0, R.powerT / 1.5) : ready ? 1 : R.powerCharge})`;
+    const txt = act ? '¡PODER!' : ready ? '¡PODER LISTO! · dispara' : 'PODER';
+    if (this._pwTxt !== txt) { this._pwTxt = txt; this._pw.lastChild.textContent = txt; }
+  }
   _specialId() { const a = this._local(); const w = a && WEAPONS[a.weaponId]; return w ? w.special : 'slam'; }
 
   _bindBus() {
@@ -507,6 +524,7 @@ export class HUD {
         if (this._L.kind === 'dualies' && this._twin) { const el = this._twin[hand ? 1 : 0]; if (el && el.animate) el.animate(TWIN_KICK, TWIN_KICK_T); }
       }),
       on('lowink', ({ actor }) => { if (actor === this._local() && this._live()) { this._tank.empty = 0.45; this._restart(this.tank, 'is-empty'); } }),
+      on('powerfire', ({ actor, name }) => { if (actor === this._local() && this._live()) this.banner('custom', name + '!'); }),
       on('special:ready', ({ actor }) => { if (actor === this._local() && this._live()) this._restart(this.sp, 'is-flare'); }),
       on('superjump', ({ actor, phase, to }) => { if (actor === this._local() && phase === 'charge' && this._live()) this._snd('ui_confirm', { volume: 0.6 }); void to; }),
       on('match:state', ({ state, match }) => {
