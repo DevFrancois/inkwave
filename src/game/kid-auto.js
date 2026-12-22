@@ -41,6 +41,8 @@ export function buildAutoSkinned(kid, rest, opts = {}) {
   const P = new Float32Array(n * 3), sp = new Float32Array(src.attributes.position.array), N = new Float32Array(src.attributes.normal.array);
   // T-pose source: swing the arms down about the shoulders (soft blend over the shoulder) so the mesh matches the rig's rest pose
   const tp = opts.tpose;
+  const isArm = new Uint8Array(n), notArm = new Uint8Array(n);   // from the SOURCE pose: arm tubes vs trunk/pants (so pockets never follow the hands)
+  for (let i = 0; i < n; i++) { const ax = Math.abs(sp[3 * i]), y = sp[3 * i + 1]; if (tp) { isArm[i] = y > 1.1 && ax > 0.3 ? 1 : 0; notArm[i] = (y < 1.12 || ax < 0.2) ? 1 : 0; } }
   if (tp) {
     const ang = (tp.angle ?? 78) * Math.PI / 180, px = tp.pivotX ?? 0.28, py = tp.pivotY ?? 1.3, x0 = tp.x0 ?? 0.24, x1 = tp.x1 ?? 0.4, ymin = tp.ymin ?? 1.05;
     const sm = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
@@ -68,6 +70,7 @@ export function buildAutoSkinned(kid, rest, opts = {}) {
       const g = segs[k]; q.copy(v).sub(g.a); const t = Math.min(1, Math.max(0, q.dot(g.ab) / g.l2));
       q.copy(g.ab).multiplyScalar(t).add(g.a); d[k] = v.distanceTo(q);
       // keep each leg/arm on its own side: a vertex on the other side of the midline pays a penalty, so baggy trousers don't web between the legs
+      if (tp) { const arm = /uArm|fArm|hand/.test(g.bone); if (arm && notArm[i]) d[k] += 0.6; else if (!arm && isArm[i] && !/chest|spine/.test(g.bone)) d[k] += 0.4; }
       if (g.side && v.x * g.side < -0.012) d[k] += Math.min(0.12, -v.x * g.side * 2.2 + 0.03);
     }
     // four nearest segments, soft-max weighted
