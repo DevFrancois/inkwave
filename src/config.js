@@ -246,6 +246,9 @@ export const DIFFICULTY = {
 export const TIMES = ['day', 'dusk'];
 export const mapTheme = (map, time = 'day') => (map && map.times && map.times[time]) || (map && map.theme) || 'day';
 export const MAPS = [
+  { id: 'mundo1', name: 'Jardín Brutal', blurb: 'Plaza con muro de jardines, dos toboganes largos y un bowl naranja de skate.', theme: 'day', times: { day: 'day', dusk: 'sunset' } },
+  { id: 'mundo2', name: 'Planta Química', blurb: 'Patio industrial con tanques, hangares y dos toboganes en diagonal.', theme: 'golden', times: { day: 'golden', dusk: 'sunset' } },
+  { id: 'mundo3', name: 'Piscinas del Sol', blurb: 'Club de piscinas con toboganes, terrazas de madera y plataformas.', theme: 'day', times: { day: 'day', dusk: 'sunset' } },
   { id: 'cartagena', name: 'Cartagena Amurallada', blurb: 'Colombia: ciudad colonial con muralla, Torre del Reloj, túneles y terrazas en segundo piso.', theme: 'day', times: { day: 'day', dusk: 'sunset' } },
   { id: 'parque', name: 'Parque Acuático', blurb: 'Volcán con toboganes de lava en una laguna, torres de playa y puente alto. Cuidado con el agua.', theme: 'day', times: { day: 'day', dusk: 'sunset' } },
 ];

@@ -73,7 +73,8 @@ export class Match {
       const pad = G.level.spawnPads[a.team];
       const ang = (a.slot / 4) * Math.PI * 2 + 0.6;
       _v.set(pad.x + Math.cos(ang) * 1.2, pad.y, pad.z + Math.sin(ang) * 1.2);
-      a.spawnAt(_v, a.team === 0 ? 0 : Math.PI);
+      const sd = G.level.layout?.slideDirs?.[a.team];
+      a.spawnAt(_v, sd ? Math.atan2(sd[0], sd[1]) : (a.team === 0 ? 0 : Math.PI));
       a.invuln = 0;
       if (a.bot) { a.bot.aimYaw = a.yaw; a.bot.aimPitch = 0; }
     }

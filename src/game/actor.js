@@ -154,7 +154,8 @@ export class Actor {
     const pad = G.level.spawnPads[this.team];
     const a = (this.slot / 4) * Math.PI * 2 + 0.6;
     const p = _v.set(pad.x + Math.cos(a) * 1.1, pad.y + 4.5, pad.z + Math.sin(a) * 1.1);
-    const yaw = this.team === 0 ? 0 : Math.PI;
+    const sd0 = G.level.layout?.slideDirs?.[this.team];
+    const yaw = sd0 ? Math.atan2(sd0[0], sd0[1]) : (this.team === 0 ? 0 : Math.PI);
     this.spawnAt(p, yaw);
     if (G.level.layout?.slideStart) this.launchT = 0.8;
     this.grounded = false;
@@ -376,13 +377,13 @@ export class Actor {
     // slide start: the squad leaves its tower on its own, then the team slide carries everyone down
     if (this.launchT > 0 && this.grounded) {
       this.launchT -= dt;
-      const pad = G.level.spawnPads[this.team], dl = Math.hypot(pad.x, pad.z) || 1;
-      this.vel.x = (-pad.x / dl) * 9; this.vel.z = (-pad.z / dl) * 9;
+      const pad = G.level.spawnPads[this.team], sd = G.level.layout.slideDirs?.[this.team], dl = Math.hypot(pad.x, pad.z) || 1;
+      this.vel.x = (sd ? sd[0] : -pad.x / dl) * 9; this.vel.z = (sd ? sd[1] : -pad.z / dl) * 9;
       return;
     }
     const gb = this.grounded && this.ground.hit && this.ground.block >= 0 ? G.level.blocks[this.ground.block] : null;
-    if (gb && gb.slide && this.groundN.y < 0.995) {
-      const n = this.groundN, hl = Math.hypot(n.x, n.z) || 1, hx = n.x / hl, hz = n.z / hl;
+    if (gb && gb.slide && (gb.slideDir || this.groundN.y < 0.995)) {
+      const n = this.groundN, hl = Math.hypot(n.x, n.z) || 1, hx = gb.slideDir ? gb.slideDir[0] : n.x / hl, hz = gb.slideDir ? gb.slideDir[1] : n.z / hl;
       const m0 = this.intent.move, lat = m0.x * -hz + m0.z * hx;
       this.vel.x += hx * 15 * dt + -hz * lat * 7 * dt; this.vel.z += hz * 15 * dt + hx * lat * 7 * dt;
       const al = this.vel.x * -hz + this.vel.z * hx;

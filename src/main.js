@@ -12,6 +12,7 @@ import { mapTheme,
 } from './config.js';
 import { Level } from './world/level.js';
 import { MAP_LAYOUTS } from './world/maps.js';
+import './world/worlds.js';
 import { PaintSystem } from './world/paint.js';
 import { createLevelMaterial } from './world/levelMaterial.js';
 import { SwimWake } from './fx/swimWake.js';
@@ -585,11 +586,15 @@ class Game {
     const L = G.level; if (!L || !G.paint) return;
     for (const b of L.blocks) {
       if (!b.slide) continue;
-      const team = b.center.z < 0 ? 0 : 1;
-      for (let k = 0; k <= 9; k++) for (const lat of [-1.9, 0, 1.9]) {
-        const t = -b.half.z + (2 * b.half.z * k) / 9;
+      let team = 0, bd = 1e9;
+      L.spawnPads.forEach((pd, t) => { const dd = Math.hypot(pd.x - b.center.x, pd.z - b.center.z); if (dd < bd) { bd = dd; team = t; } });
+      if (bd > 16) continue;
+      // one splat per block for stair-stepped slides, a short row for long smooth ramps
+      const n = b.half.z > 3 ? 9 : 1;
+      for (let k = 0; k < n; k++) for (const lat of (b.half.z > 3 ? [-1.9, 0, 1.9] : [0])) {
+        const t = n === 1 ? 0 : -b.half.z + (2 * b.half.z * k) / (n - 1);
         const pt = b.center.clone().addScaledVector(b.axes[2], t).addScaledVector(b.axes[0], lat).addScaledVector(b.axes[1], b.half.y + 0.02);
-        try { G.paint.splat(pt, 1.9, team, {}); } catch (e) { /* paint is optional */ }
+        try { G.paint.splat(pt, b.half.z > 3 ? 1.9 : 1.1, team, {}); } catch (e) { /* paint is optional */ }
       }
     }
   }
