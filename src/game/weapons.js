@@ -1295,8 +1295,8 @@ export class Projectiles {
       _dir.copy(p.vel).multiplyScalar(1 / Math.max(sp, 1e-3));
       _q.setFromUnitVectors(ZAX, _dir);
       const g = Math.min(1, p.age * 20);
-      let vis = (p.vis || p.size) * g * (1 + 0.3 * Math.sin(g * Math.PI));
-      let tail = (p.tail0 ?? 1) + Math.min(p.tailK ?? 1.2, sp * 0.04) * g;
+      let vis = (p.vis || p.size) * 0.8 * g * (1 + 0.3 * Math.sin(g * Math.PI));
+      let tail = (p.tail0 ?? 1) + Math.min((p.tailK ?? 1.2) * 8, sp * 0.3) * g;   // long bullet-like streaks
       let wob = p.wob ?? 0.04, bright = 1;
       if (p.type === 'blast') {
         const k = smoothstep(0.8, 1, p.age / p.life);

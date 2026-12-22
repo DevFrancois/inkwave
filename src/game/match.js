@@ -5,9 +5,9 @@ import { MATCH, PLAYER, WEAPON_ORDER, BOT_NAMES, TEAM_NAMES } from '../config.js
 import { Actor } from './actor.js';
 import { BotBrain } from './bots.js';
 import { randomStyle, PRESETS } from './character-style.js';
-const _PLUSH = PRESETS.filter((p) => p.style.glb === 8);
-let _plushN = (Math.random() * 6) | 0;
-// bots wear the plush kids too, cycling so a match shows a mix
+const _PLUSH = PRESETS.filter((p) => p.style && p.style.glb !== 8 && p.style.glb !== 9);
+let _plushN = (Math.random() * 7) | 0;
+// bots wear the named characters, cycling so a match shows a mix
 const botPlush = () => ({ ..._PLUSH[_plushN++ % _PLUSH.length].style });
 import { PlayerController } from './player.js';
 

@@ -34,6 +34,7 @@ import { getWeaponDef, getSubDef, FIST_OFFSET, GRIP_HOLE_L, WEAPON_KINDS, makeLa
 import * as STYLE from './character-style.js';
 import { getGlbKid, loadGlbKids, glbKidMaterial, smoothKidMaterial } from './glb-kids.js';
 import { buildCartoonKid, CARTOON_KIDS, PLUSH_KIDS } from './kid-cartoon.js';
+import { buildNexoParts } from './kid-nexo.js';
 import { buildNico } from './kid-nico.js';
 const { SKIN_TONES, OUTFITS, IRIS, HAIR_STYLES, resolveStyle } = STYLE;
 export { SKIN_TONES, OUTFITS, IRIS, HAIR_STYLES };
@@ -818,6 +819,22 @@ export class Character {
       sm.castShadow = true; sm.receiveShadow = true; sm.frustumCulled = false; sm.name = 'nico_body'; this.kid.add(sm);
       this.glbParts = [sm];
       for (const part of nk.patches) { const b = this.bones[part.bone]; const m = new THREE.Mesh(part.geo, part.mat); m.frustumCulled = false; m.name = part.name; m.position.copy(this.rest[part.bone]).negate(); b.add(m); this.glbParts.push(m); }
+      return;
+    }
+    if (gi === 9) {   // NEXO: the user's procedural character, riding the same bones
+      this._glbDone = true;
+      for (const k in this.meshes) this.meshes[k].visible = false;
+      for (const g of this._gear || []) g.visible = false;
+      this.model.scale.setScalar(1.12);
+      this.bones.head.scale.setScalar(1);
+      this.glbParts = [];
+      for (const part of buildNexoParts(this.rest, this.style.nexo || 'nexo').parts) {
+        const b = this.bones[part.bone]; if (!b) continue;
+        const m = new THREE.Mesh(part.geo, part.mat);
+        m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; m.name = part.name;
+        m.position.copy(this.rest[part.bone]).negate(); b.add(m);
+        this.glbParts.push(m);
+      }
       return;
     }
     const kid = getGlbKid(gi);

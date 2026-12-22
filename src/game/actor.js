@@ -270,7 +270,7 @@ export class Actor {
     // ---- surface under feet (from last frame's ground probe; position hasn't moved since)
     this._surface();
     this.submerged = isSquid && this.grounded;   // no paint in this game: hold the skate button to glide on any floor
-    const onEnemy = this.grounded && this.groundTeam === 2 && !this.submerged;
+    const onEnemy = false;   // wet floor is only for looks now: it never slows or hurts anyone
     this.onEnemy = onEnemy;
 
     // ---- wall climb (squid on own-ink wall, pushing into it)

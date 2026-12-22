@@ -27,7 +27,7 @@
 import * as THREE from 'three';
 
 const MAX_QUADS = 6000;
-const INK_LIFE = 11;        // seconds a wet patch stays before it has dried away (GPU fade + gameplay grid agree)
+const INK_LIFE = 3.2;        // seconds a wet patch stays before it has dried away (GPU fade + gameplay grid agree)
 const DRY_RATE = 0.83 / INK_LIFE * 255;   // wetness steps (1/255) per second
 const RIP_N = 24;
 const _rel = new THREE.Vector3();
@@ -394,8 +394,6 @@ export class PaintSystem {
   // center: Vector3, radius (m), team 0|1, opts: { stretch: Vector3 dir, stretchAmt, seed, kind, instant, cosmetic }
   // Returns the area (m²) newly claimed by `team` (for turf points / special gauge).
   splat(center, radius, team, opts = {}) {
-    return 0;   // GUERRILLA: nothing is painted; combat is won by defeats, not by coverage
-    // eslint-disable-next-line no-unreachable
     const seed = opts.seed ?? Math.random();
     const cosmetic = !!opts.cosmetic;
     const st = opts.stretch;
