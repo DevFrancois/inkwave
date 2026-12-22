@@ -92,7 +92,11 @@ export class Renderer {
   }
 
   // phones/tablets have 2-3x screens: render the 3D view at up to 2x there (dynamic scale steps it down if the device struggles)
-  _pr(q) { return Math.min(window.devicePixelRatio || 1, COARSE ? Math.min(2, q.pixelRatio * 2) : q.pixelRatio); }
+  // phones also cap the total pixels (~1.1 M): 3x iPhone screens at 2x blew past iOS's per-tab memory and the page reloaded mid-match
+  _pr(q) {
+    const cap = COARSE ? Math.min(2, q.pixelRatio * 2, Math.sqrt(1.1e6 / Math.max(1, window.innerWidth * window.innerHeight))) : q.pixelRatio;
+    return Math.min(window.devicePixelRatio || 1, cap);
+  }
 
   _buildComposer() {
     const r = this.renderer, q = this.q;
@@ -102,7 +106,7 @@ export class Renderer {
     r.setPixelRatio(pr);
     const w = window.innerWidth, h = window.innerHeight;
     r.setSize(w, h);
-    const rt = new THREE.WebGLRenderTarget(w * pr, h * pr, { type: THREE.HalfFloatType, samples: COARSE ? 2 : (q.msaa || 0) });
+    const rt = new THREE.WebGLRenderTarget(w * pr, h * pr, { type: THREE.HalfFloatType, samples: COARSE ? (pr <= 1.5 ? 2 : 0) : (q.msaa || 0) });
     const comp = (this.composer = new EffectComposer(r, rt));
     comp.setPixelRatio(pr);
     comp.setSize(w, h);
