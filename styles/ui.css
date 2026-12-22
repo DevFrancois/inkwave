@@ -1573,3 +1573,15 @@ circle.iw-ico-cut { fill: var(--cut, #fff); }
 
 /* short landscape phones: the corner version tag collides with the main-menu hint */
 @media (max-height: 480px) { .iw-main .iw-corner { display: none; } }
+
+/* loadout on short phones: the whole column scrolls instead of clipping, and weapon names fit their tiles */
+.iw-loadout__body { bottom: 0; overflow-y: auto; overflow-x: hidden; padding-bottom: calc(var(--u) * 2); -webkit-overflow-scrolling: touch; overscroll-behavior: contain; scrollbar-width: none; }
+.iw-loadout__body::-webkit-scrollbar { display: none; }
+.iw-wcard__kind { font-size: calc(var(--u) * .95); letter-spacing: .06em; white-space: nowrap; }
+.iw-wcard__name { white-space: nowrap; }
+.iw-stat { grid-template-columns: calc(var(--u) * 10) 1fr calc(var(--u) * 2.6); }
+.iw-stat__label { font-size: calc(var(--u) * 1.25); letter-spacing: .05em; }
+
+/* short landscape phones: smaller type floors so the 16:9 layouts stop overflowing; the scrims cover the whole screen */
+@media (max-height: 480px) { :root { --fs-xs: max(8.5px, calc(var(--u) * .8)); --fs-s: max(9.5px, calc(var(--u) * .95)); --fs-m: max(11px, calc(var(--u) * 1.1)); --fs-l: max(13px, calc(var(--u) * 1.4)); } }
+[class*="__scrim"] { position: fixed !important; inset: 0 !important; }
