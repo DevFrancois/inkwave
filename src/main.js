@@ -33,7 +33,7 @@ const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
 // ------------------------------------------------------------------------------------------ persistence
 function loadJSON(key, def) { try { const v = JSON.parse(localStorage.getItem(key)); return v ? { ...def, ...v } : { ...def }; } catch { return { ...def }; } }
 function saveJSON(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* private mode */ } }
-const DEFAULT_PROFILE = { name: 'Player', level: 1, xp: 0, wins: 0, matches: 0, totalTurf: 0, weapon: 'shooter', style: { glb: 7, hair: 8, hairCol: 1, skin: 1, outfit: 0, eyes: 0, hat: 1, acc: 'phones', accCol: '#2b5cff', brows: 2 } };
+const DEFAULT_PROFILE = { name: 'Player', level: 1, xp: 0, wins: 0, matches: 0, totalTurf: 0, weapon: 'shooter', style: { glb: 10, rigged: 'assets/models/kid-c3.json', riggedTex: 'assets/models/kid-c3.jpg', hair: 8, hairCol: 0, skin: 1, outfit: 0, eyes: 0, hat: 0, brows: 2 } };
 
 async function loadModule(path, stubName) {
   try { return await import(path); }
@@ -62,7 +62,7 @@ class Game {
     } catch (e) { /* ignore */ }
     this.profile = loadJSON('inkwave.profile', DEFAULT_PROFILE);
     // the plush kids and Nexo are gone: anyone who had one picked goes back to the default kid
-    if (this.profile.style && (this.profile.style.glb === 8 || this.profile.style.glb === 9)) this.profile.style = { ...DEFAULT_PROFILE.style };
+    if (!this.profile.style || this.profile.style.glb !== 10 || !/kid-c[38]/.test(this.profile.style.rigged || '')) this.profile.style = { ...DEFAULT_PROFILE.style };
     const app = document.getElementById('app');
     this.uiRoot = document.getElementById('ui-root');
     this.fadeEl = document.getElementById('fade');

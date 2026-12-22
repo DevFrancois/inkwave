@@ -76,6 +76,6 @@ export function buildRiggedKid(kid, opts = {}) {
   geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(N, 3));
   geo.setAttribute('uv', new THREE.BufferAttribute(kid.uv, 2));
   geo.setAttribute('skinIndex', new THREE.BufferAttribute(SI, 4)); geo.setAttribute('skinWeight', new THREE.BufferAttribute(SW, 4));
-  const mat = new THREE.MeshStandardMaterial({ map: kid.tex, roughness: 0.72, metalness: 0, side: THREE.DoubleSide });
+  const mat = new THREE.MeshStandardMaterial({ map: kid.tex, roughness: 0.72, metalness: 0, side: THREE.DoubleSide, emissive: 0xffffff, emissiveMap: kid.tex, emissiveIntensity: 0.28 });
   return new THREE.SkinnedMesh(geo, mat);
 }
