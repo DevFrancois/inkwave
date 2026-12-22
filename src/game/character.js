@@ -882,9 +882,7 @@ export class Character {
       for (const g of this._gear || []) g.visible = false;
       this.model.scale.setScalar(1.12);
       this.bones.head.scale.setScalar(1);
-      // toy-like shoes are far too long for a child's stride: shrink the feet so only a small shoe shows
-      this._rigKid = true;
-      for (const n of ['footL', 'footR']) this.bones[n].scale.set(0.8, 0.9, 0.8);
+      this._rigKid = true;   // the shoe keeps its modelled shape and size (rigid on the foot bone); only the gait is tuned
       const sm = buildRiggedKid(this._autoKid, this.style.fit || {});
       sm.bind(this.skeleton, IDENT); sm.castShadow = true; sm.receiveShadow = true; sm.frustumCulled = false; sm.name = 'rigged_body';
       this.kid.add(sm); this.glbParts = [sm];
