@@ -66,6 +66,7 @@ const GradeShader = {
 				shadow = s9 * ( 1.0 / 9.0 );`);
 })();
 
+const COARSE = (() => { try { return matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } })();
 export class Renderer {
   constructor(container, settings) {
     const r = (this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', stencil: false }));
@@ -90,15 +91,18 @@ export class Renderer {
     this._buildComposer();
   }
 
+  // phones/tablets have 2-3x screens: render the 3D view at up to 2x there (dynamic scale steps it down if the device struggles)
+  _pr(q) { return Math.min(window.devicePixelRatio || 1, COARSE ? Math.min(2, q.pixelRatio * 2) : q.pixelRatio); }
+
   _buildComposer() {
     const r = this.renderer, q = this.q;
     if (this.composer) { this.composer.renderTarget1.dispose(); this.composer.renderTarget2.dispose(); }
     this.dynScale = this.dynScale || 1;
-    const pr = Math.min(window.devicePixelRatio || 1, q.pixelRatio) * this.dynScale;
+    const pr = this._pr(q) * this.dynScale;
     r.setPixelRatio(pr);
     const w = window.innerWidth, h = window.innerHeight;
     r.setSize(w, h);
-    const rt = new THREE.WebGLRenderTarget(w * pr, h * pr, { type: THREE.HalfFloatType, samples: q.msaa || 0 });
+    const rt = new THREE.WebGLRenderTarget(w * pr, h * pr, { type: THREE.HalfFloatType, samples: (COARSE && pr >= 1.6) ? 0 : (q.msaa || 0) });
     const comp = (this.composer = new EffectComposer(r, rt));
     comp.setPixelRatio(pr);
     comp.setSize(w, h);
@@ -148,10 +152,10 @@ export class Renderer {
 
   // Dynamic resolution (never on ultra): scale the render density between 0.75 and 1 of the quality preset.
   setDynamicScale(s) {
-    s = Math.max(0.75, Math.min(1, s));
+    s = Math.max(COARSE ? 0.55 : 0.75, Math.min(1, s));
     if (Math.abs(s - this.dynScale) < 0.01) return;
     this.dynScale = s;
-    const pr = Math.min(window.devicePixelRatio || 1, this.q.pixelRatio) * s;
+    const pr = this._pr(this.q) * s;
     this.renderer.setPixelRatio(pr);
     this.composer.setPixelRatio(pr);
     this.composer.setSize(this._w, this._h);

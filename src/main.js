@@ -689,6 +689,7 @@ class Game {
   // Stepping back up needs 12 s of real headroom and happens at most twice, so the image never pumps between sizes
   // (re-sizing every couple of seconds read as flicker).
   _dynRes(dt) {
+    if (this._coarse === undefined) { try { this._coarse = matchMedia('(pointer: coarse)').matches; } catch (e) { this._coarse = false; } }
     if (dt <= 0 || dt > 0.25) return;
     const d = this._dyn || (this._dyn = { acc: 0, n: 0, t: 0, fast: 0, ups: 0 });
     d.acc += dt; d.n++; d.t += dt;
@@ -698,7 +699,7 @@ class Game {
     const m = this.match;
     if (this.settings.quality === 'ultra' || document.hidden || !m || m.attract || m.state !== 'playing') { d.fast = 0; return; }
     const s = this.R.dynScale || 1;
-    if (avg > 1 / 40 && s > 0.76) { this.R.setDynamicScale(s - 0.125); d.fast = 0; }
+    if (avg > 1 / 40 && s > (this._coarse ? 0.56 : 0.76)) { this.R.setDynamicScale(s - 0.125); d.fast = 0; }
     else if (avg < 1 / 75 && s < 1 && d.ups < 2) { if (++d.fast >= 3) { this.R.setDynamicScale(s + 0.125); d.fast = 0; d.ups++; } }
     else d.fast = 0;
   }
