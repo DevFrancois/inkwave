@@ -163,6 +163,46 @@ export const WEAPONS = {
     moveSpeedCharging: 2.4, moveSpeedFiring: 3.4,
     special: 'storm', specialCost: 195,
   },
+  scatter: {
+    id: 'scatter', name: 'Scatter', kind: 'shooter', class: 'Shotgun', sub: 'bomb',
+    blurb: 'Seven jets in one blast. Devastating up close, a soft drizzle from afar.',
+    stats: { range: 0.2, damage: 0.95, rate: 0.35, mobility: 0.65, paint: 0.7 },
+    pellets: 7, pelletSpread: 9, fireInterval: 0.62, damage: 17, inkPerShot: 9,
+    projSpeed: 30, straightTime: 0.1, range: 6.5,
+    spreadGround: 9, spreadAir: 12, impactRadius: 0.9, trailRadius: 0.5, trailEvery: 1.3, bloomPerShot: 0.2,
+    moveSpeedFiring: 4.4,
+    special: 'slam', specialCost: 185,
+  },
+  burst: {
+    id: 'burst', name: 'Triple Tap', kind: 'shooter', class: 'Burster', sub: 'bomb',
+    blurb: 'Three tight shots per squeeze, then a breath. Precise and punishing.',
+    stats: { range: 0.62, damage: 0.7, rate: 0.55, mobility: 0.7, paint: 0.4 },
+    burst: 3, burstRest: 0.5, fireInterval: 0.07, damage: 34, inkPerShot: 1.9,
+    projSpeed: 38, straightTime: 0.14, range: 13,
+    spreadGround: 1.8, spreadAir: 6, impactRadius: 0.75, trailRadius: 0.4, trailEvery: 1.1, bloomPerShot: 0.1,
+    moveSpeedFiring: 4.6,
+    special: 'storm', specialCost: 185,
+  },
+  fan: {
+    id: 'fan', name: 'Wide Mist', kind: 'shooter', class: 'Sprayer', sub: 'bomb',
+    blurb: 'A broad, short fan of water that soaks everything in front of you.',
+    stats: { range: 0.14, damage: 0.55, rate: 0.9, mobility: 0.8, paint: 1.0 },
+    pellets: 5, pelletSpread: 20, fireInterval: 0.085, damage: 10, inkPerShot: 1.5,
+    projSpeed: 24, straightTime: 0.08, range: 5,
+    spreadGround: 20, spreadAir: 22, impactRadius: 1.05, trailRadius: 0.7, trailEvery: 0.7, bloomPerShot: 0.05,
+    moveSpeedFiring: 5.0,
+    special: 'slam', specialCost: 175,
+  },
+  ring: {
+    id: 'ring', name: 'Halo', kind: 'blaster', class: 'Blaster', sub: 'bomb',
+    blurb: 'Lobs a huge slow ring of water that bursts wide. Great for corners and crowds.',
+    stats: { range: 0.5, damage: 0.8, rate: 0.28, mobility: 0.55, paint: 0.8 },
+    fireInterval: 0.95, directDamage: 60, splashDamageMax: 95, splashDamageMin: 40,
+    splashRadius: 3.6, inkPerShot: 11, projSpeed: 17, range: 9,
+    impactRadius: 2.2, burstRadius: 3.0,
+    moveSpeedFiring: 3.8,
+    special: 'storm', specialCost: 185,
+  },
 };
 
 // Longer, snappier water shots: every weapon reaches ~45 % farther and its projectiles fly ~12 % faster.
@@ -171,7 +211,7 @@ for (const w of Object.values(WEAPONS)) {
   if (typeof w.projSpeed === 'number') w.projSpeed *= 1.35;
   if (typeof w.straightTime === 'number') w.straightTime *= 1.6;   // shots fly flat for longer before they drop
 }
-export const WEAPON_ORDER = ['shooter', 'dualies', 'splatling', 'roller', 'slosher', 'charger', 'blaster'];
+export const WEAPON_ORDER = ['shooter', 'dualies', 'splatling', 'slosher', 'charger', 'blaster', 'scatter', 'burst', 'fan', 'ring'];
 
 export const SUB = {
   bomb: {

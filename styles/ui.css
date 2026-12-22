@@ -1560,3 +1560,7 @@ circle.iw-ico-cut { fill: var(--cut, #fff); }
 
 .iw-ltile__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 16%; border-radius: inherit; }
 .iw-ltile--bust:has(.iw-ltile__img) { overflow: hidden; }
+
+/* weapon model art */
+.iw-wimg { display: block; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 3px 0 rgba(0, 0, 0, .3)); pointer-events: none; }
+.iw-wcard__icon .iw-wimg { height: calc(var(--u) * 5.6); }

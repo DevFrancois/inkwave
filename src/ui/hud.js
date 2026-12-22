@@ -348,7 +348,7 @@ export class HUD {
     const tint = h('div', { class: 'iw-spl__tint' });
     this.el.prepend(tint);
     const killer = this._kills.lastKiller;
-    const kw = killer && killer.weaponId ? h('span', { class: 'iw-spl__w', html: weaponIcon(kindOf(killer.weaponId)) }) : null;
+    const kw = killer && killer.weaponId ? h('span', { class: 'iw-spl__w', html: weaponIcon((killer.weaponId)) }) : null;
     const el = h('div', { class: 'iw-spl' },
       h('div', { class: 'iw-spl__card' },
         h('div', { class: 'iw-spl__splat', html: splatSVG({ seed: 64, cls: 'iw-fby', r: 62, arms: 11, drops: 5, viewBox: 240 }) }),
@@ -576,7 +576,7 @@ export class HUD {
     const col = toHex(G.teamHex?.[victim.team], kind === 'assist' ? '#ffffff' : (this._L.cb || '#2f5bff'));
     const card = h('div', { class: `iw-kcard iw-kcard--${kind}` },
       h('span', { class: 'iw-kcard__splat', html: splatSVG({ seed: 30 + ((Math.random() * 40) | 0), cls: 'iw-fself', r: 56, arms: 9, drops: 4 }) }),
-      h('span', { class: 'iw-kcard__w', html: weaponIcon(kindOf(victim.weaponId)) }),
+      h('span', { class: 'iw-kcard__w', html: weaponIcon((victim.weaponId)) }),
       h('span', { class: 'iw-kcard__txt' },
         h('small', null, kind === 'assist' ? 'ASSIST' : 'SPLATTED'),
         h('b', null, victim.name || 'Player')));
@@ -619,7 +619,7 @@ export class HUD {
       const wrap = h('div', { class: `iw-lu__team iw-lu__team--${t ? 'b' : 'a'}` },
         h('div', { class: 'iw-lu__name iw-display' }, (names[t] || TEAM_NAMES[t] || '').toUpperCase()),
         list.map((a, i) => h('div', { class: 'iw-lu__card' + (a.isLocal ? ' is-self' : ''), style: { '--i': i } },
-          h('span', { class: 'iw-lu__w', html: weaponIcon(kindOf(a.weaponId)) }),
+          h('span', { class: 'iw-lu__w', html: weaponIcon((a.weaponId)) }),
           h('span', { class: 'iw-lu__txt' }, h('b', null, a.name), h('small', null, (WEAPONS[a.weaponId] || {}).name || '')),
           a.isLocal ? h('em', null, 'YOU') : null)));
       colorVars(wrap, 't', col(t));
@@ -746,7 +746,7 @@ export class HUD {
         const prev = L[k];
         L[k] = key;
         el.classList.remove('is-empty');
-        if (el._w !== w) { el._w = w; el.querySelector('.iw-sq__w').innerHTML = weaponIcon(kindOf(w)); }
+        if (el._w !== w) { el._w = w; el.querySelector('.iw-sq__w').innerHTML = weaponIcon((w)); }
         const wasAlive = prev && prev !== 'none' ? prev[0] === '1' : true;
         const wasReady = prev && prev !== 'none' ? prev.split('|')[2] === '1' : false;
         el.classList.toggle('is-dead', !p.alive);
@@ -1204,7 +1204,7 @@ export class HUD {
       el.classList.toggle('is-off', !b.ok || !canJump);
       el.classList.toggle('is-hover', M.hover === i && b.ok && canJump);
       if (!b.home) {
-        if (el._w !== b.weapon) { el._w = b.weapon; el.querySelector('.iw-bcn__icon').innerHTML = weaponIcon(kindOf(b.weapon)); }
+        if (el._w !== b.weapon) { el._w = b.weapon; el.querySelector('.iw-bcn__icon').innerHTML = weaponIcon((b.weapon)); }
         el.querySelector('.iw-bcn__label b').textContent = b.ok ? b.name : `${b.name} · ${b.respawn || '…'}`;
       }
     }
@@ -1227,7 +1227,7 @@ export class HUD {
     row._key = key;
     row.classList.toggle('is-empty', !b);
     if (!b) return;
-    if (!b.home && row._w !== b.weapon) { row._w = b.weapon; row.querySelector('.iw-lg__w').innerHTML = weaponIcon(kindOf(b.weapon)); }
+    if (!b.home && row._w !== b.weapon) { row._w = b.weapon; row.querySelector('.iw-lg__w').innerHTML = weaponIcon((b.weapon)); }
     row.querySelector('.iw-lg__name').textContent = b.name;
     const st = !canJump ? '—' : b.ok ? 'READY' : b.respawn ? `${b.respawn}s` : 'BUSY';
     row.querySelector('.iw-lg__st').textContent = st;
@@ -1272,7 +1272,7 @@ export class HUD {
         el._name = m.name;
         el.querySelector('.iw-mk__tag b').textContent = m.name || '';
         const w = (ac && ac.weaponId) || m.weapon;
-        el.querySelector('.iw-mk__w').innerHTML = w ? weaponIcon(kindOf(w)) : '';
+        el.querySelector('.iw-mk__w').innerHTML = w ? weaponIcon((w)) : '';
       }
       const col = toHex(m.color, '#ffffff');
       if (el._col !== col) { el._col = col; colorVars(el, 'c', col); }

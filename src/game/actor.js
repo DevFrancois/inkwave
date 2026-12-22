@@ -48,7 +48,7 @@ export class Actor {
     this.groundN = new THREE.Vector3(0, 1, 0);
     this.wallN = new THREE.Vector3(0, 0, 1);
     this._ledgeHit = new Hit();
-    this.character = new CharacterClass({ color: G.teamColors[team], weapon, style, name, isLocal });
+    this.character = new CharacterClass({ color: G.teamColors[team], weapon: WEAPONS[weapon] ? WEAPONS[weapon].kind : weapon, weaponId: weapon, style, name, isLocal });
     // team marker: a glowing ring on the floor + a downward arrow over the head, in the team colour, so sides read at a glance
     if (!isLocal) {
       const mat = new THREE.MeshBasicMaterial({ color: G.teamColors[team].clone(), transparent: true, opacity: 0.95, depthWrite: false, side: THREE.DoubleSide });
@@ -114,7 +114,7 @@ export class Actor {
 
   setWeapon(id) {
     this.weaponId = id; this.weapon = WEAPONS[id];
-    this.character.setWeapon(id);
+    this.character.setWeapon(WEAPONS[id] ? WEAPONS[id].kind : id, id);
     this.weaponRunner.reset();
   }
 

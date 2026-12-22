@@ -36,6 +36,7 @@ import { getGlbKid, loadGlbKids, glbKidMaterial, smoothKidMaterial } from './glb
 import { buildCartoonKid, CARTOON_KIDS, PLUSH_KIDS } from './kid-cartoon.js';
 import { loadAutoKid, buildAutoSkinned } from './kid-auto.js';
 import { loadRiggedKid, buildRiggedKid } from './kid-rigged.js';
+import { weaponSkin, loadWeaponSkin } from './weapon-skin.js';
 import { buildNico } from './kid-nico.js';
 const { SKIN_TONES, OUTFITS, IRIS, HAIR_STYLES, resolveStyle } = STYLE;
 export { SKIN_TONES, OUTFITS, IRIS, HAIR_STYLES };
@@ -311,6 +312,21 @@ const FINGER_SPREAD = [-0.1, -0.03, 0.04, 0.11]; // index … pinky, about local
 // Character
 // ------------------------------------------------------------------------------------------------
 // test hook: ?head=x,y,z reshapes the head of the non-plush kids (for proposals)
+const _TINY = new THREE.BufferGeometry();
+_TINY.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(9), 3));
+_TINY.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0]), 3));
+_TINY.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(9), 3));
+_TINY.setAttribute('aMat', new THREE.Float32BufferAttribute(new Float32Array(3), 1));
+_TINY.setAttribute('aSeg', new THREE.Float32BufferAttribute(new Float32Array(3), 1));
+_TINY.computeBoundingSphere();
+/** Same kind (grips, animation hooks) but the shell is replaced by a model: procedural meshes become empty. */
+function skinDef(d, skin) {
+  const o = Object.create(d);
+  o.muzzle = skin.muzzle; o.body = o.ink = o.bodyStatic = o.inkStatic = _TINY;
+  if (d.glow) o.glow = _TINY;
+  if (d.parts) { o.parts = {}; for (const k in d.parts) o.parts[k] = { ...d.parts[k], geo: _TINY }; }
+  return o;
+}
 function _headShape() { try { const h = new URLSearchParams(location.search).get('head'); return h ? h.split(',').map(Number) : null; } catch (e) { return null; } }
 
 export class Character {
@@ -430,7 +446,7 @@ export class Character {
     this._wq = new THREE.Quaternion();
 
     this.setColor(opts.color ?? '#ff8a14');
-    this.setWeapon(opts.weapon || 'shooter');
+    this.setWeapon(opts.weapon || 'shooter', opts.weaponId);
     poseNeutral(this.P);
   }
 
@@ -569,18 +585,25 @@ export class Character {
     this.squidRoot.visible = false;
   }
 
-  _getWeapon(kind) {
-    if (this.weapons[kind]) return this.weapons[kind];
-    const d = getWeaponDef(kind);
-    const w = this._weaponInstance(d, false);
+  _getWeapon(kind, id) {
+    const key = id || kind;
+    if (this.weapons[key]) return this.weapons[key];
+    let d = getWeaponDef(kind);
+    const skin = id ? weaponSkin(id) : null;
+    if (id && !skin && this._skinWanted !== id) {
+      this._skinWanted = id;
+      loadWeaponSkin(id).then((sk) => { if (sk && this.weaponKey === id) { this.weaponKey = null; this.setWeapon(kind, id); } });
+    }
+    if (skin) d = skinDef(d, skin);
+    const w = this._weaponInstance(d, false, skin);
     // dual wield: a second instance of the same weapon in the LEFT fist (docs: character-weapons.js getWeaponDef)
-    if (d.dual && d.inHandL) w.left = this._weaponInstance(d, true);
-    this.weapons[kind] = w;
+    if (d.dual && d.inHandL) w.left = this._weaponInstance(d, true, skin);
+    if (skin || !id) this.weapons[key] = w;
     return w;
   }
 
   /** One held weapon: pivot at the fist's grip axis (twirls spin about the handle) → off = weapon space. */
-  _weaponInstance(d, left) {
+  _weaponInstance(d, left, skin) {
     const hole = left ? GRIP_HOLE_L : FIST_OFFSET, inHand = left ? d.inHandL : d.inHand;
     const pivot = new THREE.Group(); pivot.position.copy(hole);
     const off = new THREE.Group(); off.position.copy(inHand.pos).sub(hole); off.quaternion.copy(inHand.quat);
@@ -612,6 +635,7 @@ export class Character {
       const dc = new THREE.Mesh(d.drumCaps, getPlasticMaterial());
       drum.add(dm, dc); off.add(drum); drum.userData.ink = dm;
     }
+    if (skin) { const sm = new THREE.Mesh(skin.geo, skin.mat); sm.castShadow = true; sm.frustumCulled = false; off.add(sm); }
     const muzzle = new THREE.Object3D(); muzzle.position.copy(d.muzzle); off.add(muzzle);
     // part state (pump, trig, ps, drum, spin…) is owned by animateWeapon (character-weapons.js); pump/trig read here
     return { def: d, pivot, off, body, ink, bodyFar, inkFar, glow, drum, muzzle, parts, partList, lamps, coil, near: true, pump: 0, trig: 0, left: null, hidden: 0 };
@@ -637,12 +661,14 @@ export class Character {
     }
   }
 
-  setWeapon(kind) {
+  setWeapon(kind, id) {
     if (!HOLD[kind]) kind = 'shooter';
-    if (kind === this.weaponKind) return;
-    const old = this.weaponKind && this.weapons[this.weaponKind];
+    const key = id || kind;
+    if (key === this.weaponKey && kind === this.weaponKind) return;
+    const old = this.weapon;
     if (old) { this.bones.handR.remove(old.pivot); if (old.left) this.bones.handL.remove(old.left.pivot); }
-    const w = this._getWeapon(kind);
+    this.weaponKey = key;
+    const w = this._getWeapon(kind, id);
     this.bones.handR.add(w.pivot);
     if (w.left) this.bones.handL.add(w.left.pivot);
     this.weaponKind = kind; this.weapon = w; this.hold = HOLD[kind];

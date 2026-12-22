@@ -131,10 +131,13 @@ export class WeaponRunner {
       a.ink -= w.inkPerShot;
       a.lastFire = 0;
       this.spread = this._spreadDeg(w);
-      if (w.kind === 'shooter') G.projectiles.fireShooter(a, w, this.spread);
-      else G.projectiles.fireBlaster(a, w, this.spread);
+      if (w.kind === 'shooter') {
+        if (w.pellets) for (let i = 0; i < w.pellets; i++) G.projectiles.fireShooter(a, w, w.pelletSpread * (0.25 + 0.75 * Math.random()));
+        else G.projectiles.fireShooter(a, w, this.spread);
+      } else G.projectiles.fireBlaster(a, w, this.spread);
       this.bloom = Math.min(1, this.bloom + (w.bloomPerShot ?? 0.3));
       a.character.trigger('shoot');
+      if (w.burst) { this.burstN = (this.burstN || 0) + 1; if (this.burstN >= w.burst) { this.burstN = 0; this.cooldown += w.burstRest; } }
       this.cooldown += w.fireInterval;
     }
   }

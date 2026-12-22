@@ -337,5 +337,6 @@ export const RULE_ART = {
 };
 
 // ------------------------------------------------------------------ helpers
-export const weaponIcon = (idOrKind) => WEAPON_ICONS[idOrKind] || WEAPON_ICONS.shooter;
+const WEAPON_ART = new Set(['shooter', 'dualies', 'splatling', 'slosher', 'charger', 'blaster', 'scatter', 'burst', 'fan', 'ring']);
+export const weaponIcon = (idOrKind) => WEAPON_ART.has(idOrKind) ? `<img class="iw-wimg" src="assets/art/weapons/${idOrKind}.png" alt="" draggable="false">` : (WEAPON_ICONS[idOrKind] || WEAPON_ICONS.shooter);
 export const specialIcon = (id) => SPECIAL_ICONS[id] || SPECIAL_ICONS.slam;
