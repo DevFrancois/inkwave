@@ -268,6 +268,10 @@ export const PROGRESSION = {
 export const DEFAULT_SETTINGS = {
   sensitivity: 1.0,         // mouse multiplier 0.2..3
   padSensitivity: 1.0,
+  touchLookSens: 1.0,       // phone: camera turn speed 0.4..2.5
+  touchScale: 1.0,          // phone: on-screen button size 0.7..1.4
+  touchOpacity: 1.0,        // phone: on-screen button opacity 0.3..1
+  touchLeft: false,         // phone: left-handed layout
   invertY: false,
   fov: 82,                  // horizontal FOV at 16:9, 65..100
   quality: 'high',          // 'low' | 'medium' | 'high' | 'ultra'

@@ -79,6 +79,10 @@ const SETTINGS_TABS = [
   { id: 'controls', label: 'Controls', icon: 'gamepad', rows: [
     { key: 'sensitivity', label: 'Mouse sensitivity', type: 'slider', min: 0.2, max: 3, step: 0.05, fmt: (v) => v.toFixed(2) + '×', help: 'How far the camera turns for each bit of mouse movement.' },
     { key: 'padSensitivity', label: 'Controller sensitivity', type: 'slider', min: 0.2, max: 3, step: 0.05, fmt: (v) => v.toFixed(2) + '×', help: 'Camera turn speed with the right stick.' },
+    { key: 'touchLookSens', label: 'Touch camera speed', type: 'slider', min: 0.4, max: 2.5, step: 0.05, fmt: (v) => v.toFixed(2) + '×', help: 'Phone: how fast the camera turns when you drag with your thumb.' },
+    { key: 'touchScale', label: 'Button size', type: 'slider', min: 0.7, max: 1.4, step: 0.05, fmt: pctFmt, help: 'Phone: size of the on-screen buttons.' },
+    { key: 'touchOpacity', label: 'Button opacity', type: 'slider', min: 0.3, max: 1, step: 0.05, fmt: pctFmt, help: 'Phone: make the on-screen buttons more transparent.' },
+    { key: 'touchLeft', label: 'Left-handed layout', type: 'toggle', help: 'Phone: swaps the sides — stick on the right, buttons on the left.' },
     { key: 'invertY', label: 'Invert vertical look', type: 'toggle', help: 'Push up to look down, like a flight stick.' },
     { key: 'aimAssist', label: 'Aim assist (controller)', type: 'slider', min: 0, max: 1, step: 0.05, fmt: pctFmt, help: 'Gently slows and steers your aim onto nearby rivals when you play with a controller.' },
     { key: 'aimAssistMouse', label: 'Aim assist for mouse', type: 'toggle', help: 'Also apply a lighter aim assist when aiming with a mouse. Off by default.' },
@@ -1796,7 +1800,10 @@ export class Menus {
       controls.clear();
       const s = this._settings();
       const tab = SETTINGS_TABS[tabIdx];
-      tab.rows.forEach((r, i) => {
+      // phones have no mouse or gamepad: hide those rows, show the touch ones
+      const coarse = (() => { try { return matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } })();
+      const tabRows = tab.rows.filter((r) => (coarse ? !['sensitivity', 'padSensitivity', 'aimAssist', 'aimAssistMouse'].includes(r.key) : !String(r.key).startsWith('touch')));
+      tabRows.forEach((r, i) => {
         let ctrl;
         if (r.type === 'link') ctrl = { el: h('span', { class: 'iw-row__link' }, 'VIEW', h('i', { html: GLYPHS.next })), accept: () => { this._sfx('ui_click'); this._go('howto'); } };
         else if (r.type === 'slider') ctrl = this._slider(r, s[r.key]);

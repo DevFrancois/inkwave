@@ -3,7 +3,7 @@
 import { G } from './ctx.js';
 
 const CSS = `
-#touch{--t:min(1vh,.5vw);position:fixed;inset:0;z-index:30;pointer-events:none;display:none;touch-action:none;user-select:none;-webkit-user-select:none}
+#touch{--t:calc(min(1vh,.5vw) * var(--tk,1));position:fixed;inset:0;z-index:30;pointer-events:none;display:none;touch-action:none;user-select:none;-webkit-user-select:none}
 #touch.on{display:block}
 #touch .zone{position:absolute;top:0;bottom:0;pointer-events:auto;touch-action:none}
 #touch .zl{left:0;width:42%}
@@ -12,11 +12,16 @@ const CSS = `
 #touch .knob{position:absolute;left:50%;top:50%;width:46%;height:46%;margin:-23% 0 0 -23%;border-radius:50%;background:rgba(25,184,255,.8);box-shadow:0 0 14px rgba(25,184,255,.7)}
 #touch .btn{position:absolute;pointer-events:auto;touch-action:none;border-radius:50%;display:grid;place-items:center;font:800 italic 13px 'Guerrilla Display',Arial,sans-serif;color:#fff;background:rgba(10,30,70,.55);border:2px solid rgba(120,200,255,.7);letter-spacing:.5px}
 #touch .btn.hot{background:rgba(255,61,127,.85);border-color:#fff}
-#touch .fire{right:calc(var(--t)*3 + var(--sai-r,0px));bottom:calc(var(--t)*5 + var(--sai-b,0px));width:calc(var(--t)*30);height:calc(var(--t)*30);font-size:18px;background:rgba(255,61,127,.55);border-color:#ff9cc2}
-#touch .jump{right:calc(var(--t)*5 + var(--sai-r,0px));bottom:calc(var(--t)*37 + var(--sai-b,0px));width:calc(var(--t)*19);height:calc(var(--t)*19)}
-#touch .dive{right:calc(var(--t)*35 + var(--sai-r,0px));bottom:calc(var(--t)*5 + var(--sai-b,0px));width:calc(var(--t)*21);height:calc(var(--t)*21);background:rgba(25,184,255,.45)}
-#touch .sub{right:calc(var(--t)*35 + var(--sai-r,0px));bottom:calc(var(--t)*28 + var(--sai-b,0px));width:calc(var(--t)*16);height:calc(var(--t)*16)}
-#touch .spec{right:calc(var(--t)*27 + var(--sai-r,0px));bottom:calc(var(--t)*46 + var(--sai-b,0px));width:calc(var(--t)*16);height:calc(var(--t)*16)}
+#touch .fire{--r:calc(var(--t)*3 + var(--sai-r,0px));right:var(--r);bottom:calc(var(--t)*5 + var(--sai-b,0px));width:calc(var(--t)*30);height:calc(var(--t)*30);font-size:18px;background:rgba(255,61,127,.55);border-color:#ff9cc2}
+#touch .jump{--r:calc(var(--t)*5 + var(--sai-r,0px));right:var(--r);bottom:calc(var(--t)*37 + var(--sai-b,0px));width:calc(var(--t)*19);height:calc(var(--t)*19)}
+#touch .dive{--r:calc(var(--t)*35 + var(--sai-r,0px));right:var(--r);bottom:calc(var(--t)*5 + var(--sai-b,0px));width:calc(var(--t)*21);height:calc(var(--t)*21);background:rgba(25,184,255,.45)}
+#touch .sub{--r:calc(var(--t)*35 + var(--sai-r,0px));right:var(--r);bottom:calc(var(--t)*28 + var(--sai-b,0px));width:calc(var(--t)*16);height:calc(var(--t)*16)}
+#touch .spec{--r:calc(var(--t)*27 + var(--sai-r,0px));right:var(--r);bottom:calc(var(--t)*46 + var(--sai-b,0px));width:calc(var(--t)*16);height:calc(var(--t)*16)}
+#touch .btn,#touch .stick{opacity:var(--to,1)}
+#touch.lefty .btn:not(.pause){right:auto;left:var(--r)}
+#touch.lefty .pause{left:auto;right:calc(12px + var(--sai-r,0px))}
+#touch.lefty .zl{left:auto;right:0;width:42%}
+#touch.lefty .zr{right:auto;left:0;width:58%}
 #touch .pause{left:calc(12px + var(--sai-l,0px));top:calc(12px + var(--sai-t,0px));width:44px;height:44px;font-size:16px}
 `;
 
@@ -36,8 +41,10 @@ export class TouchControls {
       + '<div class="btn sub" data-k="sub">BOMB</div><div class="btn spec" data-k="spec">ULT</div><div class="btn pause" data-k="pause">II</div>';
     document.body.appendChild(root);
     this.stickEl = root.querySelector('.stick'); this.knob = root.querySelector('.knob');
-    root.querySelector('.zl').addEventListener('pointerdown', (e) => this._stickDown(e));
-    root.querySelector('.zr').addEventListener('pointerdown', (e) => this._lookDown(e));
+    const lefty = () => !!G.settings?.touchLeft;
+    // right-handed: left thumb moves, right side looks. Left-handed mirrors it (zones swap sides in CSS).
+    root.querySelector('.zl').addEventListener('pointerdown', (e) => (lefty() ? this._lookDown(e) : this._stickDown(e)));
+    root.querySelector('.zr').addEventListener('pointerdown', (e) => (lefty() ? this._stickDown(e) : this._lookDown(e)));
     for (const b of root.querySelectorAll('.btn')) {
       b.addEventListener('pointerdown', (e) => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (_) { /* pointer already gone */ } b.classList.add('hot'); this._btn(b.dataset.k, true); if (b.dataset.k === 'fire') { this.fireLook.id = e.pointerId; this.fireLook.x = e.clientX; this.fireLook.y = e.clientY; } });
       const up = (e) => { b.classList.remove('hot'); this._btn(b.dataset.k, false); if (e.pointerId === this.fireLook.id) this.fireLook.id = null; };
@@ -92,7 +99,7 @@ export class TouchControls {
       const evs = (e.getCoalescedEvents && e.getCoalescedEvents()) || [];
       for (const s of (evs.length ? evs : [e])) {
         const ddx = s.clientX - L.x, ddy = s.clientY - L.y;
-        const k = 1.25 + Math.min(1.0, Math.hypot(ddx, ddy) * 0.05);
+        const k = (1.25 + Math.min(1.0, Math.hypot(ddx, ddy) * 0.05)) * (G.settings?.touchLookSens ?? 1);
         this.input.mouse.dx += ddx * k; this.input.mouse.dy += ddy * k;
         L.x = s.clientX; L.y = s.clientY;
       }
@@ -108,6 +115,12 @@ export class TouchControls {
   update(show) {
     if (!this.supported) return;
     this.root.classList.toggle('on', !!show);
+    const st = G.settings || {}, sig = `${st.touchScale}|${st.touchOpacity}|${st.touchLeft}`;
+    if (sig !== this._sig) {   // phone control options from Settings → Controls
+      this._sig = sig; const r = this.root;
+      r.style.setProperty('--tk', String(st.touchScale ?? 1)); r.style.setProperty('--to', String(st.touchOpacity ?? 1));
+      r.classList.toggle('lefty', !!st.touchLeft);
+    }
     if (!show && (this.stick.id !== null || this.look.id !== null)) { this.stick.id = this.look.id = this.fireLook.id = null; this.stickEl.style.display = 'none'; this.input.touchMove.x = this.input.touchMove.y = 0; }
   }
 }
