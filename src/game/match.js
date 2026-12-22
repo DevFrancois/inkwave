@@ -107,7 +107,7 @@ export class Match {
     this.stateT += dt;
     switch (this.state) {
       case 'intro':
-        if (this.stateT > 4.2) this.setState('playing');
+        if (this.stateT > 4.2) { this.setState('playing'); if (!this.attract && G.level.layout?.slideStart) for (const a of this.actors) a.launchT = 0.8; }
         break;
       case 'playing': {
         this.time -= dt;

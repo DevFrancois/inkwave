@@ -156,6 +156,7 @@ export class Actor {
     const p = _v.set(pad.x + Math.cos(a) * 1.1, pad.y + 4.5, pad.z + Math.sin(a) * 1.1);
     const yaw = this.team === 0 ? 0 : Math.PI;
     this.spawnAt(p, yaw);
+    if (G.level.layout?.slideStart) this.launchT = 0.8;
     this.grounded = false;
     this.vel.set(0, -4, 0);
     this.character.trigger('spawn');
@@ -372,6 +373,23 @@ export class Actor {
     const P = PLAYER;
     // while a dodge roll runs, the weapon runner owns horizontal velocity; in the post-roll lock you're a planted turret
     if (this.weaponRunner.dodgeVel?.(this.vel)) return;
+    // slide start: the squad leaves its tower on its own, then the team slide carries everyone down
+    if (this.launchT > 0 && this.grounded) {
+      this.launchT -= dt;
+      const pad = G.level.spawnPads[this.team], dl = Math.hypot(pad.x, pad.z) || 1;
+      this.vel.x = (-pad.x / dl) * 9; this.vel.z = (-pad.z / dl) * 9;
+      return;
+    }
+    const gb = this.grounded && this.ground.hit && this.ground.block >= 0 ? G.level.blocks[this.ground.block] : null;
+    if (gb && gb.slide && this.groundN.y < 0.995) {
+      const n = this.groundN, hl = Math.hypot(n.x, n.z) || 1, hx = n.x / hl, hz = n.z / hl;
+      const m0 = this.intent.move, lat = m0.x * -hz + m0.z * hx;
+      this.vel.x += hx * 15 * dt + -hz * lat * 7 * dt; this.vel.z += hz * 15 * dt + hx * lat * 7 * dt;
+      const al = this.vel.x * -hz + this.vel.z * hx;
+      this.vel.x -= -hz * al * 2.5 * dt; this.vel.z -= hx * al * 2.5 * dt;
+      const sv = Math.hypot(this.vel.x, this.vel.z); if (sv > 15) { this.vel.x *= 15 / sv; this.vel.z *= 15 / sv; }
+      return;
+    }
     const mv = this.grounded && this.weaponRunner.lockT > 0 ? _ZERO_MOVE : this.intent.move;
     const mh = Math.hypot(mv.x, mv.z);
     const mag = Math.min(1, mh);

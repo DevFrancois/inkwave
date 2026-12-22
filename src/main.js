@@ -107,7 +107,7 @@ class Game {
 
     // world
     // (old ?map=sunset links = Tidewater at dusk)
-    const pm = params.get('map') === 'sunset' ? 'tidewater' : params.get('map');
+    const pm = params.get('map') === 'sunset' ? 'cartagena' : params.get('map');
     const map = MAPS.find((m) => m.id === pm) || MAPS[0];
     this.time = params.get('time') === 'dusk' || params.get('map') === 'sunset' ? 'dusk' : (this.settings.timeOfDay === 'dusk' ? 'dusk' : 'day');
     this.theme = mapTheme(map, this.time);
@@ -538,7 +538,7 @@ class Game {
 
   async startMatch(o = {}) {
     const opts = {
-      mapId: o.mapId === 'sunset' ? 'tidewater' : (o.mapId || this.mapDef.id),
+      mapId: o.mapId === 'sunset' ? 'cartagena' : (o.mapId || this.mapDef.id),
       time: o.mapId === 'sunset' ? 'dusk' : (o.time || this.time || 'day'),
       difficulty: o.difficulty || this.settings.difficulty,
       duration: o.duration || this.settings.matchLength || MATCH.defaultDuration,
@@ -571,12 +571,27 @@ class Game {
       autopilot: params.has('autopilot'), style: this.profile.style || null,
     }));
     m.setup();
+    this._paintSlides();
     this.minimap.setViewerTeam(0);
     G.mode = 'match';
     this.hud?.setVisible(false);
     this.hudPrompt = null; this._hintT = 0; this._hints = {};
     m.start();
     this._fade(0, 500);
+  }
+
+  // team slides start the round in their team's ink
+  _paintSlides() {
+    const L = G.level; if (!L || !G.paint) return;
+    for (const b of L.blocks) {
+      if (!b.slide) continue;
+      const team = b.center.z < 0 ? 0 : 1;
+      for (let k = 0; k <= 9; k++) for (const lat of [-1.9, 0, 1.9]) {
+        const t = -b.half.z + (2 * b.half.z * k) / 9;
+        const pt = b.center.clone().addScaledVector(b.axes[2], t).addScaledVector(b.axes[0], lat).addScaledVector(b.axes[1], b.half.y + 0.02);
+        try { G.paint.splat(pt, 1.9, team, {}); } catch (e) { /* paint is optional */ }
+      }
+    }
   }
 
   _intro() {

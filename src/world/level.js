@@ -43,6 +43,7 @@ export class Level {
       tag: d.tag || null,
       mural: d.mural || null,
       noPaint: d.noPaint || null,
+      slide: !!d.slide,            // team water slide: riders accelerate downhill
       grate: !!d.grate,            // walkable for kids, squids + ink + shots pass through, never inkable
       hidden: !!d.hidden,          // collision-only (prop colliders)
       bevel: d.bevel,

@@ -292,7 +292,8 @@ const G_ = { cobble: '#d8b98a', wall: '#e8d2a6', wallTop: '#cfae78', yellow: '#f
 export const CARTAGENA = {
   id: 'cartagena',
   bounds: { minX: -25, maxX: 25, minZ: -44, maxZ: 44 },
-  spawnPads: [[0, 2.2, -39.2], [0, 2.2, 39.2]],
+  spawnPads: [[0, 4.2, -39.4], [0, 4.2, 39.4]],
+  slideStart: true,
   spawnBarrier: 4.2,
   single: [
     // cobbled city floor
@@ -313,12 +314,12 @@ export const CARTAGENA = {
   ],
   half: [
     // ---- Alpha spawn deck
-    B(-9, 9, 0, 2.2, -43.4, -35, { color: G_.spawn, pattern: PATTERN.spawn }),
-    B(-25, 25, 0, 3.6, -44, -43.4, { color: G_.pink, pattern: PATTERN.plain, mural: [{ n: [0, 0, 1], id: 0 }] }),
-    R([-16, 0, -39.2], [-9, 2.2, -39.2], 4.2, { color: G_.stone, pattern: PATTERN.stonestep }),
-    R([16, 0, -39.2], [9, 2.2, -39.2], 4.2, { color: G_.stone, pattern: PATTERN.stonestep }),
-    B(-9, -6.2, 2.2, 3.0, -35.6, -35, { color: G_.cream, pattern: PATTERN.plain }),
-    B(6.2, 9, 2.2, 3.0, -35.6, -35, { color: G_.cream, pattern: PATTERN.plain }),
+    B(-9, 9, 0, 4.2, -43.4, -35, { color: G_.spawn, pattern: PATTERN.spawn }),
+    // team slide: the squad starts on the tower and rides this slide down into the plaza
+    R([0, 0, -21], [0, 4.2, -35], 6.4, { color: '#eaf6ff', pattern: PATTERN.gelcoat, slide: true }),
+    B(-25, 25, 0, 6.0, -44, -43.4, { color: G_.pink, pattern: PATTERN.plain, mural: [{ n: [0, 0, 1], id: 0 }] }),
+    B(-9, -3.4, 4.2, 5.0, -35.6, -35, { color: G_.cream, pattern: PATTERN.plain }),
+    B(3.4, 9, 4.2, 5.0, -35.6, -35, { color: G_.cream, pattern: PATTERN.plain }),
 
     // ---- balcony house (right): flat roof terrace = second floor, stair up from the plaza
     B(11, 22, 0, 3.0, -31, -21, { color: G_.orange, pattern: PATTERN.render, mural: [{ n: [-1, 0, 0], id: 2 }] }),
@@ -335,16 +336,16 @@ export const CARTAGENA = {
     B(-4, -1.2, 0, 0.95, -19, -18.2, { color: G_.wall, pattern: PATTERN.concrete }),
     B(1.2, 4, 0, 0.95, -13, -12.2, { color: G_.wall, pattern: PATTERN.concrete }),
     // fountain plaza: round-ish planter block in the middle of Alpha's half
-    B(-3, 3, 0, 0.9, -27, -23, { color: G_.planter, pattern: PATTERN.planter, tag: 'planter' }),
+    B(-9, -4.5, 0, 0.9, -21.5, -17.5, { color: G_.planter, pattern: PATTERN.planter, tag: 'planter' }),
     B(-12, -9, 0, 1.4, -30, -27, { color: G_.yellow, pattern: PATTERN.render }),
     // vendor carts (cover)
     B(-8, -6, 0, 1.1, -8, -5, { color: G_.pink, pattern: PATTERN.render }),
     B(3, 6, 0, 1.1, -7, -4.4, { color: G_.blue, pattern: PATTERN.render }),
   ],
   decor: {
-    lamps: [[-23.8, -30], [23.8, -22], [-23.8, -8], [23.8, -8], [-8, -34.5], [8, -34.5]],
+    lamps: [[-23.8, -30], [23.8, -22], [-23.8, -8], [23.8, -8], [-8.4, -42], [8.4, -42]],
     palms: [[-7, -22], [8, -18], [-20, -28], [18, -9], [-13, -4.5]],
-    flags: [[-8.2, 2.2, -42.6], [8.2, 2.2, -42.6]],
+    flags: [[-8.2, 4.2, -42.6], [8.2, 4.2, -42.6]],
   },
 };
 
@@ -356,7 +357,8 @@ const W_ = { sand: '#f0d9a5', rock: '#6f6a78', rock2: '#85808f', lava: '#ff6a2a'
 export const PARQUE = {
   id: 'parque',
   bounds: { minX: -25, maxX: 25, minZ: -44, maxZ: 44 },
-  spawnPads: [[0, 2.2, -39.2], [0, 2.2, 39.2]],
+  spawnPads: [[0, 3.6, -39.4], [0, 3.6, 39.4]],
+  slideStart: true,
   spawnBarrier: 4.2,
   single: [
     // beach strips (lagoon = open water between them) and the central causeway
@@ -376,12 +378,14 @@ export const PARQUE = {
   ],
   half: [
     // spawn pier at the beach end
-    B(-9, 9, -1.2, 2.2, -43.4, -35, { color: W_.spawn, pattern: PATTERN.spawn }),
+    B(-9, 9, -1.2, 3.6, -43.4, -35, { color: W_.spawn, pattern: PATTERN.spawn }),
+    // team slide from the start tower down onto the causeway
+    R([0, 0, -25.5], [0, 3.6, -35], 6.4, { color: '#eaf6ff', pattern: PATTERN.gelcoat, slide: true }),
     B(-25, 25, 0, 3.6, -44, -43.4, { color: W_.teal, pattern: PATTERN.plain, mural: [{ n: [0, 0, 1], id: 0 }] }),
-    R([-16, 0, -39.2], [-9, 2.2, -39.2], 4.2, { color: W_.rock2, pattern: PATTERN.stonestep }),
-    R([16, 0, -39.2], [9, 2.2, -39.2], 4.2, { color: W_.rock2, pattern: PATTERN.stonestep }),
-    B(-9, -6.2, 2.2, 3.0, -35.6, -35, { color: W_.cream, pattern: PATTERN.plain }),
-    B(6.2, 9, 2.2, 3.0, -35.6, -35, { color: W_.cream, pattern: PATTERN.plain }),
+    R([-16, 0, -39.2], [-9, 3.6, -39.2], 4.2, { color: W_.rock2, pattern: PATTERN.stonestep }),
+    R([16, 0, -39.2], [9, 3.6, -39.2], 4.2, { color: W_.rock2, pattern: PATTERN.stonestep }),
+    B(-9, -3.4, 3.6, 4.4, -35.6, -35, { color: W_.cream, pattern: PATTERN.plain }),
+    B(3.4, 9, 3.6, 4.4, -35.6, -35, { color: W_.cream, pattern: PATTERN.plain }),
     // stairs up the volcano base tier from the causeway
     R([0, 0, -16], [0, 2.2, -8], 3.4, { color: W_.rock2, pattern: PATTERN.stonestep }),
     // beach slide tower (4.4 m) + its stair + HIGH bridge to the volcano middle tier
@@ -401,7 +405,7 @@ export const PARQUE = {
   decor: {
     lamps: [[-24, -30], [24, -30], [-24, -8], [24, -8], [-8, -34.5], [8, -34.5]],
     palms: [[-20, -36], [21, -38], [-22, -26], [20, -20], [-20, -4], [22, 5], [2.4, -25]],
-    flags: [[-8.2, 2.2, -42.6], [8.2, 2.2, -42.6]],
+    flags: [[-8.2, 3.6, -42.6], [8.2, 3.6, -42.6]],
   },
 };
 

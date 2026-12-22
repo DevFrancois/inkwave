@@ -246,9 +246,6 @@ export const DIFFICULTY = {
 export const TIMES = ['day', 'dusk'];
 export const mapTheme = (map, time = 'day') => (map && map.times && map.times[time]) || (map && map.theme) || 'day';
 export const MAPS = [
-  { id: 'tidewater', name: 'Sunset Plaza', blurb: 'A sun-bleached harbor plaza on the edge of the sea.', theme: 'day', times: { day: 'day', dusk: 'sunset' } },
-  { id: 'kelpline', name: 'Downtown Docks', blurb: 'Container yard with grate catwalks, a sunken trench and a steel gantry deck.', theme: 'day', times: { day: 'day', dusk: 'sunset' } },
-  { id: 'halyard', name: 'Sunset Beach Marina', blurb: 'Floating docks, a tug on blocks and a car ferry moored across the middle. Mind the water.', theme: 'golden', times: { day: 'golden', dusk: 'sunset' } },
   { id: 'cartagena', name: 'Cartagena Amurallada', blurb: 'Colombia: ciudad colonial con muralla, Torre del Reloj, túneles y terrazas en segundo piso.', theme: 'day', times: { day: 'day', dusk: 'sunset' } },
   { id: 'parque', name: 'Parque Acuático', blurb: 'Volcán con toboganes de lava en una laguna, torres de playa y puente alto. Cuidado con el agua.', theme: 'day', times: { day: 'day', dusk: 'sunset' } },
 ];
