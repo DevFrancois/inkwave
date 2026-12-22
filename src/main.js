@@ -424,7 +424,16 @@ class Game {
       if (attacker?.isLocal) {
         G.audio?.play('splat_enemy', { volume: 0.9 });
         this.hud?.feed({ text: `You splatted ${victim.name}!`, color: G.teamHex[local.team], kind: 'kill' });
+        // kill reward: streak, partial heal and a short speed surge ("Chorro"); each kill in a row lengthens the surge
+        local.streak = (local.streak || 0) + 1;
+        local.hp = Math.min(PLAYER.hp, local.hp + PLAYER.hp * 0.35);
+        local.killBoostT = Math.min(6, 2.5 + (local.streak - 1) * 0.75);
+        G.hitStop = Math.max(G.hitStop || 0, 0.07);
+        this.rig.addShake?.(0.12);
+        const names = ['', '', 'DOBLE!', 'TRIPLE!', 'RACHA x4!', 'IMPARABLE x5!'];
+        this.hud?.banner('custom', local.streak >= 2 ? (names[Math.min(local.streak, 5)] || 'IMPARABLE') + '  +CHORRO' : '+CHORRO');
       } else if (victim.isLocal) {
+        victim.streak = 0; victim.killBoostT = 0;
         G.audio?.play('splatted_self');
         G.audio?.duck?.(0.45, 2.2);
         const by = attacker ? attacker.name : cause === 'water' ? 'the sea' : 'enemy ink';
