@@ -38,10 +38,25 @@ export function buildAutoSkinned(kid, rest, opts = {}) {
   const src = kid.geo, n = src.attributes.position.count;
   const H = opts.height ?? 1.3, srcH = opts.srcHeight ?? 1.9, s = H / srcH, cx = opts.cx ?? 0, cz = opts.cz ?? 0;
   const geo = new THREE.BufferGeometry();
-  const P = new Float32Array(n * 3), sp = src.attributes.position.array;
+  const P = new Float32Array(n * 3), sp = new Float32Array(src.attributes.position.array), N = new Float32Array(src.attributes.normal.array);
+  // T-pose source: swing the arms down about the shoulders (soft blend over the shoulder) so the mesh matches the rig's rest pose
+  const tp = opts.tpose;
+  if (tp) {
+    const ang = (tp.angle ?? 78) * Math.PI / 180, px = tp.pivotX ?? 0.28, py = tp.pivotY ?? 1.3, x0 = tp.x0 ?? 0.24, x1 = tp.x1 ?? 0.4, ymin = tp.ymin ?? 1.05;
+    const sm = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
+    for (let i = 0; i < n; i++) {
+      const x = sp[3 * i], y = sp[3 * i + 1], sg = x < 0 ? -1 : 1, ax = Math.abs(x);
+      const w = y > ymin ? sm((ax - x0) / (x1 - x0)) : 0;
+      if (w <= 0) continue;
+      const a = ang * w, c = Math.cos(a), sn = Math.sin(a), dx = ax - px, dy = y - py;
+      sp[3 * i] = sg * (px + dx * c + dy * sn); sp[3 * i + 1] = py - dx * sn + dy * c;
+      const nx = N[3 * i] * sg, ny = N[3 * i + 1];
+      N[3 * i] = sg * (nx * c + ny * sn); N[3 * i + 1] = -nx * sn + ny * c;
+    }
+  }
   for (let i = 0; i < n; i++) { P[3 * i] = (sp[3 * i] - cx) * s; P[3 * i + 1] = sp[3 * i + 1] * s; P[3 * i + 2] = (sp[3 * i + 2] - cz) * s; }
   geo.setAttribute('position', new THREE.BufferAttribute(P, 3));
-  geo.setAttribute('normal', src.attributes.normal.clone());
+  geo.setAttribute('normal', new THREE.BufferAttribute(N, 3));
   geo.setAttribute('uv', src.attributes.uv.clone());
   geo.setIndex(src.index.clone());
   const segs = segments(rest), SI = new Uint16Array(n * 4), SW = new Float32Array(n * 4);
