@@ -846,25 +846,76 @@ export class Character {
     }
   }
 
-  /** Water-tank backpack for the rigged kids: clear shell, a water column that follows the ink level, straps, cap and hose nozzle. */
+  /** Water-tank backpack for the rigged kids (hard-surface 3D): glass barrel + water column, dark end caps with bolts, knurled collars with team O-rings, side rails, valve + knob + nozzle, back gauge, padded frame and straps. */
   _buildRigTank() {
     if (this._rigTank) return;
+    const V2 = THREE.Vector2, TAU = Math.PI * 2, S = 1.25;
     const g = new THREE.Group(); g.name = 'water_tank';
-    const shell = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.22, 6, 18), new THREE.MeshPhysicalMaterial({ color: 0xbfeaff, roughness: 0.08, metalness: 0, transparent: true, opacity: 0.38, depthWrite: false, clearcoat: 1 }));
-    shell.scale.set(1, 1, 0.72); g.add(shell);
-    const wm = new THREE.MeshStandardMaterial({ color: 0x2cc4ff, emissive: 0x1692d6, emissiveIntensity: 0.7, roughness: 0.2, transparent: true, opacity: 0.88 });
-    const water = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.072, 0.3, 18), wm); water.scale.z = 0.72; g.add(water);
-    const dark = new THREE.MeshStandardMaterial({ color: 0x14243a, roughness: 0.55, metalness: 0.2 });
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 0.04, 14), dark); cap.position.y = 0.19; g.add(cap);
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.03, 18), dark); base.position.y = -0.18; base.scale.z = 0.72; g.add(base);
-    const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.07, 10), dark); nozzle.position.set(0.075, -0.13, 0.02); nozzle.rotation.z = Math.PI / 2; g.add(nozzle);
-    const strapG = new THREE.BoxGeometry(0.035, 0.3, 0.012);
-    for (const sx of [-1, 1]) {
-      const st = new THREE.Mesh(strapG, dark); st.position.set(sx * 0.07, 0.03, 0.085); st.rotation.x = -0.12; g.add(st);
+    const k = new THREE.Group(); k.scale.setScalar(S); g.add(k);
+    const lathe = (pts, seg = 40) => new THREE.LatheGeometry(pts.map(([r, y]) => new V2(r, y)), seg);
+    const M = (o) => new THREE.MeshStandardMaterial(o);
+    const dark = M({ color: 0x141b27, roughness: 0.42, metalness: 0.55 });
+    const metal = M({ color: 0xb9c4d2, roughness: 0.28, metalness: 0.95 });
+    const team = M({ color: 0x1e8bff, roughness: 0.35, metalness: 0.1, emissive: 0x0a3a8a, emissiveIntensity: 0.5 });
+    const rubber = M({ color: 0x0c1016, roughness: 0.8 });
+    const add = (geo, mat, f) => { const m = new THREE.Mesh(geo, mat); if (f) f(m); k.add(m); return m; };
+    // glass barrel (double-sided, clear) — inner water is added below, outside the scaled group so the ink level can drive it
+    const glassM = new THREE.MeshPhysicalMaterial({ color: 0xcdeeff, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.3, depthWrite: false, clearcoat: 1, clearcoatRoughness: 0.03, side: THREE.DoubleSide });
+    add(lathe([[0, -0.098], [0.046, -0.098], [0.0632, -0.092], [0.0676, -0.078], [0.0686, -0.04], [0.0689, 0], [0.0686, 0.04], [0.0676, 0.078], [0.0632, 0.092], [0.046, 0.098], [0, 0.098]], 44), glassM, (m) => { m.renderOrder = 3; });
+    // end caps: chamfered dark body with a groove
+    const cap = [[0, -0.1292], [0.048, -0.1292], [0.0612, -0.1286], [0.0664, -0.127], [0.0692, -0.1238], [0.0699, -0.1198], [0.0699, -0.114], [0.0688, -0.1128], [0.0688, -0.1112], [0.0699, -0.11], [0.0699, -0.1072], [0.072, -0.1068], [0, -0.1068]];
+    add(lathe(cap, 44), dark);
+    const capT = cap.map(([r, y]) => [r, -y]).reverse(); capT.splice(capT.length - 1, 0, [0.034, 0.1294], [0.0286, 0.1312]); capT[capT.length - 1] = [0, 0.1312];
+    add(lathe(capT, 44), dark);
+    // knurled metal collars (ridged by a canvas bump)
+    const kc = document.createElement('canvas'); kc.width = 256; kc.height = 16; const kx = kc.getContext('2d');
+    kx.fillStyle = '#777'; kx.fillRect(0, 0, 256, 16); kx.fillStyle = '#eee'; for (let i = 0; i < 256; i += 8) kx.fillRect(i, 0, 4, 16);
+    const kt = new THREE.CanvasTexture(kc); kt.wrapS = kt.wrapT = THREE.RepeatWrapping; kt.repeat.set(3, 1);
+    const knurl = M({ color: 0xc4cedb, roughness: 0.3, metalness: 0.95, bumpMap: kt, bumpScale: 1.2 });
+    const collar = [[0.0662, -0.1078], [0.0774, -0.1078], [0.0788, -0.1066], [0.0792, -0.1048], [0.0792, -0.0894], [0.0787, -0.0876], [0.077, -0.0862], [0.0688, -0.0862]];
+    add(lathe(collar, 44), knurl); add(lathe(collar.map(([r, y]) => [r, -y]).reverse(), 44), knurl);
+    for (const y of [-0.0852, 0.0852]) add(new THREE.TorusGeometry(0.0689, 0.0026, 8, 44), team, (m) => { m.rotation.x = Math.PI / 2; m.position.y = y; });
+    // socket bolts on both caps
+    const boltG = new THREE.CylinderGeometry(0.0036, 0.0036, 0.002, 6);
+    for (const sy of [1, -1]) for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + Math.PI / 6; add(boltG, metal, (m) => m.position.set(Math.sin(a) * 0.052, sy * 0.1302, Math.cos(a) * 0.052)); }
+    // side rails with two lightening slots, bolted into the caps
+    const railG = new THREE.BoxGeometry(0.0128, 0.2, 0.0224); const slotG = new THREE.BoxGeometry(0.0134, 0.052, 0.012);
+    const rbG = new THREE.CylinderGeometry(0.0047, 0.0047, 0.003, 8);
+    for (const sx of [1, -1]) {
+      add(railG, dark, (m) => m.position.set(0.0748 * sx, 0, 0));
+      for (const y of [-0.042, 0.042]) add(slotG, rubber, (m) => m.position.set(0.0748 * sx, y, 0));
+      for (const y of [-0.0915, 0.0915]) add(rbG, metal, (m) => { m.rotation.z = Math.PI / 2; m.position.set(0.0815 * sx, y, 0); });
     }
-    for (const m of g.children) { m.castShadow = true; m.frustumCulled = false; }
+    // valve block, knurled team knob and quick-connect nozzle
+    add(lathe([[0, 0.1308], [0.0118, 0.1308], [0.0118, 0.1352], [0.0102, 0.1368], [0.0068, 0.1372], [0.0068, 0.1426], [0, 0.1426]], 20), metal);
+    add(lathe([[0, 0.1418], [0.0162, 0.1418], [0.0186, 0.1448], [0.0188, 0.1512], [0.0168, 0.1552], [0.0118, 0.1572], [0, 0.1574]], 24), team);
+    add(new THREE.CylinderGeometry(0.0042, 0.0042, 0.024, 12), metal, (m) => { m.position.set(0.024, 0.128, 0.022); m.rotation.set(0.6, 0, -0.75); });
+    // pressure gauge on the back of the upper cap
+    const gc = document.createElement('canvas'); gc.width = gc.height = 128; const gx = gc.getContext('2d');
+    gx.fillStyle = '#f4f6f8'; gx.beginPath(); gx.arc(64, 64, 62, 0, TAU); gx.fill();
+    gx.strokeStyle = '#1b2230'; gx.lineWidth = 4; for (let i = 0; i <= 10; i++) { const a = Math.PI * 0.8 + (i / 10) * Math.PI * 1.4; gx.beginPath(); gx.moveTo(64 + Math.cos(a) * 46, 64 + Math.sin(a) * 46); gx.lineTo(64 + Math.cos(a) * 58, 64 + Math.sin(a) * 58); gx.stroke(); }
+    gx.strokeStyle = '#e32b1f'; gx.lineWidth = 7; gx.beginPath(); gx.moveTo(64, 64); gx.lineTo(64 + Math.cos(5.6) * 44, 64 + Math.sin(5.6) * 44); gx.stroke();
+    const gt = new THREE.CanvasTexture(gc); gt.colorSpace = THREE.SRGBColorSpace;
+    const gauge = new THREE.Group(); gauge.position.set(0, 0.113, -0.056); gauge.rotation.x = -Math.PI / 2 - 0.9; k.add(gauge);
+    const gb = new THREE.Mesh(new THREE.CylinderGeometry(0.0148, 0.0142, 0.012, 24), dark); gb.rotation.x = Math.PI / 2; gauge.add(gb);
+    const gf = new THREE.Mesh(new THREE.CircleGeometry(0.0118, 24), new THREE.MeshStandardMaterial({ map: gt, roughness: 0.4 })); gf.position.z = 0.0063; gauge.add(gf);
+    const gr = new THREE.Mesh(new THREE.TorusGeometry(0.0128, 0.0021, 6, 24), metal); gr.position.z = 0.0058; gauge.add(gr);
+    gauge.rotation.set(-1.0, Math.PI, 0);
+    // moulded back frame + padded mesh cushion (faces the kid's back, +Z)
+    const mc = document.createElement('canvas'); mc.width = mc.height = 64; const mx = mc.getContext('2d');
+    mx.fillStyle = '#20262f'; mx.fillRect(0, 0, 64, 64); mx.fillStyle = '#3a4350'; for (let y = 0; y < 64; y += 8) for (let x = (y / 8) % 2 ? 4 : 0; x < 64; x += 8) { mx.beginPath(); mx.arc(x + 2, y + 2, 2.2, 0, TAU); mx.fill(); }
+    const mt = new THREE.CanvasTexture(mc); mt.wrapS = mt.wrapT = THREE.RepeatWrapping; mt.repeat.set(3, 4); mt.colorSpace = THREE.SRGBColorSpace;
+    add(new THREE.BoxGeometry(0.148, 0.202, 0.0156), M({ color: 0x9fa4ad, roughness: 0.55, metalness: 0.2 }), (m) => m.position.set(0, 0, 0.0545));
+    add(new THREE.BoxGeometry(0.132, 0.184, 0.0136), M({ map: mt, roughness: 0.9 }), (m) => m.position.set(0, 0, 0.069));
+    // ink / water column (outside the scaled group so the existing ink-level animation can scale it in y)
+    const wm = M({ color: 0x2cc4ff, emissive: 0x1692d6, emissiveIntensity: 0.75, roughness: 0.15, transparent: true, opacity: 0.9 });
+    const base = 0.232, water = new THREE.Mesh(new THREE.CylinderGeometry(0.0765, 0.0765, base, 32), wm); water.castShadow = false; g.add(water);
+    // shoulder straps
+    const strapG = new THREE.BoxGeometry(0.036, 0.3, 0.012);
+    for (const sx of [-1, 1]) { const st = new THREE.Mesh(strapG, rubber); st.position.set(sx * 0.07, 0.03, 0.118); st.rotation.x = -0.12; g.add(st); }
+    g.traverse((m) => { if (m.isMesh) { if (m.material !== glassM && m !== water) m.castShadow = true; m.frustumCulled = false; } });
     g.position.set(0, 0.07, -0.135);
-    this.bones.chest.add(g); this._rigTank = { g, water, base: 0.3 };
+    this.bones.chest.add(g); this._rigTank = { g, water, base };
     this.glbParts.push(g);
   }
 
@@ -2902,7 +2953,7 @@ export class Character {
 
   _applyJiggle(P, dt) {
     const xb = this.xb, sp = this.sp;
-    if (this._rigTank) { const w = this._rigTank.water, l = Math.max(0.04, this.inkS); w.scale.y = l; w.position.y = -0.15 + 0.15 * l; w.visible = this.inkS > 0.01; }
+    if (this._rigTank) { const w = this._rigTank.water, l = Math.max(0.04, this.inkS), hb = this._rigTank.base; w.scale.y = l; w.position.y = -hb / 2 + hb / 2 * l; w.visible = this.inkS > 0.01; }
     // toes stay flat on the ground while the heel peels up (planted feet; posed feet only when they touch the ground)
     for (let i = 0; i < 2; i++) {
       const toe = i === 0 ? xb.toeL : xb.toeR; if (!toe) continue;
