@@ -112,6 +112,7 @@ export function toonify(sm, pal = { top: 0x2f86ff, bottom: 0xff7a3c, hat: 0xffd2
       'float fr = pow(1.0 - saturate(dot(normalize(vNormal), normalize(vViewPosition))), 2.6); outgoingLight += rimC * smoothstep(0.35, 0.8, fr) * 0.75;\n#include <opaque_fragment>');
   };
   sm.material = m;
+  if (!th) return null;   // low quality: toon colours and rim only, no second (outline) pass
   const om = new THREE.MeshBasicMaterial({ color: 0x0b1030, side: THREE.BackSide });
   om.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\ntransformed += normalize(objectNormal) * ' + th.toFixed(4) + ';'); };
   const o = new THREE.SkinnedMesh(sm.geometry, om); o.name = 'rigged_outline'; return o;

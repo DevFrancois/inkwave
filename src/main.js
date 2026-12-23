@@ -74,6 +74,7 @@ class Game {
     } catch (e) { /* ignore */ }
     // test/QA overrides: ?quality=low|medium|high|ultra and ?fps=1 (frame counter) — not saved
     try { const q = new URLSearchParams(location.search); if (QUALITY[q.get('quality')]) this.settings.quality = q.get('quality'); if (q.get('fps') === '1') this.settings.showFps = true; } catch (e) { /* ignore */ }
+    globalThis.__GFXQ = this.settings.quality;   // read by character.js: outline only from medium up
     this.profile = loadJSON('inkwave.profile', DEFAULT_PROFILE);
     // the plush kids and Nexo are gone: anyone who had one picked goes back to the default kid
     if (!this.profile.style || this.profile.style.glb !== 10 || !/kid-c[38]/.test(this.profile.style.rigged || '')) this.profile.style = { ...DEFAULT_PROFILE.style };
@@ -350,6 +351,7 @@ class Game {
   _setSettings(partial) {
     Object.assign(this.settings, partial);
     saveJSON('inkwave.settings', this.settings);
+    if ('quality' in partial) globalThis.__GFXQ = this.settings.quality;
     if ('quality' in partial || 'shadows' in partial || 'bloom' in partial) this.R?.applySettings(this.settings);
     if ('master' in partial || 'music' in partial || 'sfx' in partial) this._applyAudioVolumes();
     if ('colorblind' in partial && G.mode !== 'match') this._setPalette(this._pickPalette());
