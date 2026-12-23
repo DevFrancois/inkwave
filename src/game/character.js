@@ -35,7 +35,9 @@ import * as STYLE from './character-style.js';
 import { getGlbKid, loadGlbKids, glbKidMaterial, smoothKidMaterial } from './glb-kids.js';
 import { buildCartoonKid, CARTOON_KIDS, PLUSH_KIDS } from './kid-cartoon.js';
 import { loadAutoKid, buildAutoSkinned } from './kid-auto.js';
-import { loadRiggedKid, buildRiggedKid } from './kid-rigged.js';
+import { loadRiggedKid, buildRiggedKid, toonify } from './kid-rigged.js';
+let _toonN = 0;
+const TOON_PALS = [{ top: 0x2f86ff, bottom: 0xff7a3c, hat: 0xffd23c, rim: 0x7fd0ff }, { top: 0x2fd27a, bottom: 0x2b4fd0, hat: 0xfff04a, rim: 0x9dffc0 }, { top: 0xff4fa8, bottom: 0x5a3cc8, hat: 0x3fe0d0, rim: 0xffb0dc }, { top: 0xff7a3c, bottom: 0x1f9aa8, hat: 0xffffff, rim: 0xffc9a0 }, { top: 0xa04cff, bottom: 0xffc83c, hat: 0xff4f6a, rim: 0xd0b0ff }, { top: 0xffd23c, bottom: 0x2f86ff, hat: 0xff4f6a, rim: 0xfff0a0 }];
 import { weaponSkin, loadWeaponSkin } from './weapon-skin.js';
 import { buildFace, headSurface } from './kid-face.js';
 import { buildNico } from './kid-nico.js';
@@ -960,6 +962,7 @@ export class Character {
       const sm = buildRiggedKid(this._autoKid, this.style.fit || {});
       sm.bind(this.skeleton, IDENT); sm.castShadow = true; sm.receiveShadow = true; sm.frustumCulled = false; sm.name = 'rigged_body';
       this.kid.add(sm); this.glbParts = [sm];
+      if (globalThis.__TOON !== false) { const ol = toonify(sm, TOON_PALS[(_toonN++) % TOON_PALS.length]); ol.bind(this.skeleton, IDENT); ol.frustumCulled = false; this.kid.add(ol); this.glbParts.push(ol); }
       if (this._autoKid.face) { const f = buildFace(this._autoKid.face, this.style.face || { type: 'happy', iris: 0x4a2f1e }, headSurface(sm.geometry)); f.position.copy(this.rest.head).negate(); this.bones.head.add(f); this.glbParts.push(f); }
       if (this.skates) { const ox = this.style.skateX ?? 0; this.skates[0].position.x = ox; this.skates[1].position.x = -ox; }
       this._buildRigTank();
