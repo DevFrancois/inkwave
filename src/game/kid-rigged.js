@@ -98,17 +98,17 @@ export function buildRiggedKid(kid, opts = {}) {
 let _ramp = null;
 function ramp() {
   if (_ramp) return _ramp;
-  const d = new Uint8Array([105, 160, 215, 255]); const t = new THREE.DataTexture(d, 4, 1, THREE.RedFormat);
+  const d = new Uint8Array([150, 190, 230, 255]); const t = new THREE.DataTexture(d, 4, 1, THREE.RedFormat);
   t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return (_ramp = t);
 }
 export function toonify(sm, pal = { top: 0x2f86ff, bottom: 0xff7a3c, hat: 0xffd23c, rim: 0x7fd0ff }, th = 0.0065) {
   const rim = pal.rim;
-  const m = new THREE.MeshToonMaterial({ map: sm.material.map, gradientMap: ramp(), side: THREE.DoubleSide, emissive: 0x223355, emissiveMap: sm.material.map, emissiveIntensity: 0.22 });
+  const m = new THREE.MeshToonMaterial({ map: sm.material.map, gradientMap: ramp(), side: THREE.DoubleSide, emissive: 0x223355, emissiveMap: sm.material.map, emissiveIntensity: 0.36 });
   m.onBeforeCompile = (s) => {
     s.uniforms.rimC = { value: new THREE.Color(rim) };
     s.uniforms.cTop = { value: new THREE.Color(pal.top) }; s.uniforms.cBot = { value: new THREE.Color(pal.bottom) }; s.uniforms.cHat = { value: new THREE.Color(pal.hat) };
     s.vertexShader = 'varying float vOY; varying float vOX;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvOY = position.y; vOX = position.x;');
-    s.fragmentShader = 'uniform vec3 rimC, cTop, cBot, cHat; varying float vOY; varying float vOX;\n' + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n{ float lum = dot(diffuseColor.rgb, vec3(0.3,0.59,0.11)); float mk = 1.0 - smoothstep(0.10, 0.26, lum); vec3 t = vOY > 1.33 ? cHat : ((vOY > 0.66 || (abs(vOX) > 0.24)) ? cTop : cBot); diffuseColor.rgb = mix(diffuseColor.rgb, t * (0.75 + lum * 2.5), mk); }').replace('#include <opaque_fragment>',
+    s.fragmentShader = 'uniform vec3 rimC, cTop, cBot, cHat; varying float vOY; varying float vOX;\n' + s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n{ float lum = dot(diffuseColor.rgb, vec3(0.3,0.59,0.11)); float mk = (1.0 - smoothstep(0.10, 0.26, lum)); vec3 c0 = diffuseColor.rgb; bool grn = c0.g > c0.r * 1.12 && c0.g > c0.b * 1.05; vec3 t = vOY > 1.33 ? cHat : (grn ? cBot : cTop); float sh = (vOY < 0.1 && lum > 0.45) ? 1.0 : 0.0; diffuseColor.rgb = mix(diffuseColor.rgb, t * (0.75 + lum * 2.5), mk); diffuseColor.rgb = mix(diffuseColor.rgb, cHat * (0.7 + lum * 0.5), sh * 0.85); }').replace('#include <opaque_fragment>',
       'float fr = pow(1.0 - saturate(dot(normalize(vNormal), normalize(vViewPosition))), 2.6); outgoingLight += rimC * smoothstep(0.35, 0.8, fr) * 0.75;\n#include <opaque_fragment>');
   };
   sm.material = m;
