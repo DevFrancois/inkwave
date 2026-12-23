@@ -11,8 +11,18 @@ function ctex(key, w, h, draw) {
   const g = cv.getContext('2d'); g.lineCap = 'round'; g.lineJoin = 'round'; draw(g, w, h);
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; cache.set(key, t); return t;
 }
+let SURF = null;   // (x, y) → front-most skin z of the head mesh (or null); set by buildFace so planes hug the skin
 function plane(tex, w, h, x, y, z, rz = 0) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  if (SURF) {   // glue to the skin: a subdivided plane whose every vertex sits on the head mesh, so it bends round the cheek
+    const zc = SURF(x, y);
+    if (zc != null) {
+      const g = new THREE.PlaneGeometry(w, h, 10, 5), P = g.attributes.position; let last = zc;
+      for (let i = 0; i < P.count; i++) { const zv = SURF(x + P.getX(i), y + P.getY(i)); if (zv != null) last = zv; P.setZ(i, (zv ?? last) - zc + 0.0025); }
+      g.computeVertexNormals(); m.geometry.dispose(); m.geometry = g;
+      m.position.set(x, y, zc); m.rotation.z = rz; m.renderOrder = 5; return m;
+    }
+  }
   m.position.set(x, y, z); m.rotation.z = rz; m.renderOrder = 5; return m;
 }
 // almond eye path, canvas 256x128, inner corner toward the nose (side: -1 left eye, +1 right eye)
@@ -89,7 +99,8 @@ const glassTex = ctex('glass2', 256, 192, (g) => { g.strokeStyle = '#1b1a22'; g.
 const bridgeTex = ctex('bridge2', 64, 32, (g) => { g.strokeStyle = '#1b1a22'; g.lineWidth = 8; g.beginPath(); g.moveTo(0, 22); g.quadraticCurveTo(32, 2, 64, 22); g.stroke(); });
 
 /** a = anchors from the model json {y,x,z,my,mz,u}; spec = {type, iris, brow, lip, glasses, freckles, blush, tooth}. Group in rig space. */
-export function buildFace(a, spec = {}) {
+export function buildFace(a, spec = {}, surf = null) {
+  SURF = surf;
   const g = new THREE.Group(), u = a.u || 1, t = spec.type || 'happy', iris = spec.iris ?? 0x4a2f1e, bc = spec.brow ?? 0x2a1c16, lip = spec.lip ?? 0xb2605c;
   const EW = 0.05 * u, EH = EW / 2, ez = a.z + 0.016;
   for (const sd of [-1, 1]) {
@@ -103,5 +114,28 @@ export function buildFace(a, spec = {}) {
   if (spec.glasses) g.add(plane(bridgeTex, a.x * 0.5, 0.01, 0, a.y + 0.006, ez + 0.012));
   g.add(plane(noseTex(spec.noseCol ?? 0xa4704c), 0.026 * u, 0.032 * u, 0, a.y - 0.032 * u, a.z + 0.02));
   g.add(plane(mouthTex(t, lip, spec.tooth), 0.07 * u, 0.035 * u, 0, a.my, a.mz + 0.01));
+  SURF = null;
   return g;
+}
+
+/** Front-most skin z over (x, y) for a skinned/plain mesh geometry in rig space (head region only; triangle soup or indexed). */
+export function headSurface(geo, y0 = 1.0, y1 = 1.4) {
+  const P = geo.attributes.position, I = geo.index, tris = [];
+  const nt = I ? I.count / 3 : P.count / 3;
+  for (let t = 0; t < nt; t++) {
+    const i = I ? [I.getX(3 * t), I.getX(3 * t + 1), I.getX(3 * t + 2)] : [3 * t, 3 * t + 1, 3 * t + 2];
+    const v = i.map((k) => [P.getX(k), P.getY(k), P.getZ(k)]);
+    if (v.every((q) => q[1] < y0 || q[1] > y1) || v.every((q) => q[2] < 0.02)) continue;
+    tris.push(v);
+  }
+  return (x, y) => {
+    let best = null;
+    for (const [a, b, c] of tris) {
+      const d = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]); if (Math.abs(d) < 1e-12) continue;
+      const l1 = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (y - c[1])) / d, l2 = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (y - c[1])) / d, l3 = 1 - l1 - l2;
+      if (l1 < 0 || l2 < 0 || l3 < 0) continue;
+      const z = l1 * a[2] + l2 * b[2] + l3 * c[2]; if (best == null || z > best) best = z;
+    }
+    return best;
+  };
 }

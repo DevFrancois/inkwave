@@ -37,7 +37,7 @@ import { buildCartoonKid, CARTOON_KIDS, PLUSH_KIDS } from './kid-cartoon.js';
 import { loadAutoKid, buildAutoSkinned } from './kid-auto.js';
 import { loadRiggedKid, buildRiggedKid } from './kid-rigged.js';
 import { weaponSkin, loadWeaponSkin } from './weapon-skin.js';
-import { buildFace } from './kid-face.js';
+import { buildFace, headSurface } from './kid-face.js';
 import { buildNico } from './kid-nico.js';
 const { SKIN_TONES, OUTFITS, IRIS, HAIR_STYLES, resolveStyle } = STYLE;
 export { SKIN_TONES, OUTFITS, IRIS, HAIR_STYLES };
@@ -960,7 +960,7 @@ export class Character {
       const sm = buildRiggedKid(this._autoKid, this.style.fit || {});
       sm.bind(this.skeleton, IDENT); sm.castShadow = true; sm.receiveShadow = true; sm.frustumCulled = false; sm.name = 'rigged_body';
       this.kid.add(sm); this.glbParts = [sm];
-      if (this._autoKid.face) { const f = buildFace(this._autoKid.face, this.style.face || { type: 'happy', iris: 0x4a2f1e }); f.position.copy(this.rest.head).negate(); this.bones.head.add(f); this.glbParts.push(f); }
+      if (this._autoKid.face) { const f = buildFace(this._autoKid.face, this.style.face || { type: 'happy', iris: 0x4a2f1e }, headSurface(sm.geometry)); f.position.copy(this.rest.head).negate(); this.bones.head.add(f); this.glbParts.push(f); }
       if (this.skates) { const ox = this.style.skateX ?? 0; this.skates[0].position.x = ox; this.skates[1].position.x = -ox; }
       this._buildRigTank();
       return;
