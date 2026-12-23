@@ -91,9 +91,9 @@ const bridgeTex = ctex('bridge2', 64, 32, (g) => { g.strokeStyle = '#1b1a22'; g.
 /** a = anchors from the model json {y,x,z,my,mz,u}; spec = {type, iris, brow, lip, glasses, freckles, blush, tooth}. Group in rig space. */
 export function buildFace(a, spec = {}) {
   const g = new THREE.Group(), u = a.u || 1, t = spec.type || 'happy', iris = spec.iris ?? 0x4a2f1e, bc = spec.brow ?? 0x2a1c16, lip = spec.lip ?? 0xb2605c;
-  const EW = 0.056 * u, EH = EW / 2, ez = a.z + 0.016;
+  const EW = 0.05 * u, EH = EW / 2, ez = a.z + 0.016;
   for (const sd of [-1, 1]) {
-    const x = sd * a.x;
+    const x = sd * a.x * 0.92;
     g.add(plane(eyeTex(t, iris, sd, 0), EW, EH, x, a.y, ez));
     g.add(plane(browTex(t, bc, sd), EW * 1.15, EW * 0.43, x, a.y + EH * 0.95, ez + 0.004));
     if (spec.blush) g.add(plane(blushTex, 0.045 * u, 0.045 * u, x - sd * 0.004, a.y - 0.034 * u, a.z + 0.006));
