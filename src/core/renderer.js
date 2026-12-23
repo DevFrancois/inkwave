@@ -156,7 +156,7 @@ export class Renderer {
 
   // Dynamic resolution (never on ultra): scale the render density between 0.75 and 1 of the quality preset.
   setDynamicScale(s) {
-    s = Math.max(COARSE ? 0.75 : 0.75, Math.min(1, s));
+    s = Math.max(0.875, Math.min(1, s));
     if (Math.abs(s - this.dynScale) < 0.01) return;
     this.dynScale = s;
     const pr = this._pr(this.q) * s;

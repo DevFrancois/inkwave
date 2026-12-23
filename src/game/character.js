@@ -962,7 +962,7 @@ export class Character {
       const sm = buildRiggedKid(this._autoKid, this.style.fit || {});
       sm.bind(this.skeleton, IDENT); sm.castShadow = true; sm.receiveShadow = true; sm.frustumCulled = false; sm.name = 'rigged_body';
       this.kid.add(sm); this.glbParts = [sm];
-      if (globalThis.__TOON !== false) { const ol = toonify(sm, TOON_PALS[(_toonN++) % TOON_PALS.length], globalThis.__GFXQ === 'low' ? 0 : globalThis.__GFXQ === 'medium' ? 0.0075 : 0.0065); if (ol) { ol.bind(this.skeleton, IDENT); ol.frustumCulled = false; this.kid.add(ol); this.glbParts.push(ol); } }
+      if (globalThis.__TOON !== false) { const ol = toonify(sm, (this._toonPal ||= TOON_PALS[(_toonN++) % TOON_PALS.length]), globalThis.__GFXQ === 'low' ? 0 : globalThis.__GFXQ === 'medium' ? 0.0075 : 0.0065); if (ol) { ol.bind(this.skeleton, IDENT); ol.frustumCulled = false; this.kid.add(ol); this.glbParts.push(ol); } }
       if (this._autoKid.face) { const f = buildFace(this._autoKid.face, this.style.face || { type: 'happy', iris: 0x4a2f1e }, headSurface(sm.geometry)); f.position.copy(this.rest.head).negate(); this.bones.head.add(f); this.glbParts.push(f); }
       if (this.skates) { const ox = this.style.skateX ?? 0; this.skates[0].position.x = ox; this.skates[1].position.x = -ox; }
       this._buildRigTank();

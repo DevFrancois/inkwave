@@ -113,7 +113,7 @@ export function toonify(sm, pal = { top: 0x2f86ff, bottom: 0xff7a3c, hat: 0xffd2
   };
   sm.material = m;
   if (!th) return null;   // low quality: toon colours and rim only, no second (outline) pass
-  const om = new THREE.MeshBasicMaterial({ color: 0x0b1030, side: THREE.BackSide });
-  om.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\ntransformed += normalize(objectNormal) * ' + th.toFixed(4) + ';'); };
+  const om = new THREE.MeshBasicMaterial({ color: 0x0b1030, side: THREE.BackSide, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 });
+  om.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\nfloat od = length((modelViewMatrix * vec4(transformed, 1.0)).xyz); transformed += normalize(objectNormal) * ' + th.toFixed(4) + ' * clamp(od * 0.4, 0.9, 3.5) * step(od, 16.0);'); };
   const o = new THREE.SkinnedMesh(sm.geometry, om); o.name = 'rigged_outline'; return o;
 }
