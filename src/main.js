@@ -1276,8 +1276,8 @@ class Game {
     // conditions actually changed, so it re-arms the allowance. Without that, one transient spike (another tab, a
     // thermal moment, a hitch while a shader compiles) pins the game at low resolution for the rest of the session
     // even after the cause is long gone — which is what a player experiences as "the game is stuck looking bad".
-    if (avg > tgt * 1.12 && s > this.R.dynFloor() + 0.01) { this.R.setDynamicScale(s - 0.125); d.fast = 0; d.ups = 0; }
-    else if (avg < tgt * 1.04 && s < 1 && d.ups < 2) { if (++d.fast >= 3) { this.R.setDynamicScale(s + 0.125); d.fast = 0; d.ups++; } }
+    if (avg > tgt * 1.3 && s > this.R.dynFloor() + 0.01) { this.R.setDynamicScale(s - 0.125); d.fast = 0; d.ups = 0; }
+    else if (avg < tgt * 1.1 && s < 1 && d.ups < 4) { if (++d.fast >= 2) { this.R.setDynamicScale(s + 0.125); d.fast = 0; d.ups++; } }
     else d.fast = 0;
   }
 

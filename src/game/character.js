@@ -1362,7 +1362,7 @@ export class Character {
     this.t += dt;
     if (this.toon && G.camera) {
       const c = G.camera.position, p = this.root.position, d = (c.x - p.x) ** 2 + (c.z - p.z) ** 2;
-      this.toon.detail(d < (G.camera.fov < 35 ? 900 : 144));
+      this.toon.detail(d < (G.camera.fov < 35 ? 1600 : 576));
     }
     const tr = this.tr;
     for (let i = 0; i < TN; i++) tr[i] += dt;
