@@ -8,7 +8,6 @@ final class GameViewController: CAPBridgeViewController {
         UIApplication.shared.isIdleTimerDisabled = true      // thumbs on glass still count, but cut-scenes do not
     }
     override var prefersStatusBarHidden: Bool { true }
-    override var prefersHomeIndicatorAutoHidden: Bool { false }
     // first swipe from an edge belongs to the game; the second one to the system
     override var preferredScreenEdgesDeferringSystemGestures: UIRectEdge { .all }
 }
