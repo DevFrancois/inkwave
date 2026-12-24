@@ -37,7 +37,7 @@ function outlineMaterial() {
         iwN = vec4(bindMatrixInverse * (boneMatX * skinWeight.x + boneMatY * skinWeight.y) * bindMatrix * vec4(normal, 0.0)).xyz;
       #endif
       vec3 nn = normalize(normalMatrix * iwN);
-      gl_Position.xy += normalize(nn.xy + 1e-5) * 0.005 * vec2(projectionMatrix[0][0], projectionMatrix[1][1]);`);
+      gl_Position.xy += normalize(nn.xy + 1e-5) * 0.008 * vec2(projectionMatrix[0][0], projectionMatrix[1][1]);`);
   };
   m.customProgramCacheKey = () => 'toon-outline';
   return (_outline = m);
@@ -99,127 +99,59 @@ function build(t, rest) {
   };
   const R = (n) => rest[n].clone();
 
-  // ---- torso
-  put(place(cyl(0.098, 0.108, 0.13, 24), V(0, 0.648, 0), [1, 1, 0.78]), t.pants, 'hips');
-  put(place(tor(0.098, 0.013), V(0, 0.705, 0), [1, 0.8, 1], [Math.PI / 2, 0, 0]), t.trim, 'hips');
-  if (t.skirt) put(place(cyl(0.1, 0.165, 0.14, 24), V(0, 0.625, 0), [1, 1, 0.82]), t.pants, 'hips');
-  put(place(cyl(0.096, 0.094, 0.18, 24), V(0, 0.775, 0), [1, 1, 0.78]), '#ffffff', 'spine', 'team');
-  put(place(cyl(0.092, 0.098, 0.13, 24), V(0, 0.9, -0.004), [1, 1, 0.8]), '#ffffff', 'chest', 'team');
-  put(place(sph(0.092, 24, 14), V(0, 0.962, -0.006), [1.3, 0.55, 0.82]), '#ffffff', 'chest', 'team');
-  put(place(tor(0.05, 0.015), V(0, 1.005, -0.004), [1, 1, 1], [Math.PI / 2.1, 0, 0]), t.trim, 'chest');
-  put(place(tor(0.098, 0.012), V(0, 0.885, -0.004), [1, 0.82, 1], [Math.PI / 2, 0, 0]), t.trim, 'chest');
-  for (const s of [-1, 1]) put(place(new THREE.BoxGeometry(0.022, 0.19, 0.014), V(s * 0.05, 0.905, 0.076), [1, 1, 1], [-0.06, 0, s * 0.06]), '#17304f', 'chest');
-  put(place(cyl(0.036, 0.042, 0.11), V(0, 1.03, -0.006)), t.skin, 'neck');
-
-  // ---- arms
+  // ---- doodle folk: 0 Frijol (bean) · 1 Fideo (noodle) · 2 Gordi (round, duck float)
+  const kind = TOONS.indexOf(t) % 3, INK = '#101a33';
+  const lathe = (pts, dz = 0.86) => { const g = new THREE.LatheGeometry(new THREE.SplineCurve(pts.map(([x, y]) => new THREE.Vector2(x, y))).getPoints(48), 36); g.scale(1, 1, dz); g.computeVertexNormals(); return g; };
+  const ball = (r, color, bone, x, y, z, sc, bucket) => put(place(sph(r, 20, 14), V(x, y, z), sc), color, bone, bucket);
+  const prof = [
+    [[0, 0.5], [0.15, 0.53], [0.235, 0.66], [0.25, 0.82], [0.225, 1.02], [0.215, 1.2], [0.22, 1.33], [0.19, 1.45], [0.11, 1.53], [0, 1.555]],
+    [[0, 0.5], [0.12, 0.52], [0.168, 0.64], [0.16, 0.9], [0.162, 1.15], [0.168, 1.34], [0.15, 1.46], [0.09, 1.53], [0, 1.55]],
+    [[0, 0.5], [0.18, 0.53], [0.29, 0.66], [0.325, 0.88], [0.29, 1.14], [0.235, 1.33], [0.14, 1.43], [0, 1.46]],
+  ][kind];
+  const rAt = (y) => { for (let i = 1; i < prof.length; i++) if (y <= prof[i][1]) { const [r0, y0] = prof[i - 1], [r1, y1] = prof[i]; return r0 + (r1 - r0) * (y - y0) / (y1 - y0); } return 0.05; };
+  put(lathe(prof), t.skin, 'chest');
+  // shorts / shirt in the team colour, hugging the body
+  const top = [0.82, 0.95, 0.74][kind];
+  const sh = [[0, 0.488], ...[0.53, 0.66, (0.66 + top) / 2, top].map((y) => [rAt(y) + 0.014, y])];
+  put(lathe(sh), '#ffffff', 'chest', 'team');
+  put(place(tor(rAt(top) + 0.014, 0.012), V(0, top, 0), [1, 0.86, 1], [Math.PI / 2, 0, 0]), INK, 'chest');
+  // face, painted with solid shapes so it reads from far away
+  const zf = (x, y) => Math.sqrt(Math.max(0.0004, rAt(y) ** 2 - x * x)) * 0.86;
+  const eye = (x, y, r) => { const z = zf(x, y) + 0.004; ball(r * 1.16, INK, 'chest', x, y, z - 0.014, [1, 1.08, 0.42]); ball(r, '#ffffff', 'chest', x, y, z, [1, 1.08, 0.46]); ball(r * 0.42, INK, 'chest', x + 0.008, y - 0.006, z + r * 0.45, [1, 1, 0.4]); ball(r * 0.13, '#ffffff', 'chest', x + 0.022, y + 0.014, z + r * 0.66, [1, 1, 0.4]); };
+  const ey = [1.3, 1.32, 1.23][kind];
+  eye(-0.075, ey, [0.092, 0.07, 0.088][kind]); eye(0.092, ey + 0.012, [0.068, 0.07, 0.066][kind]);
+  const my = ey - [0.175, 0.15, 0.17][kind], mz = zf(0, my);
+  if (kind === 1) { put(place(tor(0.055, 0.011, Math.PI), V(0, my + 0.03, mz + 0.008), undefined, [0, 0, Math.PI]), INK, 'chest'); ball(0.03, '#ff5d73', 'chest', 0.018, my - 0.035, mz + 0.012, [0.9, 1.35, 0.6]); }
+  else { ball(0.088, '#7a1f2b', 'chest', 0.004, my, mz - 0.008, [1, 0.6, 0.36]); put(place(new THREE.BoxGeometry(0.036, 0.04, 0.012), V(0, my + 0.026, mz + 0.028)), '#ffffff', 'chest'); ball(0.04, '#ff7d93', 'chest', 0.02, my - 0.03, mz + 0.012, [1.1, 0.55, 0.4]); }
+  const tube = (pts, r, color, bone = 'chest') => put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 20, r, 8), color, bone);
+  const hy = prof[prof.length - 1][1];
+  if (kind === 0) { for (const [k, q] of [[-1, V(0.0, hy + 0.17, 0)], [1, V(0.13, hy + 0.12, 0)]]) { tube([V(k * 0.015, hy - 0.015, 0), V(k * 0.05, hy + 0.11, 0), q], 0.022, t.hair); ball(0.022, t.hair, 'chest', q.x, q.y, q.z); } }
+  if (kind === 1) { for (let i = -2; i <= 2; i++) { const g = new THREE.ConeGeometry(0.055, 0.2, 10); g.rotateZ(-i * 0.42); put(place(g, V(i * 0.062, hy + 0.055 - Math.abs(i) * 0.012, 0)), t.hair, 'chest'); }
+    for (const k of [-1, 1]) put(place(tor(0.083, 0.017), V(k * 0.085, ey + 0.006, zf(0.085, ey) + 0.03)), t.hair2, 'chest');
+    put(place(tor(rAt(ey) + 0.006, 0.012), V(0, ey + 0.006, 0), [1, 0.86, 1], [Math.PI / 2, 0, 0]), t.hair2, 'chest'); }
+  if (kind === 2) { put(place(new THREE.SphereGeometry(rAt(1.32) + 0.018, 32, 14, 0, Math.PI * 2, 0, Math.PI * 0.5), V(0, 1.315, 0), [1, 0.75, 0.9]), t.hair2, 'chest'); ball(0.035, t.trim, 'chest', 0, 1.52, 0);
+    put(place(tor(0.335, 0.075), V(0, 0.7, 0), [1, 0.92, 1], [Math.PI / 2, 0, 0]), '#ffd60a', 'chest');
+    ball(0.095, '#ffd60a', 'chest', -0.2, 0.8, 0.31); const beak = new THREE.ConeGeometry(0.038, 0.09, 12); beak.rotateX(Math.PI / 2); put(place(beak, V(-0.22, 0.79, 0.42)), '#fb8500', 'chest'); for (const k of [-1, 1]) ball(0.014, INK, 'chest', -0.2 + k * 0.045, 0.835, 0.39); }
+  for (const k of [-1, 1]) ball(0.034, '#ff8fa3', 'chest', k * rAt(my + 0.05) * 0.66, my + 0.055, zf(rAt(my + 0.05) * 0.66, my + 0.05) - 0.006, [1.3, 0.8, 0.4]);
+  // noodle arms: start at the side of the body, hands stay where the game expects the weapon
+  const wide = rAt(0.93);
   for (const [S, s] of [['L', 1], ['R', -1]]) {
-    const sh = R('uArm' + S), el = R('fArm' + S), wr = R('hand' + S);
-    limb(sh, sh.clone().lerp(el, 0.48), 0.05, '#ffffff', 'uArm' + S, 'team');
-    put(place(tor(0.04, 0.009), sh.clone().lerp(el, 0.6), [1, 1, 1], [Math.PI / 2, 0, 0]), t.trim, 'uArm' + S);
-    limb(sh.clone().lerp(el, 0.45), el, 0.036, t.skin, 'uArm' + S);
-    limb(el, wr, 0.033, t.skin, 'fArm' + S);
-    put(place(tor(0.033, 0.011), el.clone().lerp(wr, 0.86), [1, 1, 1], [Math.PI / 2, 0, 0]), t.trim, 'fArm' + S);
-    put(place(sph(0.043), wr.clone().add(V(-s * 0.018, -0.045, 0.002)), [0.95, 1.1, 1]), t.skin, 'hand' + S);
-    put(place(sph(0.018, 10, 8), wr.clone().add(V(-s * 0.026, -0.03, 0.038))), t.skin, 'hand' + S);
+    const shd = R('uArm' + S), el = R('fArm' + S), wr = R('hand' + S);
+    const a0 = shd.clone(); a0.x = s * (wide - 0.025);
+    const e0 = el.clone(); e0.x += s * Math.max(0, wide - 0.14);
+    limb(a0, e0, 0.034, t.skin, 'uArm' + S);
+    limb(e0, wr, 0.032, t.skin, 'fArm' + S);
+    ball(0.055, t.skin, 'hand' + S, wr.x - s * 0.014, wr.y - 0.044, wr.z);
   }
-  // ---- legs + sandals / sneakers
-  const sneak = t.style === 'cap' || t.style === 'mohawk' || t.style === 'bob' || t.style === 'sweep';
+  // noodle legs and big round shoes
   for (const [S, s] of [['L', 1], ['R', -1]]) {
     const hp = R('thigh' + S), kn = R('shin' + S), an = R('foot' + S);
-    if (!t.skirt) { limb(hp, hp.clone().lerp(kn, 0.7), 0.064, t.pants, 'thigh' + S); put(place(tor(0.061, 0.011), hp.clone().lerp(kn, 0.76), [1, 1, 1], [Math.PI / 2, 0, 0]), t.trim, 'thigh' + S); }
-    limb(hp.clone().lerp(kn, t.skirt ? 0.1 : 0.6), kn, 0.047, t.skin, 'thigh' + S);
-    limb(kn, an.clone().add(V(0, 0.005, 0)), 0.04, t.skin, 'shin' + S);
-    const fx = an.x, fz = an.z + 0.042;
-    put(place(cyl(0.052, 0.054, 0.028, 20), V(fx, 0.014, fz), [1, 1, 1.75]), sneak ? '#ffffff' : t.shoe, 'foot' + S);
-    if (sneak) {
-      put(place(sph(0.056, 20, 12), V(fx, 0.055, fz - 0.004), [0.98, 0.8, 1.55]), t.shoe, 'foot' + S);
-      put(place(tor(0.038, 0.012), V(fx, 0.092, an.z), [1, 1, 1], [Math.PI / 2, 0, 0]), t.trim, 'foot' + S);
-    } else {
-      put(place(sph(0.046, 18, 12), V(fx, 0.05, fz), [1, 0.72, 1.65]), t.skin, 'foot' + S);
-      put(place(tor(0.042, 0.009, Math.PI), V(fx, 0.052, fz + 0.022), [1.18, 1, 1]), t.trim, 'foot' + S);
-    }
-  }
-
-  // ---- head: designed in "design units" (radius 0.6) then scaled onto the neck
-  const toKid = new THREE.Matrix4().compose(HC, new THREE.Quaternion(), V(HS * 0.92, HS * 1.03, HS * 0.94));
-  const hp = (g, color, bucket) => put(g.applyMatrix4(toKid), color, 'head', bucket);
-  const H = (g, color, pos, scale, rot) => hp(place(g, pos, scale, rot), color);
-  const spike = (a, b, r, color) => {
-    const d = b.clone().sub(a), g = new THREE.ConeGeometry(r, d.length(), 10);
-    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, d.clone().normalize()));
-    g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); hp(g, color);
-  };
-  const tube = (pts, r, color) => hp(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 14, r, 8), color);
-  {
-    const g = sph(0.6, 40, 30), P = g.attributes.position;
-    for (let i = 0; i < P.count; i++) {
-      let x = P.getX(i), y = P.getY(i), z = P.getZ(i); const k = Math.max(0, Math.min(1, (0.02 - y) / 0.6));
-      x *= 1 - 0.26 * Math.pow(k, 2.2); y *= 1 + 0.04 * k; if (y < -0.5) y = -0.5 + (y + 0.5) * 0.45;
-      if (z < 0) z *= 1 - 0.45 * k; else z *= 1 - 0.06 * k + 0.1 * Math.exp(-((k - 0.92) ** 2) / 0.02);
-      P.setXYZ(i, x, y, z);
-    }
-    g.computeVertexNormals(); g.applyMatrix4(new THREE.Matrix4().makeScale(1, 1, 0.95));
-    hp(g, '#ffffff', 'face');
-  }
-  H(sph(0.032, 10, 8), t.skin, V(0, -0.085, 0.562), [0.9, 1.1, 0.8]);
-  for (const s of [-1, 1]) H(sph(0.11), t.skin, V(s * 0.6, -0.08, 0), [0.55, 1, 0.8]);
-  const a = t.hair, b = t.hair2;
-  // every head: crown cap + the back of the hair
-  H(new THREE.SphereGeometry(0.645, 40, 16, 0, Math.PI * 2, 0, Math.PI * 0.32), a, V(0, 0.02, -0.02));
-  H(new THREE.SphereGeometry(0.643, 36, 14, Math.PI * 0.8, Math.PI * 1.4, Math.PI * 0.29, Math.PI * (t.style === 'mohawk' || t.style === 'sweep' ? 0.27 : 0.38)), a, V(0, 0.02, -0.02));
-  const fringe = (list, col2 = a, r = 0.13) => { for (const [x, y] of list) spike(V(x * 0.6, 0.55, 0.4), V(x * 1.2, y, 0.6), r, col2); };
-  switch (t.style) {
-    case 'spikes':
-      for (const [p, q, r, c] of [[[-0.1, 0.5, 0.2], [-0.55, 1.05, 0.15], 0.22, a], [[0.1, 0.55, 0.15], [0.05, 1.2, 0.05], 0.25, b], [[0.3, 0.45, 0.15], [0.8, 0.95, 0.05], 0.22, a], [[-0.35, 0.4, 0], [-0.95, 0.62, -0.15], 0.2, a], [[0.4, 0.35, -0.1], [0.98, 0.5, -0.3], 0.18, b], [[0, 0.4, -0.35], [0.1, 0.85, -0.85], 0.26, a]]) spike(V(...p), V(...q), r, c);
-      fringe([[-0.34, 0.24], [0.12, 0.27], [0.34, 0.3]]); fringe([[-0.12, 0.2]], b);
-      H(new THREE.TorusGeometry(0.625, 0.05, 8, 40), '#ffd23f', V(0, 0.34, -0.02), [1, 0.98, 1], [Math.PI / 2 - 0.12, 0, 0]); break;
-    case 'buns':
-      for (const s of [-1, 1]) { H(sph(0.26), a, V(s * 0.47, 0.57, -0.05)); H(tor(0.15, 0.05), b, V(s * 0.4, 0.44, -0.03), null, [Math.PI / 2, s * 0.75, 0]); spike(V(s * 0.55, 0.1, 0.2), V(s * 0.7, -0.45, 0.25), 0.11, a); }
-      fringe([[-0.3, 0.27], [-0.08, 0.25]]); fringe([[0.16, 0.24], [0.36, 0.3]], b); break;
-    case 'cap':
-      H(new THREE.SphereGeometry(0.675, 36, 14, 0, Math.PI * 2, 0, Math.PI * 0.3), b, V(0, 0.05, -0.04));
-      H(sph(0.09), t.trim, V(0, 0.73, -0.04));
-      H(cyl(0.34, 0.36, 0.05, 24), t.trim, V(0, 0.45, 0.55), [1.2, 1, 0.85], [-0.1, 0, 0]);
-      fringe([[-0.42, 0.2], [-0.2, 0.22], [0.06, 0.25], [0.3, 0.24]], a, 0.11);
-      for (const s of [-1, 1]) spike(V(s * 0.55, 0.2, 0.1), V(s * 0.8, -0.25, 0.05), 0.16, a); break;
-    case 'puffs':
-      for (const s of [-1, 1]) { H(sph(0.36, 22, 16), a, V(s * 0.6, 0.55, -0.1)); for (let i = 0; i < 9; i++) H(sph(0.12, 8, 6), a, V(s * 0.6 + Math.cos(i * 0.7) * 0.3, 0.55 + Math.sin(i * 0.7) * 0.3, -0.05)); }
-      H(new THREE.TorusGeometry(0.628, 0.06, 8, 40), b, V(0, 0.33, -0.02), [1, 0.98, 1], [Math.PI / 2 - 0.2, 0, 0]); break;
-    case 'curls':
-      for (let i = 0; i < 34; i++) { const u = (i + 0.5) / 34, th = i * 2.39996, ph = Math.acos(1 - u * 0.72); const q = V(Math.sin(ph) * Math.cos(th) * 0.64, Math.cos(ph) * 0.64 + 0.04, Math.sin(ph) * Math.sin(th) * 0.64 - 0.04); if (q.z > 0.25 && q.y < 0.42) continue; H(sph(0.155, 10, 8), i % 9 ? a : b, q); }
-      break;
-    case 'pony':
-      tube([V(0, 0.5, -0.45), V(0, 0.55, -0.85), V(0.05, 0.05, -1.0), V(0.15, -0.55, -0.85)], 0.17, a);
-      H(sph(0.17), a, V(0.15, -0.55, -0.85)); H(tor(0.18, 0.06), b, V(0, 0.54, -0.62), null, [-0.7, 0, 0]);
-      fringe([[-0.36, 0.22], [-0.16, 0.24], [0.04, 0.27]], a, 0.15);
-      H(sph(0.13), b, V(0.45, 0.45, 0.35), [1, 1, 0.5]); H(sph(0.06), '#ffffff', V(0.47, 0.46, 0.43)); break;
-    case 'mohawk':
-      for (let i = 0; i < 7; i++) { const u = i / 6, an = -0.45 + u * 2.3; const base = V(0, Math.cos(an) * 0.6, -Math.sin(an) * 0.6); spike(base, base.clone().multiplyScalar(1.75), 0.17, i % 2 ? b : a); }
-      H(tor(0.16, 0.04), t.trim, V(-0.21, 0.4, 0.52), [1, 1, 0.6], [-0.65, -0.35, 0]); H(tor(0.16, 0.04), t.trim, V(0.21, 0.4, 0.52), [1, 1, 0.6], [-0.65, 0.35, 0]); break;
-    case 'bob':
-      for (const s of [-1, 1]) { tube([V(s * 0.4, 0.45, 0.2), V(s * 0.66, 0.05, 0.14), V(s * 0.66, -0.35, 0.1), V(s * 0.45, -0.52, 0.18)], 0.15, a); H(sph(0.3), a, V(s * 0.45, -0.12, -0.28), [0.8, 1.5, 1]); }
-      H(new THREE.CylinderGeometry(0.58, 0.55, 0.55, 28, 1, true, Math.PI * 0.55, Math.PI * 0.9), a, V(0, -0.12, -0.08));
-      fringe([[-0.4, 0.2], [-0.24, 0.21], [-0.08, 0.22], [0.08, 0.22], [0.24, 0.21], [0.4, 0.2]], a, 0.14); fringe([[0.3, 0.3]], b, 0.09); break;
-    case 'bucket':
-      H(cyl(0.48, 0.66, 0.36, 28), b, V(0, 0.56, -0.02)); H(sph(0.48, 28, 10), b, V(0, 0.72, -0.02), [1, 0.35, 1]);
-      H(cyl(0.68, 0.86, 0.09, 32), b, V(0, 0.36, -0.02), null, [-0.14, 0, 0]); H(tor(0.6, 0.045), t.trim, V(0, 0.47, -0.02), null, [Math.PI / 2 - 0.1, 0, 0]);
-      fringe([[-0.3, 0.2], [0.05, 0.22]], a, 0.1); break;
-    case 'braids':
-      for (const s of [-1, 1]) { for (let i = 0; i < 6; i++) H(sph(0.17 - i * 0.012, 12, 10), a, V(s * (0.62 + i * 0.03), -0.02 - i * 0.2, -0.08)); H(tor(0.09, 0.045), b, V(s * 0.8, -1.16, -0.08), null, [Math.PI / 2, 0, 0]); spike(V(s * 0.8, -1.16, -0.08), V(s * 0.84, -1.42, -0.06), 0.11, a); }
-      fringe([[-0.34, 0.24], [-0.12, 0.27], [0.12, 0.27], [0.34, 0.24]], a, 0.15);
-      H(sph(0.09), b, V(-0.42, 0.5, 0.36)); break;
-    case 'sweep':
-      for (const [p, q, r] of [[[0.35, 0.55, 0.25], [-0.65, 0.5, 0.45], 0.24], [[0.4, 0.6, 0.0], [-0.55, 0.95, 0.1], 0.26], [[0.3, 0.55, -0.25], [-0.6, 0.75, -0.5], 0.22]]) spike(V(...p), V(...q), r, a);
-      H(tor(0.64, 0.07, Math.PI), b, V(0, -0.02, -0.02)); for (const s of [-1, 1]) { H(cyl(0.2, 0.2, 0.15, 20), t.trim, V(s * 0.68, -0.05, -0.02), null, [0, 0, Math.PI / 2]); } break;
-    case 'long':
-      for (let i = -3; i <= 3; i++) tube([V(i * 0.13, 0.45, -0.4), V(i * 0.2, -0.05, -0.66), V(i * 0.22, -0.6, -0.55), V(i * 0.26, -1.0 - (i & 1) * 0.12, -0.45)], 0.13, a);
-      for (const s of [-1, 1]) tube([V(s * 0.45, 0.45, 0.25), V(s * 0.65, 0, 0.18), V(s * 0.62, -0.55, 0.12), V(s * 0.66, -0.9, 0.1)], 0.11, a);
-      fringe([[-0.34, 0.2], [-0.16, 0.24]], a, 0.15);
-      for (let i = 0; i < 5; i++) H(sph(0.09, 10, 8), b, V(0.45 + Math.cos(i * 1.256) * 0.11, 0.42 + Math.sin(i * 1.256) * 0.11, 0.38), [1, 1, 0.5]);
-      H(sph(0.065, 10, 8), '#ffd23f', V(0.45, 0.42, 0.44)); break;
+    limb(hp, kn, 0.04, t.skin, 'thigh' + S);
+    limb(kn, an.clone().add(V(0, 0.01, 0)), 0.037, t.skin, 'shin' + S);
+    ball(0.085, t.shoe, 'foot' + S, an.x, 0.05, an.z + 0.055, [1, 0.68, 1.5]);
   }
   const geos = {};
-  for (const k in out) { geos[k] = mergeGeometries(out[k].map((g) => (g.index ? g.toNonIndexed() : g)), false); out[k].forEach((g) => g.dispose()); }
+  for (const k in out) { if (!out[k].length) continue; geos[k] = mergeGeometries(out[k].map((g) => (g.index ? g.toNonIndexed() : g)), false); out[k].forEach((g) => g.dispose()); }
   return geos;
 }
 
@@ -231,9 +163,30 @@ export function buildToon(ch, i) {
   const mats = {
     body: new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: gm }),
     team: new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: gm }),
-    face: new THREE.MeshToonMaterial({ vertexColors: true, map: faceTexture(t), gradientMap: gm }),
   };
-  mats.team.color.copy(ch.color);
+  const teamColor = ch.color.clone();
+  mats.team.color.copy(teamColor);
+  // soaked: the enemy's water clings to the body in wet patches and runs down (amount = uHurt, visual only)
+  for (const k in mats) {
+    mats[k].onBeforeCompile = (sh) => {
+      sh.uniforms.uWet = ch.u.uHurt;
+      sh.vertexShader = 'varying vec3 vWet;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWet = position;');
+      sh.fragmentShader = `uniform vec4 uWet; varying vec3 vWet;
+        float wh(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+        float wn(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+          return mix(mix(mix(wh(i), wh(i+vec3(1,0,0)), f.x), mix(wh(i+vec3(0,1,0)), wh(i+vec3(1,1,0)), f.x), f.y),
+                     mix(mix(wh(i+vec3(0,0,1)), wh(i+vec3(1,0,1)), f.x), mix(wh(i+vec3(0,1,1)), wh(i+vec3(1,1,1)), f.x), f.y), f.z); }
+        ` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        float wet = 0.0, glint = 0.0;
+        if (uWet.a > 0.02) {
+          float n = wn(vWet * vec3(9.0, 4.5, 9.0)) * 0.75 + wn(vWet * 22.0) * 0.25;
+          wet = smoothstep(0.0, 0.03, n - (0.78 - 0.42 * uWet.a));
+          glint = wet * smoothstep(0.66, 0.74, wn(vWet * vec3(30.0, 14.0, 30.0)));
+          diffuseColor.rgb = mix(diffuseColor.rgb, uWet.rgb * 0.95 + diffuseColor.rgb * 0.3, wet * 0.7);
+        }`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vec3(glint * 0.55);');
+    };
+    mats[k].customProgramCacheKey = () => 'toon-wet';
+  }
   const meshes = [], lines = [];
   const add = (geo, mat, name, shadow) => {
     const m = new THREE.SkinnedMesh(geo, mat);
@@ -241,16 +194,20 @@ export function buildToon(ch, i) {
     m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.75, 0), 1.3);
     m.castShadow = shadow; m.name = 'toon:' + name; ch.kid.add(m); meshes.push(m); return m;
   };
-  for (const k of ['body', 'team', 'face']) {
+  for (const k of ['body', 'team']) {
     const m = add(G[k], mats[k], k, k === 'body');
-    m.onBeforeRender = (r, s, cam) => { const f = ch.u.uFlash?.value; if (f?.isColor) mats[k].emissive.copy(f); ch._camHook(r, s, cam); };
+    m.onBeforeRender = (r, s, cam) => { // the menu stage is lit much harder than a match: dim the paint there so the colours look the same
+      const dim = s.userData.toonLight || 1; if (k === 'team') mats.team.color.copy(teamColor).multiplyScalar(dim); else mats.body.color.setScalar(dim);
+      const f = ch.u.uFlash?.value; if (f?.isColor) mats[k].emissive.copy(f); ch._camHook(r, s, cam); };
     lines.push(add(G[k], outlineMaterial(), k + ':line', false));
   }
   return {
     name: t.name,
-    setColor(c) { mats.team.color.copy(c); },
+    // the doodle bodies are thicker than the kid: the water tank sits this much further back (and higher)
+    tank: [[-0.12, 0], [-0.05, 0], [-0.18, 0.07]][TOONS.indexOf(t) % 3],
+    setColor(c) { teamColor.copy(c); mats.team.color.copy(c); },
     // outlines are a few pixels wide: past this distance they cost draws nobody can see
-    detail(near) { for (const m of lines) m.visible = near; },
+    detail(near) { let top = ch.root; while (top?.parent) top = top.parent; for (const m of lines) m.visible = near || !!top?.userData.toonLight; },
     dispose() { for (const k in mats) mats[k].dispose(); },
   };
 }

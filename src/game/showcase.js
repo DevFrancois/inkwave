@@ -925,6 +925,7 @@ export class Showcase {
     this.r = renderer;
     this.CharacterClass = CharacterClass;
     this.scene = new THREE.Scene();
+    this.scene.userData.toonLight = 0.48;
     this.camera = new THREE.PerspectiveCamera(26, 1, 0.05, 90);
     this.mode = null;
     this.chars = [];

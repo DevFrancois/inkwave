@@ -872,7 +872,7 @@ export const SONGS = {
   },
 
   battle: {
-    name: 'Turf Riot', bpm: 150, swing: 0, key: 'E minor', pump: 0.28,
+    name: 'Tide Riot', bpm: 150, swing: 0, key: 'E minor', pump: 0.28,
     inst: { bass: 'punk', chords: 'guitar', lead: 'pulse', lead2: 'saw', arp: 'pluck' },
     sections: {
       intro: {

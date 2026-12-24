@@ -121,9 +121,10 @@ const FRAG = /* glsl */`
     float spec = pow(clamp(dot(n, H), 0.0, 1.0), 64.0);
     float spec2 = pow(clamp(dot(n, normalize(vec3(0.5, -0.3, 0.8))), 0.0, 1.0), 18.0);
     float fres = pow(1.0 - clamp(n.z, 0.0, 1.0), 2.0);
-    vec3 base = inkCol * (0.42 + 0.62 * ndl);
-    base = mix(base, behind * (0.35 + inkCol * 1.1), (1.0 - thick) * 0.28);
-    return base * (1.0 - fres * 0.45) + spec * 2.4 + spec2 * inkCol * 0.25;
+    // water, not paint: you see through it, tinted; colour gathers where it is thick, the rim catches the light
+    vec3 through = behind * mix(vec3(1.0), inkCol * 1.25 + 0.18, 0.4 + 0.35 * thick);
+    vec3 base = mix(through, inkCol * (0.55 + 0.5 * ndl), 0.12 + 0.2 * thick);
+    return base + fres * (inkCol * 0.35 + 0.22) + spec * 2.8 + spec2 * 0.18;
   }
 
   vec3 sceneTap(vec2 uv, vec2 ca) {

@@ -393,7 +393,7 @@ export class SpecialSystem {
     const s = a.specialActive;
     if (!s) return null;
     switch (s.kind) {
-      case 'barrage': return `${s.def.name}! Throw ${s.bomb.name}s with RMB / E — no ink needed`;
+      case 'barrage': return `${s.def.name}! Throw ${s.bomb.name}s with RMB / E — no water needed`;
       case 'strike': return s.aiming ? 'Move the mouse to pick a spot · click to launch' : null;
       case 'zooka': return 'Fire twisters with LMB';
       case 'wail': return 'Aim the speaker · click to set it down and blast';

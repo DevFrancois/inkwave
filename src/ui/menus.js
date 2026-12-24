@@ -46,7 +46,7 @@ const EMOTES = [
   { id: 'flex', label: 'FLEX', icon: 'flex', key: '4', dir: 'left' },
 ];
 // splashtag title line ("Fresh Squidkid"): adjective + subject, picked from the player's name so everyone sees the same
-const TITLE_ADJ = ['Fresh', 'Coco', 'Turf', 'Splashy', 'Rad', 'Sneaky', 'Deep-Sea', 'Glossy', 'Tidal', 'Zesty', 'Mighty', 'Soggy', 'Speedy', 'Salty', 'Bubbly', 'Snazzy', 'Drippy', 'Sunny'];
+const TITLE_ADJ = ['Fresh', 'Coco', 'Wave', 'Splashy', 'Rad', 'Sneaky', 'Deep-Sea', 'Glossy', 'Tidal', 'Zesty', 'Mighty', 'Soggy', 'Speedy', 'Salty', 'Bubbly', 'Snazzy', 'Drippy', 'Sunny'];
 const TITLE_NOUN = ['Grom', 'Wave Rider', 'Surfer', 'Barrel Boss', 'Shortboard', 'Longboard', 'Kook', 'Tube Rider', 'Rookie', 'Legend', 'Beach Boy', 'Sea Pickle', 'Foam Fan', 'Spray King', 'Tide Rider', 'Harbor Kid'];
 const JOIN_ERR = {
   'Room not found': { title: 'ROOM NOT FOUND', text: 'No room uses that code. Double-check it with your friend — rooms close when everyone leaves.', icon: 'question' },
@@ -151,8 +151,8 @@ const BOSS_DIFF_INFO = {
   hard: 'Tougher shell, harder hits, relentless pace. Bring the whole squad.',
 };
 const BOSS_DURATIONS = [180, 240, 300];
-const STAT_LABELS = [['range', 'Range'], ['damage', 'Damage'], ['rate', 'Fire rate'], ['mobility', 'Mobility'], ['paint', 'Water coverage']];
-const KIND_LABEL = { shooter: 'Shooter', roller: 'Roller', charger: 'Charger', blaster: 'Blaster', dualies: 'Dualies', slosher: 'Slosher', splatling: 'Splatling', bucket: 'Bucket', spinner: 'Spinner', twins: 'Pistols', brush: 'Brush' };
+const STAT_LABELS = [['range', 'Range'], ['damage', 'Damage'], ['rate', 'Fire rate'], ['mobility', 'Mobility'], ['paint', 'Area']];
+const KIND_LABEL = { shooter: 'Shooter', roller: 'Roller', charger: 'Charger', blaster: 'Blaster', dualies: 'Duo', slosher: 'Bucket', splatling: 'Hydrant', bucket: 'Bucket', spinner: 'Spinner', twins: 'Pistols', brush: 'Brush' };
 const STAT_ICONS = { range: GLYPHS.target, damage: GLYPHS.bolt, rate: GLYPHS.clock, mobility: GLYPHS.feather, paint: GLYPHS.drop };
 const LOCKER_TABS = [
   { id: 'kids', label: 'SURFERS', icon: 'users', sections: ['_presets'] },
@@ -202,7 +202,7 @@ const SETTINGS_TABS = [
   { id: 'gameplay', label: 'Gameplay', icon: 'swords', rows: [
     { key: 'cameraShake', label: 'Camera shake', type: 'slider', min: 0, max: 1, step: 0.05, fmt: pctFmt, help: 'Screen shake from explosions, slams and hits.' },
     { key: 'rumble', label: 'Vibration', type: 'slider', min: 0, max: 1, step: 0.05, fmt: pctFmt, help: 'Controller rumble for hits, soaks, bombs and specials. Only while you play with a controller.' },
-    { key: 'colorblind', label: 'Colorblind-safe inks', type: 'toggle', help: 'Always use high-contrast yellow vs. blue team inks.' },
+    { key: 'colorblind', label: 'Colorblind-safe water', type: 'toggle', help: 'Always use high-contrast yellow vs. blue team water.' },
     { key: 'minimap', label: 'Minimap', type: 'toggle', help: 'Show the ground minimap in the corner during matches.' },
     { key: 'difficulty', label: 'Default bot skill', type: 'seg', options: null, help: 'Starting difficulty for new matches.' },
     { key: 'matchLength', label: 'Default match length', type: 'seg', options: null, help: 'How long each Soak War lasts.' },
@@ -212,7 +212,7 @@ const TAB_BLURB = {
   controls: 'Look speed, invert, aim assist and the full control reference.',
   video: 'Quality tier, field of view and screen effects.',
   audio: 'Master, music and sound-effect levels.',
-  gameplay: 'Shake, vibration, colour-safe inks, minimap and match defaults.',
+  gameplay: 'Shake, vibration, colour-safe water, minimap and match defaults.',
 };
 
 const durLabel = (s) => (s < 120 ? `${s} SEC` : `${Math.round(s / 60)} MIN`);
@@ -2333,7 +2333,7 @@ export class Menus {
       sec('Rendering', 'three.js', h('p', { class: 'dim' }, 'by the three.js authors & contributors')),
       sec('Typography', 'Titan One — Font Diner', 'Rubik — Hubert & Fischer', h('p', { class: 'dim' }, 'SIL Open Font License')),
       sec('Starring the kids', cast),
-      sec('Special thanks', 'Everyone who ever painted a wall', 'Every bot that got soaked in testing', 'And you, for playing'),
+      sec('Special thanks', 'Everyone who ever made a splash', 'Every bot that got soaked in testing', 'And you, for playing'),
       h('div', { class: 'iw-cred__end' }, h('div', { class: 'iw-cred__endsplat', html: splatSVG({ seed: 77, cls: 'iw-fa' }) }), h('span', { class: 'iw-display' }, 'STAY FRESH!')));
     const viewport = h('div', { class: 'iw-cred__view' }, roll);
     const el = h('div', { class: 'iw-screen iw-credits' },
@@ -4139,7 +4139,7 @@ export class Menus {
       if (xp.gained > 0 && Math.abs(base + tx + sx + dx - xp.gained) <= 2) {
         bd.push([win ? 'WIN BONUS' : 'MATCH', base]);
         if (dx) bd.push(['DAMAGE', dx]);
-        bd.push([`TURF`, tx]);
+        bd.push([`SPLASH`, tx]);
         if (sx) bd.push(['SOAKS', sx]);
       }
     }

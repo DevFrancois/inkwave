@@ -120,7 +120,7 @@ function poster(g, w, h, kind, rnd) {
   if (kind === 0) {
     g.fillStyle = PK; g.fillRect(14, 14, w - 28, h - 28);
     g.fillStyle = PA; splat(g, w * 0.5, h * 0.4, w * 0.24, mulberry(9), { arms: 10 });
-    g.fillStyle = PW; g.font = titan(46); g.textAlign = 'center'; g.fillText('TURF', w / 2, h * 0.76); g.fillText('RIOT', w / 2, h * 0.88);
+    g.fillStyle = PW; g.font = titan(46); g.textAlign = 'center'; g.fillText('TIDE', w / 2, h * 0.76); g.fillText('RIOT', w / 2, h * 0.88);
     g.font = rubik(18); g.fillText('FRI · 9PM · DOCK 2', w / 2, h * 0.95);
   } else if (kind === 1) {
     g.fillStyle = PB; g.fillRect(14, 14, w - 28, h * 0.62);
@@ -202,7 +202,7 @@ function drawGraffiti(g, W, H, rnd) {
   g.strokeStyle = PA; g.lineWidth = 12; g.stroke();
   g.fillStyle = PK; g.beginPath(); g.moveTo(W * 0.9, H * 0.02); g.lineTo(W * 0.975, H * 0.08); g.lineTo(W * 0.9, H * 0.12); g.fill();
   // signature
-  g.save(); g.translate(W * 0.72, H * 0.96); g.rotate(-0.08); g.font = rubik(54, 900); g.fillStyle = PW; g.fillText('iNK·crew 26', 0, 0); g.restore();
+  g.save(); g.translate(W * 0.72, H * 0.96); g.rotate(-0.08); g.font = rubik(54, 900); g.fillStyle = PW; g.fillText('AQUA·crew 26', 0, 0); g.restore();
 }
 
 // ------------------------------------------------------------------------------------------------ ground mask

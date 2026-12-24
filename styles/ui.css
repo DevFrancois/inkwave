@@ -2799,3 +2799,15 @@ circle.iw-ico-cut { fill: var(--cut, #fff); }
 .iw-logo--xl .iw-logo__img { width: min(calc(var(--u) * 58), 100vh); }
 .iw-logo--md .iw-logo__img { width: min(calc(var(--u) * 32), 62vh); }
 .iw-logo--sm .iw-logo__img { width: min(calc(var(--u) * 20), 40vh); }
+.wr-juice { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 14; }
+.wr-dmg { position: absolute; translate: -50% -100%; min-width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50% 50% 50% 50% / 60% 60% 42% 42%; background: linear-gradient(#aaf0ff, #1596ff); border: 2.5px solid #06214f; color: #fff; font: 400 17px/1 'Titan One', sans-serif; text-shadow: 0 2px 0 #06214f; animation: wr-dmg .65s ease-out forwards; }
+.wr-dmg.is-big { min-width: 46px; height: 46px; font-size: 23px; background: linear-gradient(#ffe36b, #ff8a14); }
+@keyframes wr-dmg { 0% { scale: .4; opacity: 0; } 18% { scale: 1.25; opacity: 1; } 35% { scale: 1; } 100% { transform: translateY(-34px); opacity: 0; } }
+.wr-soak { position: absolute; left: 67%; top: 43%; translate: -50% -50%; rotate: -6deg; animation: wr-soak 1.1s cubic-bezier(.2,1.5,.4,1) forwards; }
+.wr-soak strong { position: relative; font: 400 clamp(26px, 8.5vh, 60px)/1 'Titan One', sans-serif; color: #ffd21a; -webkit-text-stroke: 7px #06214f; paint-order: stroke fill; text-shadow: 0 6px 0 rgba(6, 33, 79, .55); white-space: nowrap; }
+.wr-soak i { position: absolute; inset: -38% -22%; border-radius: 50%; background: radial-gradient(closest-side, rgba(120, 225, 255, .95) 0 45%, rgba(21, 150, 255, .8) 60%, transparent 62%),
+  radial-gradient(circle at 8% 45%, #6fdcff 0 7%, transparent 8%), radial-gradient(circle at 93% 35%, #6fdcff 0 9%, transparent 10%), radial-gradient(circle at 22% 88%, #6fdcff 0 5%, transparent 6%), radial-gradient(circle at 80% 90%, #6fdcff 0 6%, transparent 7%), radial-gradient(circle at 72% 8%, #6fdcff 0 5%, transparent 6%); }
+@keyframes wr-soak { 0% { scale: .3; opacity: 0; } 22% { scale: 1.12; opacity: 1; } 34% { scale: 1; } 80% { opacity: 1; } 100% { scale: 1.06; opacity: 0; } }
+.wr-edge { position: absolute; inset: 0; box-shadow: inset 0 0 70px 18px rgba(130, 225, 255, .85); animation: wr-edge .6s ease-out forwards; }
+@keyframes wr-edge { from { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .wr-soak, .wr-dmg { rotate: 0deg; animation-timing-function: linear; } .wr-edge { display: none; } }

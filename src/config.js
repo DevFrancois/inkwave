@@ -264,7 +264,7 @@ export const WEAPONS = {
   },
   // ---- upstream's arsenal (retired from the roster — see WEAPON_ORDER; dualies ≈ twins, slosher ≈ bucket, splatling ≈ spinner)
   dualies: {
-    id: 'dualies', name: 'Twinfin Dualies', kind: 'dualies', class: 'Dualies', sub: 'bomb',
+    id: 'dualies', name: 'Twinfin Duo', kind: 'dualies', class: 'Duo', sub: 'bomb',
     blurb: 'Twin pistols, alternating fire. Jump while firing to dodge-roll, then plant and unload.',
     stats: { range: 0.42, damage: 0.4, rate: 0.95, mobility: 0.95, paint: 0.55 },
     fireInterval: 0.083, damage: 30, inkPerShot: 0.85,        // hands alternate: 12 shots/s, 4 hits to soak
@@ -276,7 +276,7 @@ export const WEAPONS = {
     special: 'slam', specialCost: 180,
   },
   slosher: {
-    id: 'slosher', name: 'Tidebucket Slosher', kind: 'slosher', class: 'Slosher', sub: 'bomb',
+    id: 'slosher', name: 'Tidebucket Heaver', kind: 'slosher', class: 'Bucket', sub: 'bomb',
     blurb: 'Heaves a heavy wave of water in an arc: over cover, up ledges, a thick stripe where it lands.',
     stats: { range: 0.58, damage: 0.8, rate: 0.4, mobility: 0.6, paint: 0.78 },
     fireInterval: 0.62, windup: 0.13, inkPerShot: 7.5,
@@ -287,7 +287,7 @@ export const WEAPONS = {
     special: 'slam', specialCost: 175,
   },
   splatling: {
-    id: 'splatling', name: 'Gyre Hydrant', kind: 'splatling', class: 'Splatling', sub: 'bomb',
+    id: 'splatling', name: 'Gyre Hydrant', kind: 'splatling', class: 'Hydrant', sub: 'bomb',
     blurb: 'Hold to spin up, release for a long high-speed stream. The more charge, the longer it lasts.',
     stats: { range: 0.78, damage: 0.55, rate: 1.0, mobility: 0.38, paint: 0.7 },
     chargeTime: 0.85, burstMin: 0.3, burstMax: 1.7, fireInterval: 0.066, damage: 28, inkPerShot: 0.6,

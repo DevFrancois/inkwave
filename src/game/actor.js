@@ -1048,6 +1048,11 @@ export class Actor {
     ch.setHurt(Math.max(this.hurtFlash, 1 - this.hp / PLAYER.hp) * (this.hp < PLAYER.hp ? 1 : 0), G.teamColors[this.enemyTeam]);
     ch.update(dt, a);
     this._events(a);
+    // soaked players drip as they move; cosmetic drops only (no paint, so turf and score are untouched)
+    if (ch.hurt > 0.15 && hs > 1.5 && this.grounded && this.form === 'kid' && G.fx) {
+      this._dripT = (this._dripT || 0) + dt;
+      if (this._dripT > 0.14) { this._dripT = 0; _v.set(this.pos.x + (Math.random() - 0.5) * 0.4, this.pos.y + 0.55, this.pos.z + (Math.random() - 0.5) * 0.4); G.fx.drop(_v, _v2.set(0, -1, 0), G.teamColors[this.enemyTeam], { size: 0.075, life: 0.8 }); }
+    }
     // surf: spray off the tail, a fan of water on hard carves, and a thin line of your team's water painted behind you
     if (a.surf && this.grounded && hs > 3 && G.fx) {
       this._wakeT = (this._wakeT || 0) + dt;

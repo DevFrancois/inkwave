@@ -1,4 +1,5 @@
 // INKWAVE — boot, main loop and game-flow orchestration (menus ⇄ attract mode ⇄ matches ⇄ results).
+import { initJuice } from './game/juice.js';
 import { TIDE } from './game/tide.js';
 import * as THREE from 'three';
 import { G, on, emit, clamp, damp } from './core/ctx.js';
@@ -307,6 +308,7 @@ class Game {
 
     this._setPalette(this._pickPalette());
     this._bindEvents();
+    initJuice(this);
     this._startAttract();
     // warm up: compile every shader now so the first shot/splat never hitches
     await progress(0.85, 'Warming up…');
@@ -479,12 +481,10 @@ class Game {
   // the room's colours while you're in one (so the lobby line-up and the match agree on every screen)
   _pickPalette() {
     if (this.settings.colorblind) return COLORBLIND_PALETTE;
-    const room = G.net && G.net.state !== 'offline' && G.net.state !== 'error' && TEAM_PALETTES[G.net.lobby?.palette];
-    if (room) return room;
-    const p = TEAM_PALETTES[(Math.random() * TEAM_PALETTES.length) | 0];
-    return p;
+    // always the same pair, so the doodles look the same on every screen and in every match
+    return TEAM_PALETTES[2];
   }
-  paletteIndex() { const i = TEAM_PALETTES.indexOf(this.palette); return i >= 0 ? i : (Math.random() * TEAM_PALETTES.length) | 0; }
+  paletteIndex() { const i = TEAM_PALETTES.indexOf(this.palette); return i >= 0 ? i : 2; }
   _roomPalette(l) {
     if (this.settings.colorblind || G.mode === 'match' || !l) return;
     const p = TEAM_PALETTES[l.palette];
