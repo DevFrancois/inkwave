@@ -39,19 +39,19 @@ const THEMES = {
     // key : fill ≈ 3.5 : 1 on the deck — a warm key a little lower than noon (longer shadows model the blocks), a cool
     // sky fill, and a warm bounce off the sunlit deck (hemi ground) so walls turned from the sun keep their form
     sunAz: 222, sunEl: 39,
-    sunColor: '#fff0dc', sunIntensity: 3.3, skySun: 2.75,
-    hemiSky: '#b4d0ff', hemiGround: '#dcc3a0', hemiGroundK: 2.2, hemiIntensity: 0.45, envK: 0.45,
+    sunColor: '#ffe2b8', sunIntensity: 3.5, skySun: 2.75,
+    hemiSky: '#c8dcff', hemiGround: '#f0c48c', hemiGroundK: 2.2, hemiIntensity: 0.62, envK: 0.5,
     zenith: '#1479ee', skyMid: '#47bdfb', horizon: '#d6f5ff', ground: '#4fb0d4',
     horizonGlow: '#fff4dc', horizonGlowK: 0.05, glowColor: '#fff0cc',
     glow: [900, 0.9, 7.0, 0.06],
     sunDisk: '#fff6e6', sunDiskK: 34, sunRadius: 1.25,
-    cloudLit: '#ffffff', cloudLitK: 0.94, cloudShade: '#a9bfdc', cloud: [0.44, 1.0, 1.0, 0.5],
-    seaDeep: '#0a4f8a', seaShallow: '#12a7b8', seaCrest: '#48e2d6', foam: '#f7fcff',
+    cloudLit: '#ffffff', cloudLitK: 0.94, cloudShade: '#c6c2e0', cloud: [0.44, 1.0, 1.0, 0.5],
+    seaDeep: '#0663a8', seaShallow: '#0fd0c8', seaCrest: '#48e2d6', foam: '#f7fcff',
     seaAmbientK: 0.62, sunSpec: 1.0, waveStrength: 1.0,
     haze: [1 / 1850, 0.9, 260],
     fog: [25, 900],   // a breath of aerial perspective across the arena itself (≈ 4 % at the far spawn)
     night: 0,
-    grade: { uExposure: 0.9, uSat: 1.1, uVib: 0.12, uContrast: 1.09, uLift: 0.0, uVignette: 0.2, uShadowTint: [0.92, 0.97, 1.1], uHighTint: [1.035, 1.0, 0.955] },
+    grade: { uExposure: 0.95, uSat: 1.14, uVib: 0.42, uContrast: 1.09, uLift: 0.0, uVignette: 0.2, uShadowTint: [1.0, 0.97, 1.04], uHighTint: [1.08, 1.015, 0.915] },
     marina: { channel: '#0b4552', shade: '#05121a', calm: 0.55, lap: 1.0, caustic: 2.0, wet: 0.5 },
   },
   sunset: {
@@ -71,7 +71,7 @@ const THEMES = {
     fog: [25, 800],
     night: 1,
     grade: {
-      uExposure: 1.0, uSat: 1.05, uVib: 0.1, uContrast: 1.07, uLift: 0.0, uVignette: 0.28, uShadowTint: [0.88, 0.96, 1.16], uHighTint: [1.07, 1.0, 0.88],
+      uExposure: 1.0, uSat: 1.12, uVib: 0.34, uContrast: 1.07, uLift: 0.0, uVignette: 0.28, uShadowTint: [0.88, 0.96, 1.16], uHighTint: [1.07, 1.0, 0.88],
       bloom: [0.4, 0.55, 1.7],   // lanterns, lit windows and the sun's halo bloom a little at dusk
     },
     // marina stages at dusk (Halyard): ink-blue channels, near-black under the decks, orange caustics off the low sun
@@ -82,22 +82,22 @@ const THEMES = {
   // harbour water of the `marina` block (planar reflections, hull contact foam, caustics, under-deck shade).
   golden: {
     sunAz: 194, sunEl: 28,
-    sunColor: '#ffd9ae', sunIntensity: 3.6, skySun: 3.35,
-    hemiSky: '#aecaf0', hemiGround: '#cfb08a', hemiGroundK: 1.8, hemiIntensity: 0.42, envK: 0.5,
-    zenith: '#2a62b2', skyMid: '#72a3d6', horizon: '#f0d8b8', ground: '#5b7d90',
+    sunColor: '#ffca8a', sunIntensity: 3.9, skySun: 3.35,
+    hemiSky: '#cdd8f6', hemiGround: '#f2bd7c', hemiGroundK: 1.8, hemiIntensity: 0.62, envK: 0.54,
+    zenith: '#1b6fe0', skyMid: '#5cc0f5', horizon: '#ffe3b0', ground: '#5b7d90',
     horizonGlow: '#ffbf80', horizonGlowK: 0.3, glowColor: '#ffd29a',
     glow: [480, 1.5, 6.0, 0.24],
     sunDisk: '#fff1d8', sunDiskK: 26, sunRadius: 1.35,
-    cloudLit: '#f4fbf4', cloudLitK: 0.95, cloudShade: '#909fbc', cloud: [0.42, 1.0, 0.85, 0.46], cloudCov: 0.4, cloudSeed: 7.0,
-    seaDeep: '#0a3f53', seaShallow: '#16707a', seaCrest: '#5fc9b6', foam: '#fff6ea',
+    cloudLit: '#f4fbf4', cloudLitK: 0.95, cloudShade: '#c2b4cc', cloud: [0.42, 1.0, 0.85, 0.46], cloudCov: 0.4, cloudSeed: 7.0,
+    seaDeep: '#075f86', seaShallow: '#12b5ae', seaCrest: '#5fc9b6', foam: '#fff6ea',
     seaAmbientK: 0.6, sunSpec: 1.2, waveStrength: 0.8,
     haze: [1 / 1650, 0.9, 240],
     fog: [30, 1000],
     night: 0,
     shafts: 1,
-    grade: { uExposure: 0.95, uSat: 1.05, uVib: 0.12, uContrast: 1.1, uLift: 0.0, uVignette: 0.22, uShadowTint: [0.93, 0.98, 1.09], uHighTint: [1.06, 1.0, 0.925] },
+    grade: { uExposure: 1.0, uSat: 1.15, uVib: 0.45, uContrast: 1.1, uLift: 0.0, uVignette: 0.22, uShadowTint: [1.0, 0.975, 1.03], uHighTint: [1.1, 1.02, 0.9] },
     marina: {
-      channel: '#0d3a37',   // water colour hugging hulls / quay faces (bottle green, darker)
+      channel: '#0b6a66',   // water colour hugging hulls / quay faces (bottle green, darker)
       shade: '#06110f',     // water under the floating decks
       calm: 0.55,           // wave-normal strength inside the arena's sheltered channels
       lap: 1.0,             // wall-reflected ripple strength

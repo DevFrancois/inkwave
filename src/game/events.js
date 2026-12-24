@@ -5,8 +5,10 @@ import { G, on } from '../core/ctx.js';
 import { PLAYER } from '../config.js';
 import { GroundHit } from './physics.js';
 
-const WAVE = { first: 22, every: 45, warn: 3, speed: 15, height: 5 };
-const RING = { first: 9, every: 15, max: 3, radius: 1.3 };
+// waves come at fixed points of the clock, so every match has at least two and they never pile up
+const waveTimes = (duration) => (duration <= 120 ? [0.25, 0.62] : [0.2, 0.5, 0.78]).map((k) => duration * k);
+const WAVE = { warn: 3, speed: 15, height: 5 };
+const RING = { first: 12, every: 22, max: 2, radius: 1.3 };
 const KINDS = [
   { id: 'triple', label: 'TRIPLE SPLASH', color: '#27b6ff', time: 8 },
   { id: 'shield', label: 'BUBBLE SHIELD', color: '#2fd9b4', time: 6 },
@@ -152,7 +154,7 @@ export function initEvents(game) {
     if (a.isLocal) { say(k.label, `for ${k.time} seconds`, k.color); G.audio?.play('swim_splash', { volume: 0.9 }); navigator.vibrate?.(40); }
   };
 
-  let match = null, wave = null, nextWave = 0, nextRing = 0, dir = 1, base = 0, ext = null;
+  let match = null, wave = null, waves = [], nextRing = 0, dir = 1, base = 0, ext = null;
   const clear = () => {
     while (rings.length) removeRing(0);
     if (wave) { G.scene.remove(waveGroup); wave = null; }
@@ -160,7 +162,7 @@ export function initEvents(game) {
   };
   const start = (m) => {
     clear();
-    match = m; nextWave = WAVE.first; nextRing = RING.first;
+    match = m; waves = waveTimes(m.duration); nextRing = RING.first;
     const nodes = G.nav?.nodes || [];
     ext = null;
     if (!nodes.length) return;
@@ -194,7 +196,8 @@ export function initEvents(game) {
       }
 
       // wave
-      if (!wave && t >= nextWave - WAVE.warn && m.time > 8) {
+      if (!wave && waves.length && t >= waves[0] - WAVE.warn) {
+        waves.shift();
         dir = -dir;
         wave = { x: dir > 0 ? ext.minX - 8 : ext.maxX + 8, warn: WAVE.warn, hit: new Set() };
         say('BIG WAVE!', 'Surf it or jump over it', '#ffd23f', WAVE.warn);
@@ -228,7 +231,7 @@ export function initEvents(game) {
               if (a.isLocal) { say('WIPEOUT!', 'Jump next time', '#ff8a6a', 1.8); game.rig?.addShake(0.3); navigator.vibrate?.(80); }
             }
           }
-          if (dir > 0 ? wave.x > ext.maxX + 8 : wave.x < ext.minX - 8) { G.scene.remove(waveGroup); wave = null; nextWave = t + WAVE.every; }
+          if (dir > 0 ? wave.x > ext.maxX + 8 : wave.x < ext.minX - 8) { G.scene.remove(waveGroup); wave = null; }
         }
       }
 

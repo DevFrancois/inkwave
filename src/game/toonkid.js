@@ -197,7 +197,7 @@ export function buildToon(ch, i) {
   for (const k of ['body', 'team']) {
     const m = add(G[k], mats[k], k, k === 'body');
     m.onBeforeRender = (r, s, cam) => { // the menu stage is lit much harder than a match: dim the paint there so the colours look the same
-      const dim = s.userData.toonLight || 1; if (k === 'team') mats.team.color.copy(teamColor).multiplyScalar(dim); else mats.body.color.setScalar(dim);
+      const dim = s.userData.toonLight || 1; if (k === 'team') mats.team.color.copy(teamColor).multiplyScalar(dim); else mats.body.color.setRGB(dim, dim * 0.955, dim * 0.9);   // the same warm light as the stage
       const f = ch.u.uFlash?.value; if (f?.isColor) mats[k].emissive.copy(f); ch._camHook(r, s, cam); };
     lines.push(add(G[k], outlineMaterial(), k + ':line', false));
   }
