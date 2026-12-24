@@ -2811,3 +2811,10 @@ circle.iw-ico-cut { fill: var(--cut, #fff); }
 .wr-edge { position: absolute; inset: 0; box-shadow: inset 0 0 70px 18px rgba(130, 225, 255, .85); animation: wr-edge .6s ease-out forwards; }
 @keyframes wr-edge { from { opacity: 1; } to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .wr-soak, .wr-dmg { rotate: 0deg; animation-timing-function: linear; } .wr-edge { display: none; } }
+
+/* match surprises: the big wave and the life rings */
+.wr-event { position: absolute; left: 50%; top: 22%; translate: -50% 0; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 22px; border: 3px solid #2fd9b4; border-radius: 16px; background: rgba(14, 22, 42, .9); white-space: nowrap; pointer-events: none; opacity: 0; scale: .8; transition: opacity .2s, scale .25s cubic-bezier(.34, 1.56, .64, 1); z-index: 20; }
+.wr-event.is-on { opacity: 1; scale: 1; }
+.wr-event b { font: 400 26px / 1 'Titan One', sans-serif; }
+.wr-event span { font: 700 13px / 1.2 'Rubik', sans-serif; color: #fff; }
+@media (max-height: 500px) { .wr-event { top: 17%; padding: 7px 16px; } .wr-event b { font-size: 20px; } .wr-event span { font-size: 11px; } }

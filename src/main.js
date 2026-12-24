@@ -1,5 +1,6 @@
 // INKWAVE — boot, main loop and game-flow orchestration (menus ⇄ attract mode ⇄ matches ⇄ results).
 import { initJuice } from './game/juice.js';
+import { initEvents } from './game/events.js';
 import { TIDE } from './game/tide.js';
 import * as THREE from 'three';
 import { G, on, emit, clamp, damp } from './core/ctx.js';
@@ -309,6 +310,7 @@ class Game {
     this._setPalette(this._pickPalette());
     this._bindEvents();
     initJuice(this);
+    this.events = initEvents(this);
     this._startAttract();
     // warm up: compile every shader now so the first shot/splat never hitches
     await progress(0.85, 'Warming up…');
@@ -1299,6 +1301,7 @@ class Game {
       const sub = dt > 1 / 45 ? 2 : 1; // substep physics on slow frames
       for (let i = 0; i < sub; i++) m.update(dt / sub);
       if (!m.paused) { G.projectiles.update(dt); G.subs.update(dt); G.specials.update(dt); }
+      this.events?.update(dt);
       if (m.attract) this._updateAttract(dt);
       else if (m.state === 'playing' && m.local?.alive && this.rig.mode !== 'follow' && this.rig.mode !== 'path') this.rig.follow(m.local, true);
     }

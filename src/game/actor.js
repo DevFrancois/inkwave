@@ -335,6 +335,7 @@ export class Actor {
     if (this.jumpBuffer > 0 && (this.grounded || this.coyote > 0) && !this.climbing) {
       let jv = this.submerged ? P.swimJumpVel : P.jumpVel;
       if (this.surfing) jv *= P.surfJumpVel;
+      if (this.buffs?.jump > 0) jv *= 1.5;   // life ring
       if (onEnemy) jv *= 0.72;
       this.vel.y = jv;
       this.grounded = false; this.coyote = 0; this.jumpBuffer = 0;
@@ -469,6 +470,7 @@ export class Actor {
     else if (onEnemy) { vt = Math.min(vt, P.enemyInkSpeed); A = Math.min(A, P.enemyInkAccel); D = Math.max(P.enemyInkDecel, 0); }
     if (this.status.poison > 0) vt *= SUBS.mist.slow;
     if (this.status.reveal > 0) vt *= SPECIALS.sonar.slow;
+    if (this.buffs?.boost > 0) vt *= 1.35;   // rode the big wave
     if (mh < 0.01) {
       // brake: strong at speed, easing into the stop
       if (sp < 1e-4) { this.vel.x = 0; this.vel.z = 0; return; }
