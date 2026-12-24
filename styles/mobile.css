@@ -244,3 +244,78 @@ html:not(.is-touchui) .iw-corner--bl { display: none; }
   .is-touchui .iw-lobby .iw-btn--ready .iw-btn__sub { display: none; }
 }
 .is-touchui .iw-main__logo .iw-logo__img { width: min(200px, 44vh); }
+
+/* ================= PHONE, HELD UPRIGHT ================= */
+@media (orientation: portrait) and (max-width: 600px) {
+  /* the "turn your phone" hint: a small pill that goes away by itself, never a bar over the header */
+  .iw-touch-rotate.is-armed { left: 50%; right: auto; top: calc(58px + env(safe-area-inset-top)); translate: -50% 0; width: max-content; max-width: 92vw; padding: 7px 14px; border-radius: 999px; animation: iw-rot-out .5s 4s forwards; }
+  .iw-touch-rotate b { display: none; }
+  .iw-touch-rotate span { font-size: 12px; white-space: nowrap; }
+  .iw-touch-rotate i { font-size: 15px; }
+
+  /* title bar */
+  .is-touchui .iw-head .iw-display { font-size: 26px; }
+  .is-touchui .iw-head__sub { display: none; }
+
+  /* main menu */
+  .is-touchui .iw-main__logo { top: calc(12px + env(safe-area-inset-top)); left: 12px; }
+  .is-touchui .iw-main__logo .iw-logo__img { width: 170px; }
+  .is-touchui .iw-main__side { left: auto; right: 10px; top: calc(12px + env(safe-area-inset-top)); bottom: auto; width: 176px; }
+  .is-touchui .iw-main__side .iw-kitcard { display: none; }
+  .is-touchui .iw-main__menu { left: 12px; right: 12px; width: auto; bottom: calc(20px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+  .is-touchui .iw-main__menu .iw-btn.iw-btn--menu { grid-column: span 3; width: auto; min-width: 0; height: 54px; font-size: 16px; }
+  .is-touchui .iw-main__menu .iw-btn.iw-btn--menu:nth-child(n+4) { grid-column: span 2; font-size: 12px; padding-inline: 4px; }
+  .is-touchui .iw-main__menu .iw-btn.iw-btn--menu.iw-btn--xl { grid-column: 1 / -1; height: 84px; font-size: 36px; }
+
+  /* mode select: two by two */
+  .is-touchui .iw-modesel__row, .is-touchui .iw-modesel__row.is-three { position: absolute; left: 10px; right: 10px; top: calc(64px + env(safe-area-inset-top)); bottom: calc(10px + env(safe-area-inset-bottom)); width: auto; height: auto; translate: none; transform: none; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+  .is-touchui .iw-modesel__row .iw-mode { overflow: hidden; width: 100%; height: 100%; min-width: 0; min-height: 0; max-width: none; rotate: none; margin: 0; }
+  .is-touchui .iw-modesel__row .iw-mode__desc, .is-touchui .iw-modesel__row .iw-mode__chips { display: none; }
+
+  /* stage select: stages on top, options under them, START across the bottom */
+  .is-touchui .iw-ss__hero { display: none; }
+  .is-touchui .iw-ss__left { left: 12px; right: 12px; width: auto; top: calc(66px + env(safe-area-inset-top)); bottom: 92px; display: flex; flex-direction: column; gap: 8px; }
+  .is-touchui .iw-ss__list, .is-touchui .iw-ss__list.is-many { flex: 1; min-height: 0; max-height: none; width: auto; overflow-y: auto; touch-action: pan-y; }
+  .is-touchui .iw-ss__list > * { flex: 0 0 52px; min-height: 52px; font-size: 16px; }
+  .is-touchui .iw-ss__match { position: static; width: auto; flex: none; }
+  .is-touchui .iw-ss__foot { left: 12px; right: 12px; bottom: calc(16px + env(safe-area-inset-bottom)); width: auto; display: flex; gap: 8px; }
+  .is-touchui .iw-ss__foot .iw-wchip { display: none; }
+  .is-touchui .iw-ss__foot .iw-btn--start { flex: 1; width: 100%; justify-content: center; }
+}
+
+@media (orientation: portrait) and (max-width: 600px) {
+  .is-touchui .iw-map { zoom: .5; }
+}
+@keyframes iw-rot-out { to { opacity: 0; visibility: hidden; } }
+@media (orientation: portrait) and (max-width: 600px) {
+  .is-touchui .iw-modesel__row .iw-mode { width: 100% !important; height: 100% !important; min-height: 0 !important; display: flex; flex-direction: column; }
+  .is-touchui .iw-modesel__row .iw-mode__art { flex: 1; height: auto; min-height: 0; }
+  .is-touchui .iw-modesel__row .iw-mode__blurb, .is-touchui .iw-modesel__row .iw-mode__go { display: none; }
+  .is-touchui .iw-modesel__row .iw-mode__tape { position: static; align-self: center; margin: 8px 0 10px; white-space: nowrap; }
+  .is-touchui .iw-modesel__row .iw-mode__tape .iw-display { font-size: 17px; }
+  .is-touchui .iw-modesel__row .iw-mode__splat { width: 110px; height: 110px; }
+  .is-touchui .iw-modesel__row .iw-mode__hero.is-boss { width: 120px; }
+}
+@media (orientation: portrait) and (max-width: 600px) {
+  /* pause: the four buttons centred, the match sheet and control table out of the way */
+  .is-touchui .iw-pause .iw-pause__col { left: 50%; top: 50%; transform: translate(-50%, -50%); width: 280px; gap: 18px; }
+  .is-touchui .iw-pause .iw-pause__title { font-size: 40px; text-align: center; }
+  .is-touchui .iw-pause .iw-pause__menu { gap: 12px; }
+  .is-touchui .iw-pause .iw-pause__menu > * { min-height: 56px; font-size: 16px; }
+  .is-touchui .iw-pause__ref, .is-touchui .iw-pause > :not(.iw-pause__col):not(.iw-pause__dim) { display: none !important; }
+  /* how to play: one scrolling column */
+  .is-touchui .iw-howto__body { left: 10px; right: 10px; top: 72px; bottom: 10px; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; touch-action: pan-y; }
+  .is-touchui .iw-howto__body > * { flex: none; width: 100%; }
+  .is-touchui .iw-howto__ctl { padding: 12px; }
+  .is-touchui .iw-howto__ctl * { min-width: 0; }
+  /* settings: full width, help text under the list only */
+  .is-touchui .iw-settings__panel { left: 8px; right: 8px; top: 72px; width: auto; max-height: calc(100% - 82px); overflow-y: auto; touch-action: pan-y; }
+}
+@media (orientation: portrait) and (max-width: 600px) { .is-touchui .iw-settings .iw-prev { display: none; } }
+@media (orientation: portrait) and (max-width: 600px) {
+  .is-touchui .iw-loadout__look .iw-wchip__edit { display: none; }
+  .is-touchui .iw-loadout__look .iw-wchip { max-width: 130px; }
+  .is-touchui .iw-loadout .iw-kit__hint { display: none; }
+}
+/* upright: the match tip sits above the thumb buttons, not across them */
+@media (orientation: portrait) and (max-width: 600px) { .is-touchui .iw-prompt { bottom: 300px; font-size: 12px; white-space: nowrap; } }

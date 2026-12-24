@@ -157,13 +157,15 @@ export class TouchControls {
   // ---- geometry --------------------------------------------------------------------------------------------------
   _layout() {
     const w = innerWidth, h = innerHeight;
-    // Portrait is gated (styles/touch.css draws a "turn your device" card over everything). The card is DOM, but input
-    // here is geometric hit-testing on window, which no DOM element can block — so refuse it explicitly.
+    // Portrait is playable too (the "turned sideways" hint is only a pill that fades).
     this.portrait = h > w;
     // Step unit: driven by the short edge so the cluster keeps its proportions in landscape. Floored at
     // TOUCH.minStep so targets stay thumb-sized rather than being scaled by the UI's --u, which collapses to under
     // half its design size on a phone.
-    const u = (this.u = Math.max(TOUCH.minStep, Math.min(TOUCH.maxStep, Math.min(w, h) * TOUCH.stepFrac)));
+    // upright the cluster has to share a narrow screen with the stick: keep it to a bit over half the width
+    let u = Math.max(TOUCH.minStep, Math.min(TOUCH.maxStep, Math.min(w, h) * TOUCH.stepFrac));
+    if (this.portrait) u = Math.min(u, w * 0.088);
+    this.u = u;
     this.stickR = u * TOUCH.stickR;
     const m = Math.max(u * 0.9, 20);   // absolute floor: the gesture-nav strip is fixed in dp, not in steps
     const cs = this.el ? getComputedStyle(this.el) : null;
@@ -171,7 +173,7 @@ export class TouchControls {
     const sr = Math.max(m, inset('padding-right') + 6), sb = Math.max(u * 0.8, inset('padding-bottom') + 6), stp = Math.max(8, inset('padding-top'));
     for (const b of this.buttons) {
       b.cx = w - sr - b.ux * u;
-      b.cy = b.top ? stp + b.uy * u : h - sb - b.uy * u;
+      b.cy = b.top ? stp + (this.portrait ? 48 : 0) + b.uy * u : h - sb - b.uy * u;   // upright: below the team bar
       b.r = b.ur * u;
       b.el.style.width = b.el.style.height = `${(b.r * 2).toFixed(1)}px`;
       b.el.style.translate = `${(b.cx - b.r).toFixed(1)}px ${(b.cy - b.r).toFixed(1)}px`;   // `translate` is not scaled by .is-down's `scale`
@@ -191,7 +193,7 @@ export class TouchControls {
 
   // ---- pointer handling ------------------------------------------------------------------------------------------
   _down(e) {
-    if (e.pointerType !== 'touch' || !this.input.touch.active || this.portrait) return;
+    if (e.pointerType !== 'touch' || !this.input.touch.active) return;
     // The controls are invisible unless the layer is live, so they must be untouchable too — a hidden control that
     // still fires is how a tap lands on a button nobody can see (and, for the map latch, one that then gets wiped).
     if (!this.enabled) return;
@@ -328,7 +330,7 @@ export class TouchControls {
   // Gate: a live match with no menu open. Deliberately NOT match.controller.enabled — that clears when the local
   // player is splatted, which is exactly when the map (and super-jump planning) must still work.
   update() {
-    const live = G.mode === 'match' && !!G.match && !G.menus?.current && !this.portrait;
+    const live = G.mode === 'match' && !!G.match && !G.menus?.current;
     // Arm the portrait gate only when there is something unusable underneath it — a real menu screen or a match.
     // NOT the loading screen: that is where a player looks to see whether the game is coming up at all, and covering
     // it turns "still loading" into "broken" (which is exactly what an earlier version of this gate did). The title
