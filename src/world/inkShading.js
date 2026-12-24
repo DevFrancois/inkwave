@@ -311,9 +311,6 @@ export const INK_LIGHT_MAPS = /* glsl */`
 if (gInk > 0.0) {
   const vec3 LW = vec3(0.2126, 0.7152, 0.0722);
   irradiance = mix(irradiance, vec3(dot(irradiance, LW)), 0.7 * gInk);
-  #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
-  iblIrradiance = mix(iblIrradiance, vec3(dot(iblIrradiance, LW)), 0.7 * gInk);
-  #endif
 }
 #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular ) && defined( USE_CLEARCOAT )
   // stylised wet reflections: pushed toward a neutral sheen so a blue sky never turns yellow ink olive, then tinted a

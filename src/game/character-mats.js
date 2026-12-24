@@ -1036,7 +1036,7 @@ void iwRE_Direct( const in IncidentLight directLight, const in vec3 geometryPosi
 const GUMMY_AMBIENT = /* glsl */`
 #if defined( RE_IndirectDiffuse )
   // sky / bounce light glowing through the thin parts (inner glow), occluded in crevices
-  reflectedLight.indirectDiffuse += iwGumOn * iwGumTrans * RECIPROCAL_PI * ( irradiance + iblIrradiance ) * ( 0.015 + 0.14 * iwGumThin * iwGumThin ) * iwAO;
+  reflectedLight.indirectDiffuse += iwGumOn * iwGumTrans * RECIPROCAL_PI * irradiance * ( 0.015 + 0.14 * iwGumThin * iwGumThin ) * iwAO;
 #endif
 `;
 function injectGummy(shader) {
