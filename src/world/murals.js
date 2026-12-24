@@ -1,12 +1,14 @@
 // Procedural wall murals / signage, drawn into one canvas atlas that the level shader samples underneath the ink
 // layer. Rows 0-3 are the original tileable 2048x256 strips (ids 0-3, unchanged pixels); below them sit face-fitted
-// decals for Halyard Marina (ids 4+: the ferry's car-deck floor markings and cabin livery). The placement table
+// decals for the loaded stage (ids 4…11, redrawn by texture.userData.setStage(id): Halyard Marina's ferry car-deck
+// markings + cabin livery here, every other stage's from src/world/stages/<id>/murals.js). The placement table
 // travels on texture.userData.murals (indexed by mural id) and is read by levelMaterial.js:
 //   rect  [u0, uw, v0, vh]     atlas rectangle in texture space (v from the bottom: CanvasTexture flips Y)
 //   place [x0, xLen, y0, yLen] where it sits on the face in metres (face u / v); xLen < 0 = strip repeating every
 //                              -xLen face heights (the original rows), yLen <= 0 = full face height
 //   fx    [weather, chip]      how much the surface's paint mottling shows through / its chips + peeling cut the mural
 import * as THREE from 'three';
+import { STAGES } from './stages/index.js';
 
 const W = 2048, RH = 256, ROWS = 4, H = 2048;
 const NAVY = '#27304d', CORAL = '#ec7a6b', TEAL = '#3fa8a2', MUSTARD = '#eec35c', CREAM = '#fbf5e8', SKY = '#7cc6e6';
@@ -17,20 +19,34 @@ const DECK = { x: 0, y: 1040, w: 2048, h: 640, m: [32, 10] };           // ferry
 const CSIDE = { x: 0, y: 1696, w: 1248, h: 240, m: [13, 2.5] };         // ferry-cabin ±Z faces: 13 x 2.5 m
 const CEND = { x: 1264, y: 1696, w: 557, h: 240, m: [5.8, 2.5] };      // ferry-cabin ±X faces: 5.8 x 2.5 m
 
-export async function createMuralTexture() {
+// stage decals (ids 4…11) share one region below the strips; it is redrawn for the loaded stage (setStage)
+const STAGE_R = { x: 0, y: 1040, w: 2048, h: 1008 };
+const STAGE_MURALS = {
+  halyard: (g) => {
+    drawCarDeck(g, DECK);
+    drawCabinSide(g, CSIDE);
+    drawCabinEnd(g, CEND);
+    return [
+      { id: MURAL.deck, ...DECK, place: [0, DECK.m[0], 0, DECK.m[1]], fx: [1, 1] },
+      { id: MURAL.cabinSide, ...CSIDE, fx: [0.85, 1] },
+      { id: MURAL.cabinEnd, ...CEND, fx: [0.85, 1] },
+    ];
+  },
+};
+for (const [id, s] of Object.entries(STAGES)) if (s.drawMurals) STAGE_MURALS[id] = s.drawMurals;
+
+export async function createMuralTexture(stageId = 'halyard') {
   try { await Promise.all([document.fonts.load('120px "Titan One"'), document.fonts.load('800 100px Rubik')]); } catch { /* fallback font */ }
   const c = document.createElement('canvas');
   c.width = W; c.height = H;
   const g = c.getContext('2d');
   g.clearRect(0, 0, W, H);
   const font = (px) => `${px}px "Titan One", "Arial Black", sans-serif`;
+  const fontB = (px) => `800 ${px}px Rubik, "Arial Black", sans-serif`;
   drawBanner(g, 0, font);
   drawChevrons(g, RH, font);
   drawShop(g, RH * 2, font);
   drawShipping(g, RH * 3, font);
-  drawCarDeck(g, DECK);
-  drawCabinSide(g, CSIDE);
-  drawCabinEnd(g, CEND);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
@@ -38,11 +54,27 @@ export async function createMuralTexture() {
   tex.generateMipmaps = true;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   const rect = (r) => [r.x / W, r.w / W, 1 - (r.y + r.h) / H, r.h / H];
-  const murals = [0, 1, 2, 3].map((id) => ({ rect: [0, 1, 1 - (id + 1) * RH / H, RH / H], place: [0, -8, 0, 0], fx: [0, 0] }));
-  murals[MURAL.deck] = { rect: rect(DECK), place: [0, DECK.m[0], 0, DECK.m[1]], fx: [1, 1] };
-  murals[MURAL.cabinSide] = { rect: rect(CSIDE), place: [0, CSIDE.m[0], 0, CSIDE.m[1]], fx: [0.85, 1] };
-  murals[MURAL.cabinEnd] = { rect: rect(CEND), place: [0, CEND.m[0], 0, CEND.m[1]], fx: [0.85, 1] };
-  tex.userData.murals = murals;
+  const kit = { font, fontB, NAVY, CORAL, TEAL, MUSTARD, CREAM, SKY, squid, blob };
+  let cur = null;
+  // (re)draw the stage region for `id` and rebuild the placement table; call before building the level material
+  tex.userData.setStage = (id) => {
+    if (id === cur) return;
+    cur = id;
+    g.clearRect(STAGE_R.x, STAGE_R.y, STAGE_R.w, STAGE_R.h);
+    const murals = [0, 1, 2, 3].map((k) => ({ rect: [0, 1, 1 - (k + 1) * RH / H, RH / H], place: [0, -8, 0, 0], fx: [0, 0] }));
+    let list = [];
+    try {
+      g.save(); g.beginPath(); g.rect(STAGE_R.x, STAGE_R.y, STAGE_R.w, STAGE_R.h); g.clip();
+      list = (STAGE_MURALS[id] && STAGE_MURALS[id](g, { ...STAGE_R }, kit)) || [];
+    } catch (e) { console.error('[inkwave] stage murals failed', id, e); } finally { g.restore(); }
+    for (const m of list) {
+      if (!(m.id >= 4 && m.id <= 11)) { console.warn('[inkwave] mural id out of range (4…11)', id, m.id); continue; }
+      murals[m.id] = { rect: rect(m), place: m.place || [0, m.m[0], 0, m.m[1]], fx: m.fx || [0.85, 1] };
+    }
+    tex.userData.murals = murals;
+    tex.needsUpdate = true;
+  };
+  tex.userData.setStage(stageId);
   return tex;
 }
 
@@ -59,15 +91,12 @@ function blob(g, x, y, r, seed, color) {
 }
 
 function squid(g, x, y, s, color, eye = CREAM) {
-  // a little squid icon (mantle + fins + tentacles + eyes)
+  // the GUERRILLA drop (water mascot)
   g.save(); g.translate(x, y); g.scale(s, s);
   g.fillStyle = color;
-  g.beginPath(); g.moveTo(0, -60); g.bezierCurveTo(34, -40, 34, 10, 26, 22); g.lineTo(-26, 22); g.bezierCurveTo(-34, 10, -34, -40, 0, -60); g.fill();
-  g.beginPath(); g.moveTo(-18, -44); g.lineTo(-46, -30); g.lineTo(-22, -22); g.fill();
-  g.beginPath(); g.moveTo(18, -44); g.lineTo(46, -30); g.lineTo(22, -22); g.fill();
-  for (let i = 0; i < 5; i++) { g.beginPath(); g.ellipse(-20 + i * 10, 34, 5, 14, (i - 2) * 0.15, 0, Math.PI * 2); g.fill(); }
-  g.fillStyle = eye; g.beginPath(); g.ellipse(-10, 2, 7, 9, 0, 0, Math.PI * 2); g.ellipse(10, 2, 7, 9, 0, 0, Math.PI * 2); g.fill();
-  g.fillStyle = NAVY; g.beginPath(); g.arc(-9, 4, 3.5, 0, Math.PI * 2); g.arc(11, 4, 3.5, 0, Math.PI * 2); g.fill();
+  g.beginPath(); g.moveTo(0, -64); g.bezierCurveTo(14, -36, 42, -12, 42, 16); g.bezierCurveTo(42, 40, 23, 54, 0, 54); g.bezierCurveTo(-23, 54, -42, 40, -42, 16); g.bezierCurveTo(-42, -12, -14, -36, 0, -64); g.fill();
+  g.fillStyle = eye; g.beginPath(); g.ellipse(-13, 12, 8, 11, 0, 0, Math.PI * 2); g.ellipse(13, 12, 8, 11, 0, 0, Math.PI * 2); g.fill();
+  g.fillStyle = NAVY; g.beginPath(); g.arc(-12, 14, 4, 0, Math.PI * 2); g.arc(14, 14, 4, 0, Math.PI * 2); g.fill();
   g.restore();
 }
 
@@ -82,13 +111,13 @@ function drawBanner(g, y0, font) {
     const ox = k * 1024;
     blob(g, ox + 170, 120, 88, 1 + k, TEAL);
     squid(g, ox + 170, 128, 1.25, CREAM, NAVY);
-    g.font = font(128);
+    g.font = font(118);
     g.textBaseline = 'alphabetic';
     g.lineJoin = 'round';
-    g.lineWidth = 22; g.strokeStyle = CREAM; g.strokeText('GUERRILLA', ox + 300, 186);
-    g.fillStyle = NAVY; g.fillText('GUERRILLA', ox + 300, 186);
-    g.fillStyle = CORAL; g.fillText('GUERRILLA', ox + 294, 180);
-    g.font = font(34); g.fillStyle = CREAM; g.fillText('PLAZA MAYOR  •  FIESTA EN LA CIUDAD', ox + 320, 205 + 2);
+    g.lineWidth = 22; g.strokeStyle = CREAM; g.strokeText('RUMBLE', ox + 300, 186);
+    g.fillStyle = NAVY; g.fillText('RUMBLE', ox + 300, 186);
+    g.fillStyle = CORAL; g.fillText('RUMBLE', ox + 294, 180);
+    g.font = font(34); g.fillStyle = CREAM; g.fillText('WATER RUMBLE  •  SURF CLUB', ox + 320, 205 + 2);
     // splat accents
     blob(g, ox + 960, 70, 26, 5 + k, MUSTARD);
     blob(g, ox + 925, 110, 12, 7 + k, MUSTARD);
@@ -116,7 +145,7 @@ function drawShop(g, y0, font) {
     g.fillStyle = CORAL; roundRect(g, ox + 40, 30, 944, 150, 40); g.fill();
     g.fillStyle = CREAM; roundRect(g, ox + 54, 44, 916, 122, 30); g.fill();
     g.font = font(92); g.fillStyle = NAVY; g.textBaseline = 'middle';
-    g.fillText('TACOS Y ELOTES', ox + 250, 108);
+    g.fillText('TIDE SNACKS', ox + 250, 108);
     // ice-cream squid icon
     g.fillStyle = MUSTARD; g.beginPath(); g.moveTo(ox + 140, 150); g.lineTo(ox + 110, 90); g.lineTo(ox + 170, 90); g.closePath(); g.fill();
     squid(g, ox + 140, 86, 0.7, CORAL, CREAM);
@@ -133,8 +162,8 @@ function drawShipping(g, y0, font) {
     const ox = k * 1024;
     g.font = font(110); g.textBaseline = 'middle';
     g.fillStyle = 'rgba(251,245,232,0.92)';
-    g.fillText('CARIBE', ox + 140, 110);
-    g.font = font(44); g.fillText('LINEA  ~  FLETE MARITIMO', ox + 150, 190);
+    g.fillText('PIPELINE', ox + 140, 110);
+    g.font = font(44); g.fillText('LINES  ~  SEA FREIGHT', ox + 150, 190);
     // tentacle wave
     g.strokeStyle = 'rgba(251,245,232,0.92)'; g.lineWidth = 16; g.lineCap = 'round';
     g.beginPath(); g.moveTo(ox + 40, 140); g.bezierCurveTo(ox + 70, 60, ox + 120, 200, ox + 110, 70); g.stroke();

@@ -1,4 +1,4 @@
-// Camera rig: third-person follow, death spectate, cinematic paths, orbit, judge overview.
+// Camera rig: third-person follow, death spectate, cinematic paths, orbit, judge overview (stream 4).
 //
 // Follow: the pivot rides critically-damped springs toward the character's *visual* position with velocity
 // feed-forward (smooth starts/stops/landings, no steady lag), a little strafe look-ahead, a soft vertical for jumps
@@ -218,7 +218,8 @@ export class CameraRig {
     // map diorama (eased both ways; reverses smoothly if the key is released mid-swoop)
     const inPlay = this.mode === 'follow' || this.mode === 'spectate';
     const want = this.mapOpen && inPlay ? 1 : 0;
-    this.mapK = want > this.mapK ? Math.min(1, this.mapK + dt / 0.42) : Math.max(0, this.mapK - dt / 0.34);
+    // (branch on the target, not on want > mapK: that compare turned a fully open map back down every few frames)
+    this.mapK = want ? Math.min(1, this.mapK + dt / 0.42) : Math.max(0, this.mapK - dt / 0.34);
     if (this.mapK > 1e-4) {
       this._diorama(dt);
       const e = easeInOut(this.mapK);
@@ -249,7 +250,9 @@ export class CameraRig {
     if (D.layout !== L.layout || Math.abs(D.aspect - aspect) > 1e-3) { D.layout = L.layout; D.aspect = aspect; this._fitDiorama(B, aspect); }
     D.yaw = damp(D.yaw, this.dioLook.x * 0.09, 4, dt);
     D.pitch = damp(D.pitch, -this.dioLook.y * 0.05, 4, dt);
-    this._dioPose(D.d, D.zShift, B, D.yaw, DIO_PITCH + D.pitch, D.pos, D.quat);
+    // online Bravo players look at the stage from their own end (layouts are 180° mirrors, so the same fit holds)
+    const f = this.dioFlip ? 1 : 0;
+    this._dioPose(D.d, f ? -D.zShift : D.zShift, B, D.yaw + f * Math.PI, DIO_PITCH + D.pitch, D.pos, D.quat);
     D.target.copy(_dT);
   }
 
@@ -305,7 +308,7 @@ export class CameraRig {
     const special = !!a.specialActive;
     const p = a.visualPos ? a.visualPos(_v3) : _v3.copy(a.pos);
     // ---- pivot height above the feet (form changes glide)
-    const hT = swim ? 1.15 : squid ? 1.3 : 1.85;
+    const hT = swim ? 1.15 : squid ? 1.3 : a.surfing ? 1.25 : 1.85;   // surfing: lower and wider, the whole board in frame
     const h = this.hgt.step(hT, 11, dt);
     // ---- horizontal: critically-damped with 72 % velocity feed-forward (fluid, no persistent lag)
     const omegaH = flying ? 20 : 30, lead = 0.72 * 2 / omegaH;
@@ -359,13 +362,14 @@ export class CameraRig {
     // ---- FOV: swim speed, super jump, a touch on takeoff; charger zoom
     let fk = 0;
     if (swim) fk = clamp((hs - 6) * 1.1, 0, 7);
+    else if (a.surfing) fk = clamp((hs - 5) * 1.5, 0, 7);
     else if (flying) fk = 6;
     else if (!a.grounded && a.vel.y > 2) fk = 1.2;
     this.fovKick = damp(this.fovKick, fk, 5, dt);
     const charging = a.weaponRunner?.charging ? a.weaponRunner.charge : 0;
     this.zoom = damp(this.zoom, charging > 0.99 ? 14 : charging * 6, 8, dt);
     // ---- boom length: soft probe, fast in / slow out
-    let want = (squid ? 4.1 : this.dist) - charging * 0.6;
+    let want = (squid ? 4.1 : a.surfing ? this.dist + 1.3 : this.dist) - charging * 0.6;
     if (swim) want += clamp((hs - 6) / 6, 0, 1) * 0.35;
     if (flying) want += 1.2;
     this.wantDist = damp(this.wantDist, want, 6, dt);

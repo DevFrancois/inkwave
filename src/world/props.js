@@ -16,6 +16,7 @@ import * as THREE from 'three';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { registerMarinaVessels } from './props-marina-vessels.js';
 import { registerMarinaDock } from './props-marina-dock.js';
+import { STAGES } from './stages/index.js';
 
 const PI = Math.PI, TAU = PI * 2, HP = PI / 2;
 
@@ -375,18 +376,18 @@ function region(x, name, fn) {
   x.save(); x.translate(rx, ry); x.beginPath(); x.rect(0, 0, w, h); x.clip(); fn(x, w, h); x.restore();
 }
 function squidPath(x, cx, cy, s) {
-  // GUERRILLA mark silhouette: a water drop
+  // GUERRILLA mascot silhouette: a water drop
   x.beginPath();
   x.moveTo(cx, cy - 1.0 * s);
-  x.bezierCurveTo(cx + 0.12 * s, cy - 0.66 * s, cx + 0.78 * s, cy - 0.05 * s, cx + 0.78 * s, cy + 0.36 * s);
-  x.bezierCurveTo(cx + 0.78 * s, cy + 0.8 * s, cx + 0.42 * s, cy + 1.0 * s, cx, cy + 1.0 * s);
-  x.bezierCurveTo(cx - 0.42 * s, cy + 1.0 * s, cx - 0.78 * s, cy + 0.8 * s, cx - 0.78 * s, cy + 0.36 * s);
-  x.bezierCurveTo(cx - 0.78 * s, cy - 0.05 * s, cx - 0.12 * s, cy - 0.66 * s, cx, cy - 1.0 * s);
+  x.bezierCurveTo(cx + 0.2 * s, cy - 0.55 * s, cx + 0.68 * s, cy - 0.25 * s, cx + 0.68 * s, cy + 0.2 * s);
+  x.bezierCurveTo(cx + 0.68 * s, cy + 0.6 * s, cx + 0.38 * s, cy + 0.84 * s, cx, cy + 0.84 * s);
+  x.bezierCurveTo(cx - 0.38 * s, cy + 0.84 * s, cx - 0.68 * s, cy + 0.6 * s, cx - 0.68 * s, cy + 0.2 * s);
+  x.bezierCurveTo(cx - 0.68 * s, cy - 0.25 * s, cx - 0.2 * s, cy - 0.55 * s, cx, cy - 1.0 * s);
   x.closePath();
 }
 function drawAtlas(x) {
   x.clearRect(0, 0, AW, AH);
-  // --- sign0: TIDAL LINES (shipping line)
+  // --- sign0: KRAKEN LINES (shipping line)
   region(x, 'sign0', (x, w, h) => {
     x.fillStyle = '#35405a'; x.fillRect(0, 0, w, h);
     x.fillStyle = '#3e4c6b'; for (let i = -4; i < 12; i++) { x.beginPath(); x.moveTo(i * 60, h); x.lineTo(i * 60 + 30, h); x.lineTo(i * 60 + 130, 0); x.lineTo(i * 60 + 100, 0); x.fill(); }
@@ -394,9 +395,9 @@ function drawAtlas(x) {
     x.strokeStyle = '#f2eee6'; x.lineWidth = 15; x.lineCap = 'round';
     x.beginPath(); x.moveTo(56, 150); x.bezierCurveTo(74, 72, 140, 62, 160, 110); x.bezierCurveTo(175, 150, 120, 170, 110, 135); x.bezierCurveTo(102, 110, 135, 100, 140, 120); x.stroke();
     x.beginPath(); x.moveTo(52, 180); x.quadraticCurveTo(80, 164, 108, 180); x.quadraticCurveTo(136, 196, 164, 180); x.stroke();
-    txt(x, 'CARIBE', 355, 100, 74, FD, '#f2eee6', null, 0, 280);
-    txt(x, 'LÍNEAS', 355, 168, 60, FD, '#e5b94d', null, 0, 280);
-    txt(x, 'PUERTO LIBRE  ·  DESDE 1998', 355, 218, 18, FT, '#9fb0cc', null, 0, 280);
+    txt(x, 'PIPELINE', 355, 100, 74, FD, '#f2eee6', null, 0, 280);
+    txt(x, 'LINES', 355, 168, 60, FD, '#e5b94d', null, 0, 280);
+    txt(x, 'HARBOR FREIGHT  ·  EST. 1998', 355, 218, 18, FT, '#9fb0cc', null, 0, 280);
   });
   // --- sign1: TIDE SNACKS
   region(x, 'sign1', (x, w, h) => {
@@ -409,11 +410,11 @@ function drawAtlas(x) {
     x.fillStyle = '#fff'; x.beginPath(); x.arc(84, 116, 15, 0, TAU); x.fill(); x.fillStyle = '#2c2e35'; x.beginPath(); x.arc(80, 116, 8, 0, TAU); x.fill();
     x.strokeStyle = '#2c2e35'; x.lineWidth = 5; x.lineCap = 'round'; x.beginPath(); x.arc(92, 146, 14, 0.2, 1.9); x.stroke();
     x.fillStyle = '#c4614f'; for (const [px, py] of [[122, 108], [140, 132], [118, 156], [152, 110]]) { x.beginPath(); x.arc(px, py, 5, 0, TAU); x.fill(); }
-    txt(x, 'TACOS', 368, 92, 86, FD, '#e9836c', '#fff', 14, 260);
-    txt(x, 'Y ELOTES', 368, 172, 58, FD, '#35405a', '#fff', 10, 270);
-    x.save(); x.translate(470, 36); x.rotate(0.25); x.fillStyle = '#35405a'; rr(x, -44, -16, 88, 32, 10); x.fill(); txt(x, '¡RICO!', 0, 1, 20, FD, '#f0c65c', null, 0, 80); x.restore();
+    txt(x, 'TIDE', 368, 92, 86, FD, '#e9836c', '#fff', 14, 260);
+    txt(x, 'SNACKS', 368, 172, 58, FD, '#35405a', '#fff', 10, 270);
+    x.save(); x.translate(470, 36); x.rotate(0.25); x.fillStyle = '#35405a'; rr(x, -44, -16, 88, 32, 10); x.fill(); txt(x, 'CRUNCH!', 0, 1, 20, FD, '#f0c65c', null, 0, 80); x.restore();
   });
-  // --- sign2: GUERRILLA SKATE
+  // --- sign2: SQUIDKID SKATE
   region(x, 'sign2', (x, w, h) => {
     x.fillStyle = '#f2eee6'; x.fillRect(0, 0, w, h);
     x.fillStyle = '#d9d2f3'; for (let i = -6; i < 14; i++) { x.beginPath(); x.moveTo(i * 44, h); x.lineTo(i * 44 + 22, h); x.lineTo(i * 44 + 122, 0); x.lineTo(i * 44 + 100, 0); x.fill(); }
@@ -424,7 +425,7 @@ function drawAtlas(x) {
     x.fillStyle = '#2c2e35'; x.beginPath(); x.arc(-14, -17, 7, 0, TAU); x.arc(18, -17, 7, 0, TAU); x.fill();
     x.fillStyle = '#e5b94d'; for (const yy of [-78, 78]) for (const xx of [-30, 30]) { x.beginPath(); x.arc(xx, yy, 11, 0, TAU); x.fill(); }
     x.restore();
-    x.save(); x.translate(350, 100); x.rotate(-0.08); txt(x, 'GUERRILLA', 0, 0, 70, FD, '#2c2e35', null, 0, 300); x.restore();
+    x.save(); x.translate(350, 100); x.rotate(-0.08); txt(x, 'GROMS', 0, 0, 70, FD, '#2c2e35', null, 0, 300); x.restore();
     x.save(); x.translate(356, 172); x.rotate(-0.08); x.fillStyle = '#e9836c'; rr(x, -104, -32, 208, 64, 16); x.fill(); txt(x, 'SKATE', 0, 2, 50, FD, '#fff', null, 0, 190); x.restore();
     txt(x, 'DECKS · WHEELS · GEAR', 350, 228, 16, FT, '#7c70bd', null, 0, 280);
   });
@@ -476,7 +477,7 @@ function drawAtlas(x) {
     x.beginPath(); x.moveTo(0, h * 0.62); for (let i = 0; i <= 20; i++) x.lineTo((i / 20) * w, h * 0.62 + Math.sin(i * 0.9) * 22); x.lineTo(w, h * 0.7); for (let i = 20; i >= 0; i--) x.lineTo((i / 20) * w, h * 0.7 + Math.sin(i * 0.9 + 0.8) * 18); x.fill();
     for (const [bx, by, br] of [[70, 120, 34], [160, 200, 22], [110, 250, 14], [190, 90, 16], [60, 330, 18], [180, 400, 28], [90, 450, 12]]) { x.lineWidth = 8; x.strokeStyle = '#fff'; x.beginPath(); x.arc(bx, by, br, 0, TAU); x.stroke(); }
   });
-  // banner emblem: transparent (team colour shows), navy hems, white roundel with a cut-out drop
+  // banner emblem: transparent (team colour shows), navy hems, white roundel with a cut-out squid
   region(x, 'emblem', (x, w, h) => {
     x.clearRect(0, 0, w, h);
     x.fillStyle = '#2c2e35'; x.fillRect(0, 0, w, 34); x.fillRect(0, h - 44, w, 44);
@@ -488,15 +489,15 @@ function drawAtlas(x) {
     x.fillStyle = '#2c2e35'; x.beginPath(); x.arc(w / 2 - 18, 218, 7, 0, TAU); x.arc(w / 2 + 22, 218, 7, 0, TAU); x.fill();
     x.strokeStyle = '#fff'; x.lineWidth = 10; x.lineCap = 'round';
     x.beginPath(); for (let i = 0; i <= 16; i++) { const px = 28 + (i / 16) * (w - 56); x.lineTo(px, 356 + Math.sin(i * 1.2) * 10); } x.stroke();
-    txt(x, 'INK', w / 2, 404, 44, FD, '#fff', null, 0, 200);
+    txt(x, 'SURF', w / 2, 404, 44, FD, '#fff', null, 0, 200);
   });
   // vending headers (glow)
   region(x, 'head0', (x, w, h) => { const g = x.createLinearGradient(0, 0, w, 0); g.addColorStop(0, '#2f7f78'); g.addColorStop(1, '#47aea3'); x.fillStyle = g; x.fillRect(0, 0, w, h); txt(x, 'FIZZ CURRENT', w / 2, h / 2 + 4, 64, FD, '#ffffff', null, 0, w - 60); for (const [bx, by, br] of [[26, 30, 9], [44, 80, 6], [486, 40, 8], [470, 92, 5]]) { x.strokeStyle = '#d9fff8'; x.lineWidth = 4; x.beginPath(); x.arc(bx, by, br, 0, TAU); x.stroke(); } });
-  region(x, 'head1', (x, w, h) => { const g = x.createLinearGradient(0, 0, w, 0); g.addColorStop(0, '#c4614f'); g.addColorStop(1, '#e9836c'); x.fillStyle = g; x.fillRect(0, 0, w, h); txt(x, 'TACOS Y ELOTES', w / 2, h / 2 + 4, 64, FD, '#fff4dc', null, 0, w - 60); });
+  region(x, 'head1', (x, w, h) => { const g = x.createLinearGradient(0, 0, w, 0); g.addColorStop(0, '#c4614f'); g.addColorStop(1, '#e9836c'); x.fillStyle = g; x.fillRect(0, 0, w, h); txt(x, 'TIDE SNACKS', w / 2, h / 2 + 4, 64, FD, '#fff4dc', null, 0, w - 60); });
   // container stencil (alpha)
   region(x, 'stencil', (x, w, h) => {
     x.clearRect(0, 0, w, h);
-    txt(x, 'TIDAL LINES', w / 2, 62, 66, FD, '#fff', null, 0, w - 30);
+    txt(x, 'PIPELINE CO', w / 2, 62, 66, FD, '#fff', null, 0, w - 30);
     x.fillStyle = '#fff'; x.fillRect(24, 106, w - 48, 8);
     txt(x, 'KRKU 204519  3', 30, 150, 40, FT, '#fff', null, 0, w - 60, 'left');
     txt(x, 'MAX GROSS 30,480 KG', 30, 196, 26, FT, '#fff', null, 0, w - 60, 'left');
@@ -552,7 +553,7 @@ function splatShape(x, cx, cy, r, seed, drips = 3) {
   const n = 40;
   for (let i = 0; i <= n; i++) {
     const a = (i / n) * TAU;
-    const k = 1 + 0.16 * Math.sin(a * 5 + seed) + 0.1 * Math.sin(a * 11 + seed * 1.7) + (rnd() < 0.12 ? 0.22 : 0);
+    const k = 1 + 0.09 * Math.sin(a * 3 + seed) + 0.06 * Math.sin(a * 2 + seed * 1.7);
     const px = cx + Math.cos(a) * r * k, py = cy + Math.sin(a) * r * k;
     if (i === 0) x.moveTo(px, py); else x.lineTo(px, py);
   }
@@ -614,8 +615,8 @@ function triSign(x, w, h, fill, border) {
 }
 function miniSquid(x, cx, cy, s, body, eye = '#fff', pupil = INK.navy) {
   squidPath(x, cx, cy, s); x.fillStyle = body; x.fill();
-  x.fillStyle = eye; x.font = `900 ${Math.round(1.05 * s)}px "Arial Black", Impact, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.fillText('G', cx, cy + 0.38 * s);
+  x.fillStyle = eye; x.beginPath(); x.ellipse(cx - 0.2 * s, cy + 0.05 * s, 0.13 * s, 0.17 * s, 0, 0, TAU); x.ellipse(cx + 0.2 * s, cy + 0.05 * s, 0.13 * s, 0.17 * s, 0, 0, TAU); x.fill();
+  x.fillStyle = pupil; x.beginPath(); x.arc(cx - 0.18 * s, cy + 0.09 * s, 0.07 * s, 0, TAU); x.arc(cx + 0.22 * s, cy + 0.09 * s, 0.07 * s, 0, TAU); x.fill();
 }
 function drawStreetPrint(x) {
   const I = INK;
@@ -635,7 +636,7 @@ function drawStreetPrint(x) {
     txt(x, 'FINALS', w / 2, 284, 36, FD, I.navy, null, 0, 160);
     txt(x, 'SAT · 8PM', w / 2, 326, 22, FT, I.navy, null, 0, w - 30, 'center');
     txt(x, 'PIER 3 ARENA · FREE ENTRY', w / 2, 348, 12, FT, I.coraldk, null, 0, w - 30);
-    x.fillStyle = I.navy; x.fillRect(0, h - 18, w, 18); txt(x, 'LIVE ON WAVE RADIO 88.2 FM', w / 2, h - 9, 10, FT, I.cream, null, 0, w - 20);
+    x.fillStyle = I.navy; x.fillRect(0, h - 18, w, 18); txt(x, 'LIVE ON SURF RADIO 88.2 FM', w / 2, h - 9, 10, FT, I.cream, null, 0, w - 20);
     vignette(x, w, h);
   });
   region(x, 'pst1', (x, w, h) => { // LOW TIDE RIOT gig
@@ -654,10 +655,10 @@ function drawStreetPrint(x) {
     txt(x, 'LIVE @ THE SHACK · FRI 9PM', w / 2, 350, 13, FT, I.pink, null, 0, w - 24);
     txt(x, '+ THE BARNACLES · FREE', w / 2, 368, 11, FT, '#c9cfe0', null, 0, w - 24);
   });
-  region(x, 'pst2', (x, w, h) => { // LOST FISH with tear-off tabs
+  region(x, 'pst2', (x, w, h) => { // LOST DROP with tear-off tabs
     paperBG(x, w, h, '#f7f5ef', 31, 0.05);
     txt(x, 'LOST', w / 2, 44, 58, FD, I.red, null, 0, w - 30);
-    txt(x, 'FISH', w / 2, 92, 36, FD, I.navy, null, 0, w - 30);
+    txt(x, 'DROP', w / 2, 92, 36, FD, I.navy, null, 0, w - 30);
     x.save(); x.translate(128, 176); x.rotate(-0.035);
     x.fillStyle = '#fff'; x.fillRect(-78, -60, 156, 118); x.fillStyle = '#bfe0ee'; x.fillRect(-70, -52, 140, 96);
     x.fillStyle = '#9fd0e4'; x.fillRect(-70, 20, 140, 24);
@@ -684,7 +685,7 @@ function drawStreetPrint(x) {
     wavesBand(x, 222, w, 6, 64, I.teal, 0.4); wavesBand(x, 252, w, 7, 72, '#57b2a8', 1.9); wavesBand(x, 290, w, 6, 58, I.tealdk, 3.1);
     txt(x, 'SPLASH', w / 2, 58, 50, FD, I.cream, I.navy, 10, w - 20);
     txt(x, 'FEST', w / 2, 112, 58, FD, I.coral, I.navy, 10, w - 20);
-    txt(x, 'SUMMER MUSIC & INK', w / 2, 150, 13, FT, I.navy, null, 0, w - 30);
+    txt(x, 'SUMMER MUSIC & SURF', w / 2, 150, 13, FT, I.navy, null, 0, w - 30);
     txt(x, 'JULY 12–14', w / 2, 276, 30, FD, I.cream, null, 0, w - 30);
     txt(x, 'LOW TIDE RIOT · DJ KELPY · THE BARNACLES', w / 2, 318, 10, FT, '#e9f6f3', null, 0, w - 24);
     txt(x, 'TIDEWATER PLAZA', w / 2, 344, 14, FT, I.mustard, null, 0, w - 30);
@@ -734,10 +735,10 @@ function drawStreetPrint(x) {
     txt(x, 'SKATE', w / 2, 52, 52, FD, I.cream, I.navy, 10, w - 20);
     txt(x, 'JAM', w / 2, 114, 70, FD, I.mustard, I.navy, 10, w - 20);
     txt(x, 'BEST TRICK CONTEST', w / 2, 276, 15, FT, I.navy, null, 0, w - 24);
-    txt(x, 'SUN 3PM · GUERRILLA SKATE', w / 2, 298, 12, FT, '#5a4f93', null, 0, w - 24);
+    txt(x, 'SUN 3PM · GROM SURF', w / 2, 298, 12, FT, '#5a4f93', null, 0, w - 24);
     vignette(x, w, h, 0.14);
   });
-  region(x, 'pst7', (x, w, h) => { // WAVE RADIO 88.2
+  region(x, 'pst7', (x, w, h) => { // SURF RADIO 88.2
     paperBG(x, w, h, '#e48a73', 71, 0.07);
     x.strokeStyle = I.cream; x.lineCap = 'round';
     for (let i = 0; i < 5; i++) { x.lineWidth = 9 - i; x.beginPath(); x.arc(128, 150, 36 + i * 26, -PI * 0.8, -PI * 0.2); x.stroke(); }
@@ -746,12 +747,12 @@ function drawStreetPrint(x) {
     txt(x, '88.2', w / 2 + 4, 262, 72, FD, '#8c3f31', null, 0, w - 20);
     txt(x, '88.2', w / 2, 258, 72, FD, I.cream, null, 0, w - 20);
     txt(x, 'FM', 220, 222, 22, FD, I.navy, null, 0, 60);
-    txt(x, 'WAVE RADIO', w / 2, 44, 32, FD, I.navy, null, 0, w - 24);
-    txt(x, 'NONSTOP INK HITS', w / 2, 316, 14, FT, I.navy, null, 0, w - 24);
-    txt(x, 'ALL DAY · ALL SPLAT', w / 2, 340, 11, FT, I.cream, null, 0, w - 24);
+    txt(x, 'SURF RADIO', w / 2, 44, 32, FD, I.navy, null, 0, w - 24);
+    txt(x, 'NONSTOP BEACH HITS', w / 2, 316, 14, FT, I.navy, null, 0, w - 24);
+    txt(x, 'ALL DAY · ALL SURF', w / 2, 340, 11, FT, I.cream, null, 0, w - 24);
     vignette(x, w, h);
   });
-  region(x, 'pst8', (x, w, h) => { // TIDAL LINES cruises
+  region(x, 'pst8', (x, w, h) => { // PIPELINE CO cruises
     const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#2f3a57'); g.addColorStop(1, '#3d5a7a'); x.fillStyle = g; x.fillRect(0, 0, w, h);
     const rnd = mulberry32(81); x.fillStyle = 'rgba(244,236,216,0.7)'; for (let i = 0; i < 40; i++) x.fillRect(rnd() * w, rnd() * 150, 2, 2);
     x.fillStyle = I.cream; x.beginPath(); x.arc(196, 70, 22, 0, TAU); x.fill();
@@ -761,7 +762,7 @@ function drawStreetPrint(x) {
     x.strokeStyle = I.mustard; x.lineWidth = 12; x.lineCap = 'round';
     x.beginPath(); x.moveTo(30, 300); x.bezierCurveTo(24, 240, 70, 230, 52, 196); x.stroke(); x.beginPath(); x.arc(52, 188, 8, 0, TAU); x.stroke();
     wavesBand(x, 258, w, 7, 50, I.teal, 0.3); wavesBand(x, 282, w, 6, 44, I.tealdk, 2.1);
-    txt(x, 'TIDAL LINES', w / 2, 36, 32, FD, I.cream, null, 0, w - 24);
+    txt(x, 'PIPELINE CO', w / 2, 36, 32, FD, I.cream, null, 0, w - 24);
     txt(x, 'SAIL THE SEVEN REEFS', w / 2, 118, 16, FT, I.mustard, null, 0, w - 24);
     txt(x, 'DAILY FERRIES · PIER 1', w / 2, 336, 13, FT, I.cream, null, 0, w - 24);
     txt(x, 'kids ride free', w / 2, 358, 11, (p) => FT(p, 600), '#bcd6e8', null, 0, w - 24);
@@ -810,14 +811,14 @@ function drawStreetPrint(x) {
     txt(x, 'BARNACLE BREW', w / 2, 330, 18, FD, I.mustard, null, 0, w - 24);
     txt(x, 'SLOW STEEPED · SEA SALT CARAMEL', w / 2, 356, 10, FT, '#cdebe6', null, 0, w - 24);
   });
-  region(x, 'pw0', (x, w, h) => { // wide: INK THE TOWN (season 3)
+  region(x, 'pw0', (x, w, h) => { // wide: SOAK THE TOWN (season 3)
     paperBG(x, w, h, '#f3ead6', 121, 0.05);
     x.fillStyle = I.mustard; splatShape(x, 108, 124, 92, 5, 3);
     x.fillStyle = I.lav; splatShape(x, 420, 70, 50, 9, 1);
     miniSquid(x, 108, 118, 52, I.navy, '#fff', I.navy);
-    txt(x, 'INK THE TOWN', 336, 88, 50, FD, I.navy, null, 0, 300);
+    txt(x, 'SOAK THE TOWN', 336, 88, 50, FD, I.navy, null, 0, 300);
     txt(x, 'TURF WAR · SEASON 3', 336, 140, 26, FD, I.coral, null, 0, 300);
-    txt(x, 'NEW STAGES · NEW GEAR · SAME CREW', 336, 180, 13, FT, I.navy, null, 0, 300);
+    txt(x, 'NEW STAGES · NEW GEAR · SAME SURFERS', 336, 180, 13, FT, I.navy, null, 0, 300);
     x.fillStyle = I.teal; x.fillRect(0, h - 26, w, 26); txt(x, 'KELPLINE TERMINAL NOW OPEN', w / 2, h - 13, 12, FT, I.cream, null, 0, w - 40);
     vignette(x, w, h, 0.14);
   });
@@ -855,16 +856,16 @@ function drawStreetPrint(x) {
     if (sub) txt(x, sub, 226, h / 2 + 30, 14, FT, fg, null, 0, 280);
   });
   header('cart0', '#eba7c0', I.navy, 'CHILLY SCOOPS', 'SOFT SERVE · POPS · FLOATS', (x, cx, cy) => { x.fillStyle = '#c9934f'; x.beginPath(); x.moveTo(cx - 20, cy - 6); x.lineTo(cx + 20, cy - 6); x.lineTo(cx, cy + 44); x.fill(); x.fillStyle = I.cream; x.beginPath(); x.arc(cx, cy - 14, 22, 0, TAU); x.fill(); x.fillStyle = I.pink; x.beginPath(); x.arc(cx + 4, cy - 30, 14, 0, TAU); x.fill(); });
-  header('cart1', I.mustard, I.navy, 'WAVE DOGS', 'GRILLED · SAUCED · LEGENDARY', (x, cx, cy) => { x.fillStyle = '#e8cf95'; x.beginPath(); x.roundRect(cx - 42, cy - 14, 84, 30, 14); x.fill(); x.fillStyle = I.coral; x.beginPath(); x.roundRect(cx - 46, cy - 8, 92, 16, 8); x.fill(); x.strokeStyle = I.mustard; x.lineWidth = 3; x.beginPath(); for (let i = 0; i < 8; i++) x.lineTo(cx - 36 + i * 10, cy + (i % 2 ? -4 : 3)); x.stroke(); });
+  header('cart1', I.mustard, I.navy, 'BEACH DOGS', 'GRILLED · SAUCED · LEGENDARY', (x, cx, cy) => { x.fillStyle = '#e8cf95'; x.beginPath(); x.roundRect(cx - 42, cy - 14, 84, 30, 14); x.fill(); x.fillStyle = I.coral; x.beginPath(); x.roundRect(cx - 46, cy - 8, 92, 16, 8); x.fill(); x.strokeStyle = I.mustard; x.lineWidth = 3; x.beginPath(); for (let i = 0; i < 8; i++) x.lineTo(cx - 36 + i * 10, cy + (i % 2 ? -4 : 3)); x.stroke(); });
   header('stall0', I.teal, I.cream, 'FRESH CATCH', 'CAUGHT THIS MORNING', (x, cx, cy) => { x.fillStyle = I.cream; x.beginPath(); x.ellipse(cx - 6, cy, 34, 16, 0, 0, TAU); x.fill(); x.beginPath(); x.moveTo(cx + 24, cy); x.lineTo(cx + 44, cy - 16); x.lineTo(cx + 44, cy + 16); x.fill(); x.fillStyle = I.teal; x.beginPath(); x.arc(cx - 24, cy - 3, 4, 0, TAU); x.fill(); });
   header('stall1', '#8cc49a', I.navy, 'HARBOR GREENS', 'FRUIT · VEG · HERBS', (x, cx, cy) => { x.fillStyle = I.mustard; x.beginPath(); x.ellipse(cx - 12, cy + 4, 20, 16, 0.4, 0, TAU); x.fill(); x.fillStyle = I.coral; x.beginPath(); x.arc(cx + 16, cy + 8, 16, 0, TAU); x.fill(); x.fillStyle = '#4f9a57'; x.beginPath(); x.ellipse(cx + 18, cy - 12, 8, 4, -0.6, 0, TAU); x.fill(); });
-  header('stall2', I.lav, I.cream, 'SPLAT MERCH', 'TEES · CAPS · STICKERS', (x, cx, cy) => { x.fillStyle = I.cream; x.beginPath(); x.moveTo(cx - 30, cy - 26); x.lineTo(cx - 12, cy - 30); x.quadraticCurveTo(cx, cy - 22, cx + 12, cy - 30); x.lineTo(cx + 30, cy - 26); x.lineTo(cx + 38, cy - 10); x.lineTo(cx + 24, cy - 6); x.lineTo(cx + 24, cy + 30); x.lineTo(cx - 24, cy + 30); x.lineTo(cx - 24, cy - 6); x.lineTo(cx - 38, cy - 10); x.closePath(); x.fill(); x.fillStyle = I.coral; splatShape(x, cx, cy + 6, 10, 4, 0); });
+  header('stall2', I.lav, I.cream, 'SURF MERCH', 'TEES · CAPS · STICKERS', (x, cx, cy) => { x.fillStyle = I.cream; x.beginPath(); x.moveTo(cx - 30, cy - 26); x.lineTo(cx - 12, cy - 30); x.quadraticCurveTo(cx, cy - 22, cx + 12, cy - 30); x.lineTo(cx + 30, cy - 26); x.lineTo(cx + 38, cy - 10); x.lineTo(cx + 24, cy - 6); x.lineTo(cx + 24, cy + 30); x.lineTo(cx - 24, cy + 30); x.lineTo(cx - 24, cy - 6); x.lineTo(cx - 38, cy - 10); x.closePath(); x.fill(); x.fillStyle = I.coral; splatShape(x, cx, cy + 6, 10, 4, 0); });
   region(x, 'chalk', (x, w, h) => { // chalk menu board
     x.fillStyle = '#34403d'; x.fillRect(0, 0, w, h);
     const rnd = mulberry32(151); for (let i = 0; i < 90; i++) { x.fillStyle = `rgba(255,255,255,${0.02 + rnd() * 0.05})`; x.beginPath(); x.ellipse(rnd() * w, rnd() * h, 6 + rnd() * 30, 2 + rnd() * 6, rnd() * PI, 0, TAU); x.fill(); }
     const chalkTxt = (s, cx, cy, px, col, al = 'center', font = FD) => { txt(x, s, cx, cy, px, font, col, null, 0, w - 30, al); };
     chalkTxt('TODAY', w / 2, 34, 32, '#f3efe4');
-    const items = [['WAVE DOG', '3.50'], ['SEA FRIES', '2.00'], ['FISH TACO', '4.00'], ['KELP SHAKE', '3.00'], ['FIZZ', '1.50']];
+    const items = [['BEACH DOG', '3.50'], ['SEA FRIES', '2.00'], ['FISH TACO', '4.00'], ['KELP SHAKE', '3.00'], ['FIZZ', '1.50']];
     items.forEach(([a, b], i) => {
       const y = 76 + i * 34;
       chalkTxt(a, 18, y, 17, '#f3efe4', 'left', FT);
@@ -914,7 +915,7 @@ function drawStreetPrint(x) {
     lines(x, 72, 56, 48, 6, 7, '#9a9ca2', seed + 1); lines(x, 8, 104, w - 16, 3, 7, '#9a9ca2', seed + 2);
   });
   paperFront('news0', 'HARBOR DAILY', 'TURF RECORD!', I.coral, 171);
-  paperFront('news1', 'INK WEEKLY', 'NEW SEASON', I.teal, 181);
+  paperFront('news1', 'SURF WEEKLY', 'NEW SEASON', I.teal, 181);
   region(x, 'qr', (x, w, h) => {
     x.fillStyle = '#fff'; x.beginPath(); x.roundRect(0, 0, w, h, 14); x.fill();
     x.fillStyle = I.tealdk; x.fillRect(0, 0, w, 30); txt(x, 'RIDE ME', w / 2, 15, 16, FD, '#fff', null, 0, w - 10);
@@ -936,7 +937,7 @@ function drawStreetPrint(x) {
     x.fillStyle = '#b4b4b4'; x.beginPath(); x.arc(c, c, 40, 0, TAU); x.fill();
     miniSquid(x, c, c + 2, 30, '#e2e2e2', '#8a8a8a', '#e2e2e2');
     x.font = FT(15); x.fillStyle = '#e8e8e8'; x.textAlign = 'center'; x.textBaseline = 'middle';
-    const s = 'INKWAVE HARBOR · SEWER · INKWAVE HARBOR · SEWER · ';
+    const s = 'RUMBLE BAY · SEWER · RUMBLE BAY · SEWER · ';
     for (let i = 0; i < s.length; i++) { const a = (i / s.length) * TAU - HP; x.save(); x.translate(c + Math.cos(a) * 95, c + Math.sin(a) * 95); x.rotate(a + HP); x.fillText(s[i], 0, 0); x.restore(); }
   });
   region(x, 'gully', (x, w, h) => { x.clearRect(0, 0, w, h); x.fillStyle = '#fff'; x.fillRect(0, 0, w, 10); x.fillRect(0, h - 10, w, 10); x.fillRect(0, 0, 10, h); x.fillRect(w - 10, 0, 10, h); for (let i = 1; i < 8; i++) x.fillRect(i * 16 - 3, 0, 6, h); x.fillRect(0, h / 2 - 4, w, 8); });
@@ -955,7 +956,7 @@ function drawStreetPrint(x) {
   const disc = (x, r, c) => { x.fillStyle = c; x.beginPath(); x.arc(0, 0, r, 0, TAU); x.fill(); };
   stk(0, (x) => { disc(x, 29, '#fff'); disc(x, 25, I.teal); miniSquid(x, 0, 2, 18, I.cream); });
   stk(1, (x) => { starburst(x, 0, 0, 29, 13, 5, '#fff', -HP); starburst(x, 0, 0, 24, 10, 5, I.mustard, -HP); });
-  stk(2, (x) => { x.fillStyle = '#fff'; x.beginPath(); x.roundRect(-29, -20, 58, 36, 10); x.fill(); x.beginPath(); x.moveTo(-10, 14); x.lineTo(-18, 28); x.lineTo(2, 14); x.fill(); x.fillStyle = I.coral; x.beginPath(); x.roundRect(-25, -16, 50, 28, 8); x.fill(); txt(x, 'INK!', 0, -2, 18, FD, '#fff', null, 0, 44); });
+  stk(2, (x) => { x.fillStyle = '#fff'; x.beginPath(); x.roundRect(-29, -20, 58, 36, 10); x.fill(); x.beginPath(); x.moveTo(-10, 14); x.lineTo(-18, 28); x.lineTo(2, 14); x.fill(); x.fillStyle = I.coral; x.beginPath(); x.roundRect(-25, -16, 50, 28, 8); x.fill(); txt(x, 'SURF!', 0, -2, 18, FD, '#fff', null, 0, 44); });
   stk(3, (x) => { disc(x, 29, '#fff'); disc(x, 25, I.ink); x.fillStyle = I.mustard; x.beginPath(); x.moveTo(4, -18); x.lineTo(-9, 3); x.lineTo(0, 3); x.lineTo(-4, 18); x.lineTo(10, -3); x.lineTo(1, -3); x.closePath(); x.fill(); });
   stk(4, (x) => { x.fillStyle = '#fff'; x.beginPath(); x.moveTo(0, 26); x.bezierCurveTo(-40, -2, -18, -34, 0, -12); x.bezierCurveTo(18, -34, 40, -2, 0, 26); x.fill(); x.fillStyle = I.pink; x.beginPath(); x.moveTo(0, 20); x.bezierCurveTo(-32, -2, -16, -27, 0, -8); x.bezierCurveTo(16, -27, 32, -2, 0, 20); x.fill(); });
   stk(5, (x) => { x.fillStyle = I.navy; x.beginPath(); x.roundRect(-30, -16, 60, 32, 8); x.fill(); txt(x, 'SK8', 0, 1, 22, FD, I.mustard, null, 0, 52); });
@@ -976,7 +977,7 @@ function drawStreetPrint(x) {
   region(x, 'sg3', (x, w, h) => { x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.fillStyle = I.red; x.fillRect(0, 0, w, 44); x.fillStyle = '#fff'; x.beginPath(); x.ellipse(w / 2, 22, 52, 15, 0, 0, TAU); x.fill(); txt(x, 'DANGER', w / 2, 23, 20, FD, I.red, null, 0, 96); txt(x, 'DEEP', w / 2, 70, 26, FD, I.ink, null, 0, 110); txt(x, 'WATER', w / 2, 102, 24, FD, I.ink, null, 0, 110); x.strokeStyle = I.ink; x.lineWidth = 4; x.strokeRect(2, 2, w - 4, h - 4); });
   region(x, 'sg4', (x, w, h) => { x.fillStyle = '#fff'; x.beginPath(); x.roundRect(0, 0, w, h, 12); x.fill(); x.fillStyle = '#3f6fb0'; x.beginPath(); x.roundRect(6, 6, w - 12, h - 12, 9); x.fill(); txt(x, 'P', w / 2, 52, 68, FD, '#fff', null, 0, 90); txt(x, '2 HR', w / 2, 104, 20, FT, '#fff', null, 0, 100); });
   region(x, 'sg5', (x, w, h) => { roundSign(x, w, h, I.red, I.red, false); x.fillStyle = '#fff'; x.fillRect(22, h / 2 - 12, w - 44, 24); });
-  region(x, 'sg6', (x, w, h) => { x.clearRect(0, 0, w, h); x.save(); x.translate(w / 2, h / 2); x.rotate(PI / 4); x.fillStyle = I.ink; x.fillRect(-44, -44, 88, 88); x.fillStyle = '#f1c95c'; x.fillRect(-39, -39, 78, 78); x.restore(); x.fillStyle = I.teal; splatShape(x, w / 2, h / 2 - 8, 16, 21, 2); txt(x, 'WET INK', w / 2, h / 2 + 30, 12, FT, I.ink, null, 0, 70); });
+  region(x, 'sg6', (x, w, h) => { x.clearRect(0, 0, w, h); x.save(); x.translate(w / 2, h / 2); x.rotate(PI / 4); x.fillStyle = I.ink; x.fillRect(-44, -44, 88, 88); x.fillStyle = '#f1c95c'; x.fillRect(-39, -39, 78, 78); x.restore(); x.fillStyle = I.teal; splatShape(x, w / 2, h / 2 - 8, 16, 21, 2); txt(x, 'WET FLOOR', w / 2, h / 2 + 30, 12, FT, I.ink, null, 0, 70); });
   region(x, 'sg7', (x, w, h) => { triSign(x, w, h, '#fff', I.red); x.fillStyle = I.ink; x.beginPath(); x.moveTo(64, 38); x.lineTo(56, 50); x.lineTo(72, 50); x.fill(); x.beginPath(); x.moveTo(64, 100); x.lineTo(56, 88); x.lineTo(72, 88); x.fill(); txt(x, '2.0 m', 64, 70, 20, FT, I.ink, null, 0, 70); });
   // fingerpost blades (alpha pointed ends)
   const blade = (i, text, right, bg, fg) => region(x, 'bl' + i, (x, w, h) => {
@@ -1168,7 +1169,9 @@ class Builder {
   tube(mat, c, pts, r, o = {}) { this.add(mat, tubeGeo(pts, r, o.radial ?? 8, !!o.closed, o.up || null), c, o.x || 0, o.y || 0, o.z || 0, o); }
   decal(name, w, h, x, y, z, o = {}) { this.add(o.glow ? 'glow' : 'paint', G.plane(w, h), o.tint ?? 'white', x, y, z, { ...o, uv: regUV(name), ao: false }); }
   blob(w, d, x = 0, z = 0) { if (this.aoBase == null) return; this.add('blob', G.plane(1, 1), 'white', x, 0.012, z, { rx: -HP, sx: w, sy: d, uvs: [1, 1] }); this.tris -= 2; }
-  col(x0, y0, z0, x1, y1, z1) { this.cols.push([x0, y0, z0, x1, y1, z1]); }
+  // collision box (local, metres). Optional flags (stage packs): o.roof = an off-limits top (never inkable, you slide
+  // off), o.perch = a top you can stand on but never ink, o.rail = a railing (kids blocked; shots / ink / squids pass)
+  col(x0, y0, z0, x1, y1, z1, o) { const f = (o && o.roof ? 1 : 0) | (o && o.rail ? 2 : 0) | (o && o.perch ? 4 : 0); this.cols.push(f ? [x0, y0, z0, x1, y1, z1, f] : [x0, y0, z0, x1, y1, z1]); }
   spin(kind, x, y, z, o = {}) { this.k._spin.push({ kind, base: this._m(x, y, z, o), speed: o.speed ?? 8, phase: this.r(0, TAU) }); this.tris += this.k._tplTris(kind); }
   blink(c, x, y, z, o = {}) { this.k._blink.push({ m: this._m(x, y, z, { s: o.size ?? 0.045 }), color: col(c).clone(), rate: o.rate ?? 1, phase: o.phase ?? this.r(0, TAU), lo: o.lo ?? 0.25, hi: o.hi ?? 5 }); this.tris += 84; }
   flag(x, y, z, o = {}) { this.k._flags.push({ m: this._m(x, y, z, o), team: o.team ?? null, color: col(o.color ?? 'offwhite').clone(), tint: o.tint ?? 0 }); this.tris += 16; }
@@ -1215,7 +1218,7 @@ D.railing = {
     B.sph('gloss', c, 0.04, L, H - 0.018, 0, { ws: 10, hs: 6 });
     B.cyl('gloss', c, 0.021, L, L / 2, H * 0.55, 0, { rz: HP, seg: 8, open: true });
     B.cyl('gloss', c, 0.018, L, L / 2, 0.15, 0, { rz: HP, seg: 8, open: true });
-    B.col(-0.05, 0, -0.06, L + 0.05, H, 0.06);
+    B.col(-0.05, 0, -0.06, L + 0.05, H, 0.06, { rail: true });
   },
 };
 
@@ -1244,7 +1247,7 @@ D.fence = {
         B.cyl('gloss', c, 0.016, w, xm, (y0 + top) / 2 + 0.15, 0, { rz: HP, seg: 6, open: true });
       }
     }
-    B.col(-0.3, 0, -0.14, L + 0.3, top, 0.14);
+    B.col(-0.3, 0, -0.14, L + 0.3, top, 0.14, { rail: true });   // see-through fence: kids blocked, shots / ink / squids pass
   },
 };
 
@@ -1610,7 +1613,7 @@ D.ladder = {
 };
 
 D.sign = {
-  desc: 'Billboard with a bold original brand graphic on twin steel posts with goose-neck spot lamps. variant 0 TIDAL LINES, 1 TIDE SNACKS, 2 GUERRILLA SKATE, 3 BARNACLE BREW. wall:true mounts it flat on a wall (z=0).',
+  desc: 'Billboard with a bold original brand graphic on twin steel posts with goose-neck spot lamps. variant 0 PIPELINE CO, 1 TIDE SNACKS, 2 GROM SURF, 3 BARNACLE BREW. wall:true mounts it flat on a wall (z=0).',
   params: { width: 'm board (2.8)', height: 'm board (1.4)', color: 'frame (charcoal)', wall: 'bool' }, variants: 4, mount: 'ground|wall',
   build(B, o) {
     const W = o.width ?? 2.8, Hs = o.height ?? 1.4, v = (o.variant ?? 0) % 4, wall = !!o.wall, fc = o.color ?? 'charcoal';
@@ -1642,11 +1645,9 @@ D.sign = {
 
 const NEON = {
   0: { W: 0.9, H: 0.95, paths: () => {
-    const drop = smoothPts([[0, 0.36], [0.05, 0.25], [0.18, 0.08], [0.22, -0.05], [0.16, -0.19], [0, -0.25], [-0.16, -0.19], [-0.22, -0.05], [-0.18, 0.08], [-0.05, 0.25]], true, 40);
-    const out = [{ pts: drop, closed: true, c: 'n_pink' }];
-    for (let i = 0; i < 2; i++) { const p = []; for (let j = 0; j <= 16; j++) { const x = -0.3 + j * 0.0375; p.push([x, -0.33 - i * 0.07 + 0.015 * Math.sin(x * 20 + i)]); } out.push({ pts: p, closed: false, c: 'n_cyan' }); }
-    out.push({ pts: smoothPts([[-0.08, 0.1], [-0.12, 0.02], [-0.1, -0.08], [-0.02, -0.14], [0.07, -0.1], [0.07, -0.03], [-0.01, -0.03]], false, 18), closed: false, c: 'n_white' });
-    return out;
+    const drop = smoothPts([[0, 0.38], [0.1, 0.2], [0.23, 0.0], [0.25, -0.16], [0.15, -0.32], [0, -0.37], [-0.15, -0.32], [-0.25, -0.16], [-0.23, 0.0], [-0.1, 0.2]], true, 40);
+    const wave = smoothPts([[-0.17, -0.2], [-0.13, -0.04], [0, 0.03], [0.11, -0.03], [0.1, -0.12], [0.03, -0.12], [0.03, -0.2], [0.16, -0.23]], false, 26);
+    return [{ pts: drop, closed: true, c: 'n_cyan' }, { pts: wave, closed: false, c: 'n_white' }];
   } },
   1: { W: 1.2, H: 0.75, paths: () => {
     const out = [{ pts: circlePts(-0.3, 0.1, 0.14, 22), closed: true, c: 'n_yellow' }];
@@ -1675,7 +1676,7 @@ const NEON = {
 const NEON_COL = { n_pink: '#ff86c2', n_white: '#e8f6ff', n_yellow: '#ffd978', n_cyan: '#7ee8ff', n_coral: '#ff9c7a', n_lavender: '#c6a8ff' };
 
 D.neon = {
-  desc: 'Wall neon sign: glass tubes (emissive ×4.5, blooms) on a dark backing board with stand-offs (wall at z=0, pos.y = board bottom). variant 0 drop, 1 sun + waves, 2 fish + bubbles, 3 star badge.',
+  desc: 'Wall neon sign: glass tubes (emissive ×4.5, blooms) on a dark backing board with stand-offs (wall at z=0, pos.y = board bottom). variant 0 water drop, 1 sun + waves, 2 fish + bubbles, 3 star badge.',
   params: { color: 'override tube colour', scale: 'uniform' }, variants: 4, mount: 'wall',
   build(B, o) {
     B.aoBase = null;
@@ -2001,7 +2002,7 @@ D.lightpole = {
 };
 
 D.container_door = {
-  desc: 'Shipping-container door end panel to stick on the end face of a container box (face at z=0, pos = bottom centre): corner posts, header/sill, twin ribbed leaves, four lock bars with cams + handles, hinges, TIDAL LINES stencil.',
+  desc: 'Shipping-container door end panel to stick on the end face of a container box (face at z=0, pos = bottom centre): corner posts, header/sill, twin ribbed leaves, four lock bars with cams + handles, hinges, PIPELINE CO stencil.',
   params: { width: 'm (2.44)', height: 'm (2.59)', color: 'container paint (coral)' }, variants: 1, mount: 'wall',
   build(B, o) {
     const W = o.width ?? 2.44, H = o.height ?? 2.59, c = o.color ?? 'coraldark', dark = shade(c, 0.82);
@@ -2212,7 +2213,7 @@ function paperSheet(B, name, w, h, x, y, z, rz = 0, tape = 'corners') {
 }
 
 D.poster = {
-  desc: 'Paper posters on a wall (z = 0). variant 0–11 = event / notice posters, 12 = wide INK THE TOWN print, 13 = torn remnants. count > 1 pastes up an overlapping cluster with stickers and torn scraps.',
+  desc: 'Paper posters on a wall (z = 0). variant 0–11 = event / notice posters, 12 = wide SOAK THE TOWN print, 13 = torn remnants. count > 1 pastes up an overlapping cluster with stickers and torn scraps.',
   params: { count: '1–6 (1)', seed: 'layout' }, variants: 14, mount: 'wall',
   build(B, o) {
     B.aoBase = null;
@@ -2380,7 +2381,7 @@ D.bikerack = {
       bike(B, pick(B, BIKE_COLS), B.r() < 0.4);
       B.pop();
     }
-    B.col(-0.25, 0, -0.95, (n - 1) * sp + 0.45, 1.05, 0.95);
+    B.col(-0.25, 0, -0.95, (n - 1) * sp + 0.45, 1.05, 0.95, { rail: true });   // hoops + bike frames: see-through
     B.blob(n * sp + 0.6, 2.0, (n - 1) * sp / 2, 0);
   },
 };
@@ -2511,7 +2512,7 @@ D.stall = {
   },
 };
 D.cart = {
-  desc: 'Street food cart facing +Z (serving side): variant 0 CHILLY SCOOPS ice-cream cart (freezer lids, cone rack, menu board), 1 WAVE DOGS grill cart (grill with sizzling dogs, condiment bottles, napkins). Two big wheels, push bar, striped parasol, header sign.',
+  desc: 'Street food cart facing +Z (serving side): variant 0 CHILLY SCOOPS ice-cream cart (freezer lids, cone rack, menu board), 1 BEACH DOGS grill cart (grill with sizzling dogs, condiment bottles, napkins). Two big wheels, push bar, striped parasol, header sign.',
   params: {}, variants: 2, mount: 'ground',
   build(B, o) {
     const v = (o.variant ?? 0) % 2, c = v ? 'mustard' : 'pink', W = 1.5, Dd = 0.75, Hb = 0.95;
@@ -2772,7 +2773,7 @@ D.hydrant = {
   },
 };
 D.newsbox = {
-  desc: 'variant 0 = newspaper vending box (window with a front page, coin slot, pull handle, legs); 1 = pair of boxes (HARBOR DAILY + INK WEEKLY); 2 = rounded harbor mail post box with collection plate.',
+  desc: 'variant 0 = newspaper vending box (window with a front page, coin slot, pull handle, legs); 1 = pair of boxes (HARBOR DAILY + SURF WEEKLY); 2 = rounded harbor mail post box with collection plate.',
   params: {}, variants: 3, mount: 'ground',
   build(B, o) {
     const v = (o.variant ?? 0) % 3;
@@ -3075,6 +3076,13 @@ const PACK_HELPERS = {
 };
 registerMarinaVessels(D, PACK_HELPERS);
 registerMarinaDock(D, PACK_HELPERS);
+// stage-owned packs (src/world/stages/<id>/props.js, types prefixed '<id>_'), each on its own: a broken pack only loses
+// its own types (and never overrides a type that already exists)
+for (const [id, st] of Object.entries(STAGES)) {
+  if (!st.register) continue;
+  const before = new Set(Object.keys(D));
+  try { st.register(D, PACK_HELPERS); } catch (e) { console.error(`[inkwave] stage prop pack ${id} failed`, e); for (const k of Object.keys(D)) if (!before.has(k)) delete D[k]; }
+}
 
 export class PropKit {
   constructor(scene, opts = {}) {
@@ -3146,22 +3154,38 @@ export class PropKit {
     def.build(B, o);
     this.lastTris = B.tris;
     this.count++;
-    return { colliders: this._xfCols(B.cols, pos, rotY, scale) };
+    return { colliders: this._xfCols(B.cols, pos, rotY, scale, !!o.oboxCols) };
   }
 
-  _xfCols(cols, pos, rotY, s) {
+  // Local collider boxes → level boxes. A quarter-turned prop gives exact axis-aligned boxes; any other angle gives the
+  // rotated box's world AABB — or, with `obox` (the placement asked for it: a stage laid out at an angle), the box
+  // turned with the prop. Stage-pack flags (roof / rail / perch) ride along.
+  _xfCols(cols, pos, rotY, s, obox = false) {
     const q = Math.round(rotY / HP), snapped = Math.abs(rotY - q * HP) < 1e-3;
     const qq = ((q % 4) + 4) % 4;
     const c = snapped ? [1, 0, -1, 0][qq] : Math.cos(rotY), sn = snapped ? [0, 1, 0, -1][qq] : Math.sin(rotY);
     const out = [];
+    const r4 = (v) => Math.round(v * 1e4) / 1e4;
     for (const b of cols) {
-      let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
-      for (const [lx, lz] of [[b[0], b[2]], [b[3], b[2]], [b[3], b[5]], [b[0], b[5]]]) {
-        const x = (lx * c + lz * sn) * s, z = (-lx * sn + lz * c) * s;
-        x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z);
+      let box;
+      if (!snapped) {
+        // turned prop: keep the collider turned with it (a world-axis box would swell past the real shape)
+        const mx = (b[0] + b[3]) / 2, mz = (b[2] + b[5]) / 2;
+        const cx = (mx * c + mz * sn) * s, cz = (-mx * sn + mz * c) * s;
+        box = { obox: true, center: [r4(pos[0] + cx), r4(pos[1] + ((b[1] + b[4]) / 2) * s), r4(pos[2] + cz)],
+          size: [r4((b[3] - b[0]) * s), r4((b[4] - b[1]) * s), r4((b[5] - b[2]) * s)], rotY: (rotY * 180) / Math.PI };
+      } else {
+        let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+        for (const [lx, lz] of [[b[0], b[2]], [b[3], b[2]], [b[3], b[5]], [b[0], b[5]]]) {
+          const x = (lx * c + lz * sn) * s, z = (-lx * sn + lz * c) * s;
+          x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z);
+        }
+        box = { min: [r4(pos[0] + x0), r4(pos[1] + b[1] * s), r4(pos[2] + z0)], max: [r4(pos[0] + x1), r4(pos[1] + b[4] * s), r4(pos[2] + z1)] };
       }
-      const r4 = (v) => Math.round(v * 1e4) / 1e4;
-      out.push({ min: [r4(pos[0] + x0), r4(pos[1] + b[1] * s), r4(pos[2] + z0)], max: [r4(pos[0] + x1), r4(pos[1] + b[4] * s), r4(pos[2] + z1)] });
+      if (b[6] & 1) box.roof = true;
+      if (b[6] & 2) box.rail = true;
+      if (b[6] & 4) box.perch = true;
+      out.push(box);
     }
     return out;
   }

@@ -1,4 +1,4 @@
-// INKWAVE — screen FX. One full-screen composite pass inserted after the grade pass, before OutputPass
+// INKWAVE — screen FX (stream 6). One full-screen composite pass inserted after the grade pass, before OutputPass
 // (linear HDR), plus a GPU "lens ink" field: glossy metaball ink blobs on the camera lens that splat, drip and slide.
 //
 //   const sfx = new ScreenFX(R, G)      // R = core/renderer.js wrapper; installs itself with R.setExtraPass()
@@ -430,17 +430,6 @@ class LensInk {
       const l = this.add('drop', ch, x, y, size * rnd(0.5, 0.72), { I: 1.25, life: life * rnd(0.75, 1.0), stick: rnd(0.5, 1.2) });
       l.mass = 0.6;
     }
-    // arms: fat necks (elongated metaballs) ending in bulbs; some stubby, one or two long
-    for (let i = 0; i < arms; i++) {
-      const a = rot0 + ((i + rnd(-0.3, 0.3)) / arms) * TAU;
-      const long = Math.random() < 0.3;
-      const L = size * (long ? rnd(1.35, 1.8) : rnd(0.85, 1.2));
-      const [nx, ny] = P(cx, cy, a, L * 0.5);
-      this.add('arm', ch, nx, ny, size * 0.3, { rx: size * rnd(0.2, 0.3) * (long ? 0.8 : 1), ry: L * 0.5, rot: a - Math.PI / 2, I: 1.3, life: life * rnd(0.6, 0.85) });
-      const [bx, by] = P(cx, cy, a, L);
-      const b = this.add('drop', ch, bx, by, size * (long ? rnd(0.26, 0.34) : rnd(0.3, 0.42)), { I: 1.35, life: life * rnd(0.7, 1.0), stick: rnd(0.4, 1.1) });
-      b.mass = 0.4;
-    }
     // satellites flung outward (a few stretched along their flight direction)
     for (let i = 0; i < sats; i++) {
       const a = Math.random() * TAU, d = size * rnd(1.45, 2.5);
@@ -623,7 +612,7 @@ export class ScreenFX {
       this.s.chroma = Math.min(1, this.s.chroma + 0.25);
       if (id === 'storm') this.s.aura = Math.max(this.s.aura, 0.9);
     });
-    // explosions: typed events when the weapons emit them, otherwise the positional 'shake' requests (bombs, slams)
+    // explosions: typed events when stream 4 emits them, otherwise the positional 'shake' requests (bombs, slams)
     const blast = (pos, amount, color) => {
       if (!pos || !live()) return;
       const lb = this.s.lastBlast;

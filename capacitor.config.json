@@ -1,0 +1,7 @@
+{
+  "appId": "com.heyligermedia.guerrilla",
+  "appName": "Water Rumble",
+  "webDir": "dist",
+  "backgroundColor": "#0d1020",
+  "ios": { "contentInset": "never", "scrollEnabled": false, "allowsLinkPreview": false }
+}

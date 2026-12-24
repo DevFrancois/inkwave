@@ -1,13 +1,28 @@
 {
-  "name": "inkwave",
-  "version": "1.0.0",
-  "description": "An original Splatoon-style 4v4 turf-war shooter for the browser, built on three.js.",
+  "name": "guerrilla",
+  "productName": "Water Rumble",
+  "version": "1.1.0",
+  "description": "Water Rumble — a surf + water-gun shooter. Based on INKWAVE by Jayden Davis (MIT).",
+  "main": "electron/main.cjs",
   "scripts": {
-    "start": "python3 tools/serve.py 8490",
-    "check": "for f in $(find src tools -name '*.js' -o -name '*.mjs'); do node --check \"$f\" || exit 1; done && echo 'syntax ok'",
+    "start": "electron .",
+    "serve": "node tools/py.mjs tools/serve.py",
+    "check": "node tools/check-syntax.mjs",
+    "package": "electron-packager . INKWAVE --platform=darwin --arch=arm64,x64 --icon=build/icon.icns --app-bundle-id=local.inkwave.game --app-category-type=public.app-category.action-games --extend-info=build/extend-info.plist --darwin-dark-mode-support --asar.unpackDir=songs --out=dist --overwrite --ignore='^/(dist|build|node_modules|docs|tools|server|\\.botlab)(/|$)' --ignore='\\.DS_Store$'",
+    "music": "node build/music-manifest.mjs",
+    "prestart": "npm run -s music",
+    "prepackage": "npm run -s check && npm run -s music",
+    "bake": "electron build/bake-ao.cjs",
+    "check-maps": "node build/check-maps.mjs",
+    "icon": "sh build/make-icon.sh",
+    "botlab": "tools/botlab/run.sh tools/botlab/match.cjs",
     "smoke": "./tools/smoke.sh",
-    "build": "python3 tools/build-dist.py",
-    "release": "./tools/release-pages.sh"
+    "net-test": "node tools/net-test.mjs",
+    "build": "node tools/py.mjs tools/build-dist.py",
+    "release": "./tools/release-pages.sh",
+    "deploy-relay": "cd server && wrangler deploy",
+    "relay": "cd server && wrangler dev --ip 0.0.0.0 --port 8787",
+    "ios": "npm run build && cap sync ios"
   },
   "keywords": [
     "game",
@@ -21,12 +36,6 @@
   "author": "Jayden Davis",
   "license": "MIT",
   "type": "module",
-  "dependencies": {
-    "three": "^0.186.0"
-  },
-  "devDependencies": {
-    "puppeteer-core": "^25.12.0"
-  },
   "homepage": "https://inkwave-aah.pages.dev",
   "repository": {
     "type": "git",
@@ -34,5 +43,17 @@
   },
   "bugs": {
     "url": "https://github.com/jaydendavisnc/inkwave/issues"
+  },
+  "dependencies": {
+    "three": "^0.186.0",
+    "@capacitor/core": "9.2.1",
+    "@capacitor/ios": "9.2.1"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.0",
+    "electron": "^44.4.5",
+    "puppeteer-core": "^25.12.0",
+    "wrangler": "^4.141.0",
+    "@capacitor/cli": "9.2.1"
   }
 }

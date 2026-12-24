@@ -1,54 +1,65 @@
 // INKWAVE — boot, main loop and game-flow orchestration (menus ⇄ attract mode ⇄ matches ⇄ results).
-import { loadGlbKids } from './game/glb-kids.js';
-import { recordMatch } from './game/daily.js';
-import { TouchControls } from './core/touch.js';
+import { TIDE } from './game/tide.js';
 import * as THREE from 'three';
 import { G, on, emit, clamp, damp } from './core/ctx.js';
 import { Renderer } from './core/renderer.js';
 import { Input } from './core/input.js';
+import { TouchControls, shouldUseTouch, isTouchDevice } from './core/touch.js';
 import { mapTheme,
-  DEFAULT_SETTINGS, QUALITY, TEAM_PALETTES, COLORBLIND_PALETTE, TEAM_NAMES, WEAPONS, WEAPON_ORDER, SUB, SPECIALS,
-  MAPS, DIFFICULTY, PLAYER, PROGRESSION, VERSION, MATCH,
+  DEFAULT_SETTINGS, QUALITY, TEAM_PALETTES, COLORBLIND_PALETTE, TEAM_NAMES, WEAPONS, WEAPON_ORDER, WEAPON_SUCCESSOR, ZONES, SUB, SUBS, SUB_ORDER, SPECIALS, SPECIAL_ORDER,
+  MAPS, DIFFICULTY, PLAYER, PROGRESSION, VERSION, MATCH, OFFLINE_MAPS, mapOfflineOk, mapNoBots, mapBossOk,
 } from './config.js';
 import { Level } from './world/level.js';
 import { MAP_LAYOUTS } from './world/maps.js';
-import './world/worlds.js';
 import { PaintSystem } from './world/paint.js';
-import { createLevelMaterial } from './world/levelMaterial.js';
+import { createLevelMaterial, setLevelLamps } from './world/levelMaterial.js';
 import { SwimWake } from './fx/swimWake.js';
 import { Decor } from './world/decor.js';
 import { createMuralTexture } from './world/murals.js';
 import { layoutThumbSVG } from './world/mapThumb.js';
 import { dressingFor } from './world/dressing.js';
+import { inMode, layoutFor, variantKey } from './world/variants.js';
+import './game/kits/index.js';   // kit weapons + subs register themselves (game/kits/registry.js)
 import { Physics, Hit } from './game/physics.js';
 import { NavGraph } from './game/nav.js';
 import { Projectiles } from './game/weapons.js';
+import { SubSystem } from './game/subs.js';
+import { SpecialSystem } from './game/specials.js';
 import { CameraRig } from './game/cameraRig.js';
 import { Match } from './game/match.js';
 import { Minimap } from './game/minimap.js';
 import { Showcase } from './game/showcase.js';
+import { ZoneMarks } from './fx/zoneMarks.js';
+import { BOSS_MODE } from './boss/bossMode.js';
 
 const params = new URLSearchParams(location.search);
+// dev-only: ?devstage lets an online-only stage (config onlineOnly — Cargo Terminal) boot as the backdrop and be walked
+// solo offline (never with bots); without it such a stage only ever loads for an online match
+const DEV_STAGE = params.has('devstage');
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
+const REFRESH_RATES = [30, 48, 50, 60, 75, 90, 100, 120, 144, 165, 240]; // common display rates (Hz)
 
 // ------------------------------------------------------------------------------------------ persistence
 function loadJSON(key, def) { try { const v = JSON.parse(localStorage.getItem(key)); return v ? { ...def, ...v } : { ...def }; } catch { return { ...def }; } }
 function saveJSON(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* private mode */ } }
-// Phones/tablets: pick the starting graphics preset from what the browser reveals (RAM on Android, cores + screen on iOS).
-// The dynamic-resolution loop still adapts from there; players can change it in Settings.
-function deviceTier() {
-  try {
-    const mem = navigator.deviceMemory || 0, cores = navigator.hardwareConcurrency || 4;
-    const px = screen.width * screen.height * Math.min(devicePixelRatio || 1, 3) ** 2;
-    if ((mem && mem <= 3) || cores <= 4) return 'low';
-    if (mem >= 8 && cores >= 8 && px < 3.2e6) return 'high';
-    return 'medium';
-  } catch (e) { return 'medium'; }
-}
-const DEFAULT_PROFILE = { name: 'Player', level: 1, xp: 0, wins: 0, matches: 0, totalTurf: 0, weapon: 'shooter', style: { glb: 10, rigged: 'assets/models/kid-c3.json', riggedTex: 'assets/models/kid-c3.jpg', hair: 8, hairCol: 0, skin: 1, outfit: 0, eyes: 0, hat: 0, brows: 2 } };
+const DEFAULT_PROFILE = { name: 'Player', level: 1, xp: 0, wins: 0, matches: 0, totalTurf: 0, weapon: 'shooter' };
+
+// Modules that may fall back to a stub when their file is missing. Written as literal import() calls on purpose: a
+// single `import(someVariable)` cannot be resolved by a bundler, so it survives into a bundled build and makes the
+// browser re-fetch the whole unbundled module graph at runtime — which is the request waterfall bundling exists to
+// remove. Keep this list in step with the loadModule() call sites below.
+const LOADERS = {
+  './ui/menus.js': () => import('./ui/menus.js'),
+  './ui/hud.js': () => import('./ui/hud.js'),
+  './game/character.js': () => import('./game/character.js'),
+  './fx/fx.js': () => import('./fx/fx.js'),
+  './world/environment.js': () => import('./world/environment.js'),
+  './audio/audio.js': () => import('./audio/audio.js'),
+  './audio/music.js': () => import('./audio/music.js'),
+};
 
 async function loadModule(path, stubName) {
-  try { return await import(path); }
+  try { return await LOADERS[path](); }
   catch (e) {
     console.error(`[inkwave] failed to load ${path} — using stub`, e);
     const stubs = await import('./dev/stubs.js');
@@ -62,22 +73,63 @@ class Game {
     // real top-down thumbnails for the stage cards, generated from each layout's geometry
     for (const m of MAPS) { try { m.thumb = layoutThumbSVG(MAP_LAYOUTS[m.layout || m.id], m.theme); } catch (e) { console.warn('thumb', m.id, e); } }
     this.settings = G.settings = loadJSON('inkwave.settings', DEFAULT_SETTINGS);
+    // The RAW stored blob, read before anything below can save the merged defaults back. The fov migration two lines
+    // down persists the whole object, so afterwards "the player never chose a value" and "we just wrote the default"
+    // are indistinguishable — which is exactly how the touch quality tier below silently failed to apply.
+    let storedRaw = null;
+    try { storedRaw = JSON.parse(localStorage.getItem('inkwave.settings')); } catch { /* private mode */ }
+    // desktop app: the window's fullscreen state is owned by the native shell; mirror it into settings for the menu
+    if (window.inkwaveNative) {
+      this.settings.fullscreen = window.inkwaveNative.isFullScreen();
+      window.inkwaveNative.onFullScreenChange((on) => { this.settings.fullscreen = on; });
+    }
     // v1.1: fov became horizontal — migrate old vertical values once
+    // Phones: start on the medium preset (lighter shadows, no ambient occlusion) with a slightly sharper pixel ratio.
+    // Moved once; whatever the player picks in Settings afterwards stays.
+    // Smooth play comes first: every device starts on medium (no ambient occlusion, which draws the whole scene a
+    // second time). Moved once; whatever the player picks in Settings afterwards stays.
+    QUALITY.medium.pixelRatio = 1.25;
+    if (!this.settings.smoothQ) {
+      this.settings.smoothQ = true;
+      if (this.settings.quality === 'high') this.settings.quality = 'medium';
+      // phones: a steady 60 paces better than chasing 120 and missing it
+      if (isTouchDevice() && !this.settings.fpsCap) this.settings.fpsCap = 60;
+      saveJSON('inkwave.settings', this.settings);
+    }
     if (this.settings.fovMode !== 'h') { this.settings.fov = DEFAULT_SETTINGS.fov; this.settings.fovMode = 'h'; saveJSON('inkwave.settings', this.settings); }
-    // phones/tablets: the 'high' preset (4096 shadow + paint atlases, MSAA x4, AO) exhausts iOS memory and the tab reloads → start on 'medium' once
-    try {
-      if (matchMedia('(pointer:coarse)').matches && !this.settings.qualityAuto) {
-        this.settings.qualityAuto = true;
-        if (this.settings.quality === 'high' || this.settings.quality === 'ultra' || !this.settings.quality) this.settings.quality = deviceTier();
-        saveJSON('inkwave.settings', this.settings);
-      }
-    } catch (e) { /* ignore */ }
-    // test/QA overrides: ?quality=low|medium|high|ultra and ?fps=1 (frame counter) — not saved
-    try { const q = new URLSearchParams(location.search); if (QUALITY[q.get('quality')]) this.settings.quality = q.get('quality'); if (q.get('fps') === '1') this.settings.showFps = true; } catch (e) { /* ignore */ }
-    globalThis.__GFXQ = this.settings.quality;   // read by character.js: outline only from medium up
+    // Touch devices: on-screen controls, and a quality tier the hardware can actually hold. Decided before the
+    // Renderer exists because the tier picks the paint atlas size and the shadow map — at `high` those are a 4096²
+    // ink atlas (64 MB of VRAM) plus a 4096² shadow map re-rendered every frame, which is what kills a phone tab.
+    // `qualityChosen` is set only by the settings screen, so a value the player actually picked always wins; a
+    // defaulted one does not. Testing the flag rather than "is quality present" also repairs devices that already
+    // had the default persisted by an earlier run.
+    this.touchMode = shouldUseTouch(this.settings);
+    if (this.touchMode) {
+      // Shadows cost a shadow-map render pass and, more importantly, a shadow variant of every material's program —
+      // exactly the extra shader count that hurts on a phone. Off by default there; the settings screen can turn them
+      // back on.
+      //
+      // Each default is gated on its OWN "the player chose this" flag. They used to share qualityChosen, so picking a
+      // quality tier on a phone — including picking 'low' — silently brought the shadow pass back: the whole block
+      // was skipped and settings.shadows kept its desktop default of true. Choosing a quality is not choosing
+      // shadows, and the phone that had ever opened the quality row would quietly be the slow one.
+      let changed = false;
+      if (storedRaw?.qualityChosen !== true && this.settings.quality !== 'low') { this.settings.quality = 'low'; changed = true; }
+      if (storedRaw?.shadowsChosen !== true && this.settings.shadows !== false) { this.settings.shadows = false; changed = true; }
+      if (changed) saveJSON('inkwave.settings', this.settings);
+    }
+    // Touch devices also halve the two largest GPU allocations. The tiers are sized for a desktop GPU; on a phone the
+    // 2048² ink atlas and the procedural texture set are tens of megabytes of video memory before the world is even
+    // built, and an Android GPU process that runs out of memory is killed outright — every WebGL context dies with it
+    // and the browser reloads the tab, which the app only sees as a bare context loss with no error and no stack.
+    document.documentElement.classList.toggle('is-touchui', this.touchMode);
+    this.memK = this.touchMode ? 0.5 : 1;   // read by _buildWorldNow too, hence an instance field
+    // ?quality=low|medium|high|ultra — an explicit override for device testing. Beats localStorage, so a tier can be
+    // pinned from the URL without clearing site data on a phone you cannot reach with a console.
+    const qOverride = params.get('quality');
+    if (qOverride && QUALITY[qOverride]) this.settings.quality = qOverride;
     this.profile = loadJSON('inkwave.profile', DEFAULT_PROFILE);
-    // the plush kids and Nexo are gone: anyone who had one picked goes back to the default kid
-    if (!this.profile.style || this.profile.style.glb !== 10 || !/kid-c[38]/.test(this.profile.style.rigged || '')) this.profile.style = { ...DEFAULT_PROFILE.style };
+    if (WEAPON_SUCCESSOR[this.profile.weapon]) this.profile.weapon = WEAPON_SUCCESSOR[this.profile.weapon];   // retired weapons
     const app = document.getElementById('app');
     this.uiRoot = document.getElementById('ui-root');
     this.fadeEl = document.getElementById('fade');
@@ -92,19 +144,98 @@ class Game {
     this.menus?.show('loading');
     this.bootMarks = [];
     const progress = async (p, label) => { this.bootMarks.push([label, Math.round(performance.now() - t0)]); this.menus?.setLoading(p, label); await nextFrame(); };
-    await progress(0.05, 'Mixing ink…');
+    await progress(0.05, 'Mixing water…');
 
     // renderer / scene
     this.R = new Renderer(app, this.settings);
-    G.renderer = this.R.renderer; G.rig_ = this.R;
+    G.renderer = this.R.renderer;
+    // Device capability probe. Reported before anything heavy runs so it arrives even when a later step dies, and it
+    // is the only way to see a phone's real limits without a console on that phone.
+    try {
+      const gl = this.R.renderer.getContext();
+      const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+      const get = (k) => { const v = gl.getParameter(gl[k]); return Array.isArray(v) ? v.length : v; };
+      window.__beacon?.('gpu', JSON.stringify({
+        renderer: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER),
+        webgl2: typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext,
+        ver: gl.getParameter(gl.VERSION),
+        // the limits a shader-heavy scene actually trips over
+        vUniform: get('MAX_VERTEX_UNIFORM_VECTORS'), fUniform: get('MAX_FRAGMENT_UNIFORM_VECTORS'),
+        vTex: get('MAX_VERTEX_TEXTURE_IMAGE_UNITS'), fTex: get('MAX_TEXTURE_IMAGE_UNITS'),
+        varyings: get('MAX_VARYING_VECTORS'), maxTex: get('MAX_TEXTURE_SIZE'),
+        attrs: get('MAX_VERTEX_ATTRIBS'), samples: get('MAX_SAMPLES'),
+        dpr: devicePixelRatio, screen: `${innerWidth}x${innerHeight}`, quality: this.settings.quality,
+      }));
+    } catch (e) { window.__beacon?.('gpu-probe-failed', e.message); }
+    // A lost context is the likeliest explanation for createShader() returning null, and it is silent otherwise.
+    this.R.renderer.domElement.addEventListener('webglcontextlost', (e) => { window.__beacon?.('context-lost', 'webglcontextlost fired'); }, false);
+    // iOS can kill the GPU process under memory pressure WITHOUT firing webglcontextlost: the HUD keeps running over a
+    // black world. Poll the context, and reload once it is really gone — at most 3 times in 10 minutes.
+    const recover = () => {
+      if (this._recovering) return; this._recovering = true;
+      let n = []; try { n = JSON.parse(sessionStorage.getItem('guerrilla.gpu') || '[]').filter((t) => Date.now() - t < 600000); } catch (e) { /* private mode */ }
+      if (n.length >= 3) return;
+      n.push(Date.now()); try { sessionStorage.setItem('guerrilla.gpu', JSON.stringify(n)); } catch (e) { return; }
+      setTimeout(() => location.reload(), 400);
+    };
+    if (this.touchMode) {
+      this.R.renderer.domElement.addEventListener('webglcontextlost', recover, false);
+      setInterval(() => { if (!document.hidden && this.R.renderer.getContext().isContextLost()) recover(); }, 2000);
+    }
+    // ?proglog records every shader program in creation order. Attached here — the moment the renderer exists and
+    // before anything renders — so the list is complete; a device that dies partway through compilation can then be
+    // told apart from a healthy one by where its list stops.
+    if (params.has('proglog')) {
+      const info = this.R.renderer.info;
+      const push = info.programs.push.bind(info.programs);
+      window.__progLog = [];
+      info.programs.push = (...a) => { window.__progLog.push(a[0]?.name || '(unnamed)'); return push(...a); };
+    }
     const scene = (G.scene = new THREE.Scene());
     const camera = (G.camera = new THREE.PerspectiveCamera(this.settings.fov, innerWidth / innerHeight, 0.15, 6500));
     camera.position.set(0, 40, -60);
     this.R.setScene(scene, camera);
     this.input = G.input = new Input(this.R.renderer.domElement);
-    this.touch = new TouchControls(this.input);
     this.input.onKey = (e, repeat) => this._onKey(e, repeat);
     this.input.onUnlock = () => this._onPointerUnlock();
+    // On-screen controls. All their listeners are on `window` with geometric hit-testing (see core/touch.js), so the
+    // layer itself is purely visual and never intercepts a menu tap.
+    this.input.setTouchMode(this.touchMode);
+    if (this.touchMode) {
+      this.touch = G.touch = new TouchControls(this.input);
+      this.touch.mount(this.uiRoot);
+      this.input.onPause = () => this.pause();
+      // Fullscreen on the first touch, then lock landscape. Both require a user gesture, and the first tap on the
+      // title screen is the natural one — it is also the only moment a player is not mid-round. Without this the
+      // browser's address bar and gesture bar eat roughly a quarter of the screen height, and fullscreen is what
+      // orientation.lock needs in order to hold landscape (so a phone that does not rotate with the hand still
+      // plays, and the portrait gate stays a hint rather than a requirement). ?nofullscreen opts out for a device
+      // test that needs the URL bar visible.
+      if (!params.has('nofullscreen')) {
+        const enterFs = () => {
+          const el = document.documentElement;
+          if (document.fullscreenElement || !el.requestFullscreen) return;
+          el.requestFullscreen({ navigationUI: 'hide' })
+            .then(() => { screen.orientation?.lock?.('landscape')?.catch?.(() => {}); })
+            .catch(() => { /* refused — stay armed and try again on the next gesture */ });
+        };
+        // Stay armed until a request actually succeeds, and re-arm whenever fullscreen is left. A one-shot listener
+        // is wrong here: a tap that lands while a request is in flight (or that the browser refuses) burns the only
+        // chance the player gets, and leaving fullscreen afterwards would strand them windowed for the rest of the
+        // session. Once it succeeds the listener comes off, so nothing is re-requested on every later tap.
+        const arm = () => window.addEventListener('pointerdown', enterFs, true);
+        const disarm = () => window.removeEventListener('pointerdown', enterFs, true);
+        document.addEventListener('fullscreenchange', () => { if (document.fullscreenElement) disarm(); else arm(); });
+        if (!document.fullscreenElement) arm();
+      }
+      // There is no pointer lock to lose on a phone, so _onPointerUnlock never fires and nothing would stop a round
+      // when the player leaves the app. Same predicate as that path: backgrounding a live round is a pause.
+      this._onHide = () => {
+        if (!document.hidden) return;
+        if (G.mode === 'match' && this.match && !this.match.paused && this.match.state === 'playing' && !this.menus?.current) this.pause();
+      };
+      document.addEventListener('visibilitychange', this._onHide);
+    }
     // after a focus steal while the map was held, the next click on the game takes the mouse back (no pause detour)
     this.R.renderer.domElement.addEventListener('mousedown', () => {
       if (this._relock && G.mode === 'match' && this.match && !this.match.paused && !this.menus?.current) { this._relock = false; this.input.requestLock(); }
@@ -122,33 +253,36 @@ class Game {
 
     // world
     // (old ?map=sunset links = Tidewater at dusk)
-    const pm = params.get('map') === 'sunset' ? 'cartagena' : params.get('map');
-    const map = MAPS.find((m) => m.id === pm) || MAPS[0];
+    const pm = params.get('map') === 'sunset' ? 'tidewater' : params.get('map');
+    let map = MAPS.find((m) => m.id === pm) || MAPS[0];
+    if (!mapOfflineOk(map.id) && !DEV_STAGE) { console.info(`[inkwave] ${map.name} is online only — booting ${OFFLINE_MAPS[0].name}`); map = OFFLINE_MAPS[0]; }
     this.time = params.get('time') === 'dusk' || params.get('map') === 'sunset' ? 'dusk' : (this.settings.timeOfDay === 'dusk' ? 'dusk' : 'day');
     this.theme = mapTheme(map, this.time);
     const q = QUALITY[this.settings.quality] || QUALITY.high;
     this.murals = await createMuralTexture();
     try {
       const { createTextureLibrary } = await import('./world/texlib.js');
-      this.texlib = await createTextureLibrary(G.renderer, { size: q.paintAtlas >= 4096 ? 512 : 256 });
+      this.texlib = await createTextureLibrary(G.renderer, { size: (q.paintAtlas >= 4096 ? 512 : 256) * this.memK });
     } catch (e) { console.error('[inkwave] texture library failed — procedural fallback', e); this.texlib = null; }
     await this._buildWorld(map);
+    this.zoneMarks = new ZoneMarks(scene);   // Zone Control ground markings: build / clear themselves on 'match:state'
     await progress(0.4, 'Filling the harbor…');
     const B = G.level.bounds;
-    G.env = new envMod.Environment(G.renderer, scene, { bounds: B, theme: this.theme, shadowSize: q.shadowSize, footprint: this._footprint(G.level) });
+    G.env = new envMod.Environment(G.renderer, scene, { bounds: B, theme: this.theme, shadowSize: q.shadowSize, footprint: this._footprint(G.level), forceDeckField: this.touchMode });
     if (G.env.envMap) scene.environment = G.env.envMap;
-    // lighting balance: less omnidirectional sky flood, more directional sky/ground fill → surfaces keep their form
-    scene.environmentIntensity = 0.66;
-    G.renderer.toneMappingExposure = 1.14;
-    if (G.env.hemi) G.env.hemi.intensity = Math.max(G.env.hemi.intensity, 0.38);
-    await loadGlbKids().catch(() => {});
-    await progress(0.55, 'Waxing the boards…');
+    // sky-fill balance (scene.environmentIntensity, hemisphere) + per-theme exposure are the environment theme's job
+    // (Environment.setTheme), so a stage/time looks the same booted into or switched to mid-session
+    G.renderer.toneMappingExposure = 0.94;
+    await progress(0.55, 'Teaching drops to swim…');
     G.projectiles = new Projectiles(scene);
+    G.subs = new SubSystem(scene);
+    G.specials = new SpecialSystem(scene);
     G.fx = new fxMod.FX(scene, { quality: q });
     G.fx.setLighting?.(G.env.getSkyColors?.());
     this._applyNight();
     G.fx.setCollider?.((from, to) => { const h = G.physics.segment(from, to, this._fxHit || (this._fxHit = new Hit()), true); return h.hit ? { point: h.point, normal: h.normal } : null; });
     G.fx.onDropletLand = (point, normal, color, size) => {
+      if (G.netm) return;   // online: turf only comes from replicated splats, never from local-only cosmetic droplets
       const team = this._teamOfColor(color);
       if (team < 0) return;
       G.paint.splat(this._tmpV.copy(point).addScaledVector(normal, 0.05), clamp(size * 2.4, 0.12, 0.45), team, { seed: Math.random() });
@@ -156,12 +290,20 @@ class Game {
     this._tmpV = new THREE.Vector3(); this._tmpC = new THREE.Color();
     this.rig = new CameraRig(camera);
     G.post = this.R; G.game = this; G.rig = this.rig;
-    // optional modules the VFX / screen-FX modules (absent = skipped)
-    try { (await import('./ui/combatfx.js')).initCombatFx(this); } catch (e) { console.warn('[guerrilla] combat fx', e); }
+    // optional modules owned by the VFX / screen-FX work streams (absent = skipped)
     try { const m = await import('./fx/fxHooks.js'); this.fxHooks = m.initFxHooks?.(G) || null; } catch (e) { if (!/Failed to fetch|Cannot find module|404/i.test(String(e))) console.error('[inkwave] fxHooks', e); }
     try { const m = await import('./fx/screenfx.js'); this.screenfx = m.ScreenFX ? new m.ScreenFX(this.R, G) : null; } catch (e) { if (!/Failed to fetch|Cannot find module|404/i.test(String(e))) console.error('[inkwave] screenfx', e); }
     this.showcase = new Showcase(G.renderer, this.CharacterClass);
-    await progress(0.7, 'Tuning the tentacles…');
+    // online session (G.net) — the menus' online screens and startNetMatch/netMatchGo/netMatchEnd below drive it
+    try { (await import('./net/session.js')).installNet(); } catch (e) { console.error('[inkwave] net', e); }
+    G.net?.on?.('lobby', ({ lobby }) => this._roomPalette(lobby));
+    // Game Center (iPhone app): sign in once the menus are up, so a friend's invitation can open the online screen
+    import('./net/gamecenter.js').then(({ gcBridge }) => {
+      const gc = gcBridge(); if (!gc || params.has('gcmock')) return;
+      gc.addListener('invite', () => { if (this.menus) { if (this.match && !this.match.attract) this.quitToMenu().then(() => this.menus.show('versus')); else this.menus.show('versus'); } });
+      gc.authenticate().catch(() => {});
+    }).catch(() => {});
+    await progress(0.7, 'Filling the drops…');
 
     this._setPalette(this._pickPalette());
     this._bindEvents();
@@ -169,8 +311,22 @@ class Game {
     // warm up: compile every shader now so the first shot/splat never hitches
     await progress(0.85, 'Warming up…');
     this._warmup();
-    // compile in parallel (KHR_parallel_shader_compile) so the loading screen keeps animating instead of freezing
-    try { await G.renderer.compileAsync(scene, camera); } catch { G.renderer.compile(scene, camera); }
+    // Shader compile. three.js's compileAsync calls compile() SYNCHRONOUSLY as its first statement — the extension
+    // only lets the driver do the work in the background while the main thread carries on. Without
+    // KHR_parallel_shader_compile (true of most Android phones, including the Adreno 730 this was debugged on) that
+    // becomes one blocking burst building every program in the scene back to back, and on that device the burst is
+    // what kills the WebGL context. Where the extension is absent, skip the burst: each material then builds its
+    // program the first time it is actually drawn, spread over the warm-up frames and the first seconds of the
+    // attract match — a few hitches instead of a dead context. ?lazycompile forces this path on a desktop that has
+    // the extension, so it can still be exercised without a phone.
+    const parallelCompile = !!G.renderer.getContext().getExtension('KHR_parallel_shader_compile');
+    if (parallelCompile && !params.has('lazycompile')) {
+      try { await G.renderer.compileAsync(scene, camera); } catch { G.renderer.compile(scene, camera); }
+    } else {
+      console.info('[inkwave] compiling shaders lazily (no KHR_parallel_shader_compile)');
+    }
+    for (const m of this._warmMeshes || []) { G.scene.remove(m); }
+    this._warmMeshes?.[0]?.geometry.dispose(); this._warmMeshes = null;
     await progress(0.93, 'Warming up…');
     for (let i = 0; i < 3; i++) { this._frame(1 / 60); await nextFrame(); }
     await progress(1, 'Ready!');
@@ -178,11 +334,24 @@ class Game {
 
     this.timer = new THREE.Timer(); this.timer.connect?.(document);
     this.fpsAcc = 0; this.fpsN = 0; this.fps = 60;
+    // Drop the frame-rate reading while the page is hidden. A hidden tab gets no animation frames at all, so `fps`
+    // would freeze at whatever it was when the player looked away — and then be shown again, stale, on return. That
+    // is indistinguishable from a real slowdown both to a player watching the counter and to anyone reading it over
+    // a debugger, and it sent this investigation down several blind alleys.
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) { this.fps = 0; this.fpsAcc = 0; this.fpsN = 0; }
+      else { this._lastTs = undefined; this.timer.update(); }
+    });
     G.mode = 'menu';
     this.menus?.show(params.has('skipTitle') ? 'main' : 'title');
+    // the online hub / lobby set loads in the background once the menus are idle (no arena flash on the first visit)
+    if (!params.has('autostart')) setTimeout(() => { if (G.mode === 'menu') this.showcase.preloadLobby?.(); }, 2500);
     this._applyAudioVolumes();
-    requestAnimationFrame(() => this._loop());
-    if (params.has('autostart')) this.api.startMatch({ mapId: map.id, difficulty: this.settings.difficulty, duration: +params.get('autostart') || this.settings.matchLength });
+    requestAnimationFrame((t) => this._loop(t));
+    if (params.has('autostart')) {
+      const pm = params.get('mode');
+      this.api.startMatch({ mapId: map.id, difficulty: params.get('difficulty') || this.settings.difficulty, duration: +params.get('autostart') || undefined, mode: pm === 'boss' || pm === 'zones' || pm === 'tide' ? pm : 'turf' });
+    }
     this.bootMs = Math.round(performance.now() - t0);
     window.__inkwave = this; // debug/audit hook
     window.__G = G;
@@ -191,7 +360,7 @@ class Game {
       paintRandom: (n = 400) => { const v = new THREE.Vector3(); for (let i = 0; i < n; i++) { v.set((Math.random() - 0.5) * 48, 0.4, (Math.random() - 0.5) * 86); G.paint.splat(v, 0.8 + Math.random() * 1.4, Math.random() < 0.5 ? 0 : 1); } },
       // deterministic stepping for audits: freeze(), then step(ms) advances the sim at a fixed 60 Hz and renders once
       freeze: () => { this.frozen = true; },
-      unfreeze: () => { this.frozen = false; this.timer.update(); },
+      unfreeze: () => { this.frozen = false; this.timer.update(this._lastTs); },
       step: (ms = 16.7) => {
         const n = Math.max(1, Math.round(ms / (1000 / 60)));
         this._skipRender = true;
@@ -207,15 +376,24 @@ class Game {
 
   // Build (or rebuild) everything that depends on the stage layout: level, collision, paint atlas, surface material,
   // decor, navigation graph and minimap. Environment/FX/projectiles persist across stages.
-  async _buildWorld(map) {
+  // mode: 'turf' | 'zones' — a stage with Zone Control-only pieces (variants.js) builds a separate world for that mode
+  async _buildWorld(map, mode = 'turf') {
     const scene = G.scene;
     const layoutId = map.layout || map.id;
-    if (this.layoutId === layoutId) { this.mapDef = map; return; }
+    const worldKey = variantKey(layoutId, MAP_LAYOUTS[layoutId], dressingFor(layoutId), mode);
+    if (this.worldKey === worldKey) { this.mapDef = map; return; }
+    // the rebuild awaits (lightmap fetch) between swapping G.level and G.paint: hold the simulation until every
+    // stage-dependent system matches, or a frame in between raycasts the new level and samples the old paint atlas
+    this._building = true;
+    try { await this._buildWorldNow(map, scene, layoutId, mode, worldKey); } finally { this._building = false; }
+  }
+  async _buildWorldNow(map, scene, layoutId, mode = 'turf', worldKey = layoutId) {
+    this.zoneMarks?.clear();   // zone markings belong to the old stage's faces
     if (this.levelMesh) { scene.remove(this.levelMesh, this.grateMesh); this.levelMesh.geometry.dispose(); this.grateMesh?.geometry.dispose(); this.levelMat.dispose(); this.grateMat?.dispose(); }
     if (this.decor) { scene.remove(this.decor.group); }
     if (this.props) { this.props.dispose?.(); this.props = null; }
     G.paint?.dispose();
-    this.layoutId = layoutId;
+    this.layoutId = layoutId; this.worldKey = worldKey;
     this.mapDef = map;
     const q = QUALITY[this.settings.quality] || QUALITY.high;
     // set dressing first: solid props hand back collision boxes that become part of the level (physics, nav, paint)
@@ -224,16 +402,18 @@ class Game {
       try {
         this.props = new this.PropKit(scene, { castShadow: true, quality: this.settings.quality });
         for (const it of dressingFor(layoutId)) {
+          if (!inMode(it, mode)) continue;
           const r = this.props.add(it.type, it);
           if (r && r.colliders) colliders.push(...r.colliders);
         }
         this.props.build();
       } catch (e) { console.error('[inkwave] props failed', e); this.props = null; }
     }
-    const level = (G.level = new Level(MAP_LAYOUTS[layoutId], colliders));
+    const level = (G.level = new Level(layoutFor(MAP_LAYOUTS[layoutId], mode), colliders));
     G.physics = new Physics(level);
-    const lightmap = await this._loadLightmap(level, layoutId);
-    G.paint = new PaintSystem(G.renderer, level, { atlasSize: q.paintAtlas, maxDensity: q.paintAtlas >= 4096 ? 30 : 18 });
+    const lightmap = await this._loadLightmap(level, worldKey);
+    G.paint = new PaintSystem(G.renderer, level, { atlasSize: Math.max(512, Math.round(q.paintAtlas * this.memK)), maxDensity: q.paintAtlas >= 4096 ? 30 : 18 });
+    this.murals.userData.setStage?.(layoutId);   // stage decals (murals.js) before the material reads the table
     this.levelMat = createLevelMaterial(G.paint.texture, G.paint.size, this.murals, { lightmap, texlib: this.texlib });
     (this.swimWake || (this.swimWake = new SwimWake())).reset();
     this.levelMesh = new THREE.Mesh(level.buildGeometry(G.paint.size), this.levelMat);
@@ -272,9 +452,12 @@ class Game {
     }
   }
 
+  // deck slabs (top at deck level, bottom in the sea) for the environment: axis-aligned boxes and boxes turned about Y
+  // (obox) as oriented rects — centre (cx, cz), half extents (hx, hz), local x axis (ax, az) — plus their XZ AABB
   _footprint(level) {
-    return level.blocks.filter((b) => b.aligned && b.aabbMax.y < 0.01 && b.aabbMax.y > -2.5 && b.aabbMin.y < -1)
-      .map((b) => ({ minX: b.aabbMin.x, maxX: b.aabbMax.x, minZ: b.aabbMin.z, maxZ: b.aabbMax.z }));
+    return level.blocks.filter((b) => (b.aligned || Math.abs(b.axes[1].y) > 0.9999) && b.aabbMax.y < 0.01 && b.aabbMax.y > -2.5 && b.aabbMin.y < -1)
+      .map((b) => ({ minX: b.aabbMin.x, maxX: b.aabbMax.x, minZ: b.aabbMin.z, maxZ: b.aabbMax.z,
+        ...(b.aligned ? {} : { cx: b.center.x, cz: b.center.z, hx: b.half.x, hz: b.half.z, ax: b.axes[0].x, az: b.axes[0].z }) }));
   }
 
   _warmup() {
@@ -285,13 +468,27 @@ class Game {
       G.fx.burst(p, n, c, { count: 4 }); G.fx.ring(p, n, c, {}); G.fx.explosion(p, c, 2); G.fx.splatted(p, c);
       G.fx.wake(p, n, c, 5); G.fx.muzzle(p, n, c); G.fx.spawnFlash(p, c);
     } catch (e) { console.warn('fx warmup', e); }
+    // materials made lazily on first use (a thrown bomb's) get an off-screen stand-in so the boot compile covers them
+    try {
+      const g = new THREE.SphereGeometry(0.1, 8, 6);
+      this._warmMeshes = [0, 1].map((t) => { const m = new THREE.Mesh(g, G.projectiles._bombMat(t)); m.position.copy(p); m.castShadow = true; G.scene.add(m); return m; });
+    } catch (e) { console.warn('bomb warmup', e); }
   }
 
   // ---------------------------------------------------------------------------------------- palette
+  // the room's colours while you're in one (so the lobby line-up and the match agree on every screen)
   _pickPalette() {
     if (this.settings.colorblind) return COLORBLIND_PALETTE;
+    const room = G.net && G.net.state !== 'offline' && G.net.state !== 'error' && TEAM_PALETTES[G.net.lobby?.palette];
+    if (room) return room;
     const p = TEAM_PALETTES[(Math.random() * TEAM_PALETTES.length) | 0];
     return p;
+  }
+  paletteIndex() { const i = TEAM_PALETTES.indexOf(this.palette); return i >= 0 ? i : (Math.random() * TEAM_PALETTES.length) | 0; }
+  _roomPalette(l) {
+    if (this.settings.colorblind || G.mode === 'match' || !l) return;
+    const p = TEAM_PALETTES[l.palette];
+    if (p && p !== this.palette) this._setPalette(p);
   }
   _setPalette(p) {
     this.palette = p;
@@ -321,7 +518,7 @@ class Game {
     const self = this;
     const api = (this.api = {
       version: VERSION,
-      weapons: WEAPONS, weaponOrder: WEAPON_ORDER, specials: SPECIALS, sub: SUB.bomb, maps: MAPS, difficulties: DIFFICULTY,
+      weapons: WEAPONS, weaponOrder: WEAPON_ORDER, specials: SPECIALS, specialOrder: SPECIAL_ORDER, sub: SUB.bomb, subs: SUBS, subOrder: SUB_ORDER, maps: MAPS, difficulties: DIFFICULTY,
       getSettings: () => ({ ...self.settings }),
       setSettings: (partial) => self._setSettings(partial),
       getProfile: () => {
@@ -331,14 +528,29 @@ class Game {
       setProfileName: (n) => { self.profile.name = String(n || 'Player').slice(0, 16); saveJSON('inkwave.profile', self.profile); },
       // locker look ({ hair, skin, outfit, eyes, hat, brows, … } — indices into character-style.js tables)
       setProfileStyle: (st) => { self.profile.style = { ...(st || {}) }; saveJSON('inkwave.profile', self.profile); },
-      getLoadout: () => ({ weapon: self.profile.weapon || 'shooter' }),
-      setLoadout: ({ weapon }) => {
-        if (!WEAPONS[weapon]) return;
-        self.profile.weapon = weapon; saveJSON('inkwave.profile', self.profile);
-        if (self.menus?.current === 'loadout') self.showcase.showLoadout(weapon, G.teamColors[0], self.profile.style);
+      getLoadout: () => ({ weapon: self.profile.weapon || 'shooter', sub: self._subFor(self.profile.weapon), special: self._specialFor(self.profile.weapon) }),
+      setLoadout: ({ weapon, sub, special }) => {
+        if (weapon !== undefined) {
+          if (!WEAPONS[weapon]) return;
+          self.profile.weapon = weapon;
+        }
+        if (sub !== undefined) self.profile.sub = SUBS[sub] ? sub : null;
+        if (special !== undefined) self.profile.special = SPECIALS[special] ? special : null;
+        saveJSON('inkwave.profile', self.profile);
+        if (self.menus?.current === 'loadout' && weapon !== undefined) self.showcase.showLoadout(weapon, G.teamColors[0], self.profile.style);
+        self._applyPracticeLoadout();   // in practice the new kit is in your hands straight away
       },
       startMatch: (o) => self.startMatch(o),
+      // practice: solo on a random stage (no enemies, no clock); the loadout can be changed mid-session
+      startPractice: (o) => self.startPractice(o),
+      isPractice: () => self._inPractice(),
+      practiceInfo: () => (self._inPractice() ? { map: self.mapDef.name, weapon: self.match.local?.weaponId, sub: self.match.local?.subId, special: self.match.local?.specialId } : null),
+      practiceReset: () => self.practiceReset(),
+      practiceNewStage: () => self.startPractice(),
+      quitPractice: () => self.quitToMenu('loadout'),
       resumeMatch: () => self.resume(),
+      // online results: the host can take the room back to the lobby without waiting out the timer
+      netBackToLobby: () => { if (G.netm && G.net?.isHost && self.match?.state === 'results') { clearTimeout(self._netEndT); G.netm.sendEnd(); self.netMatchEnd(); } },
       quitMatch: () => self.quitToMenu(),
       rematch: () => self.startMatch(self.lastMatchOpts || {}),
       toMainMenu: () => self.quitToMenu(),
@@ -348,27 +560,48 @@ class Game {
     return api;
   }
 
+  // the loadout's sub: the one picked in the loadout, else the weapon's own default
+  _subFor(weapon) { return (SUBS[this.profile.sub] && this.profile.sub) || (WEAPONS[weapon || 'shooter'] || WEAPONS.shooter).sub || 'bomb'; }
+  // the loadout's special: the one picked in the loadout, else the weapon's own
+  _specialFor(weapon) { return (SPECIALS[this.profile.special] && this.profile.special) || (WEAPONS[weapon || 'shooter'] || WEAPONS.shooter).special || 'slam'; }
+
   _setSettings(partial) {
     Object.assign(this.settings, partial);
+    // An explicit pick must outrank the touch-device default (see boot()). Tracked separately per setting: choosing a
+    // quality says nothing about whether the player wants shadows.
+    if ('quality' in partial) this.settings.qualityChosen = true;
+    if ('shadows' in partial) this.settings.shadowsChosen = true;
     saveJSON('inkwave.settings', this.settings);
-    if ('quality' in partial) globalThis.__GFXQ = this.settings.quality;
     if ('quality' in partial || 'shadows' in partial || 'bloom' in partial) this.R?.applySettings(this.settings);
+    if ('fullscreen' in partial && window.inkwaveNative) window.inkwaveNative.setFullScreen(!!partial.fullscreen);
     if ('master' in partial || 'music' in partial || 'sfx' in partial) this._applyAudioVolumes();
     if ('colorblind' in partial && G.mode !== 'match') this._setPalette(this._pickPalette());
   }
   _applyAudioVolumes() { G.audio?.setVolumes?.({ master: this.settings.master, music: this.settings.music, sfx: this.settings.sfx }); }
 
   _onScreen(s) {
+    // the loadout opened mid-practice sits over the live stage: tuck the HUD away while it's up
+    if (G.mode === 'match' && this.hud) {
+      const hide = s === 'loadout';
+      if (hide !== !!this._hudTucked) { this._hudTucked = hide; this.hud.setVisible(!hide); }
+    } else this._hudTucked = false;
     if (!this.showcase) return;
     if (s === 'loadout') this.showcase.showLoadout(this.profile.weapon || 'shooter', G.teamColors[0], this.profile.style);
     else if (s !== 'results') { if (this.showcase.mode === 'loadout') this.showcase.hide(); }
     if (G.mode === 'menu') {
-      if (s === 'title' || s === 'main' || s === 'setup' || s === 'settings' || s === 'howto' || s === 'credits' || s === 'loadout' || s === 'locker') {
+      if (s === 'title' || s === 'main' || s === 'setup' || s === 'settings' || s === 'howto' || s === 'credits' || s === 'loadout' || s === 'locker' || s === 'online' || s === 'lobby') {
         if (this._musicTrack !== (s === 'title' ? 'title' : 'menu')) this._playMusic(s === 'title' ? 'title' : 'menu');
       }
     }
   }
-  _playMusic(t) { this._musicTrack = t; try { G.music?.play(t, { fade: 1.2 }); } catch (e) { /* not initialised yet */ } }
+  _playMusic(t) {
+    this._musicTrack = t;
+    try {
+      G.music?.play(t, { fade: 1.2 });
+      // asking for the track that's already current is a no-op — if it was left paused, un-pause it (unless we're paused)
+      if (t && !this.match?.paused) G.music?.resume?.();
+    } catch (e) { /* not initialised yet */ }
+  }
 
   // ---------------------------------------------------------------------------------------- input routing
   _onKey(e, repeat) {
@@ -376,6 +609,7 @@ class Game {
     if (!this._audioOn) { this._audioOn = true; G.audio?.init?.(); this._applyAudioVolumes(); this._playMusic(this.menus?.current === 'title' || !this.menus ? 'title' : 'menu'); }
     if (G.mode === 'match' && this.match && !this.match.paused && !this.menus?.current) {
       if (e.code === 'Escape' || e.code === 'KeyP') { this.pause(); return true; }
+      if (e.code === 'KeyL' && this.match.practice && !repeat) { this.openPracticeLoadout(); return true; }
       return false;
     }
     if (this.menus && this.menus.current) return this.menus.handleKey(e) || false;
@@ -384,10 +618,9 @@ class Game {
   _onPointerUnlock() {
     // only a live round pauses on focus loss; intro / time's up / judge / results release the mouse on purpose.
     // Holding the map is never a reason to pause (some browsers/embeds steal focus on TAB): relock on the next click.
-    if (this.match?.controller?.mapHeld || this.rig.mapK > 0) { this._relock = true; return; }
+    if (this.match?.controller?.mapHeld || (this.rig?.mapK ?? 0) > 0) { this._relock = true; return; }
     if (G.mode === 'match' && this.match && !this.match.paused && this.match.state === 'playing' && !this.menus?.current) this.pause();
   }
-
   // pull the fog back while the view is overhead (the stage is ~150 m away up there), restore it exactly after
   _dioFog() {
     const f = G.scene?.fog, k = this.rig.mapK;
@@ -398,6 +631,7 @@ class Game {
       f.near = this._fog0.near + 190 * e; f.far = this._fog0.far + 600 * e;
     } else if (this._fog0) { f.near = this._fog0.near; f.far = this._fog0.far; this._fog0 = null; }
   }
+
 
   // ---------------------------------------------------------------------------------------- events → HUD/audio
   _bindEvents() {
@@ -434,41 +668,38 @@ class Game {
       if (!actor || !this.match || this.match.attract || G.time - (formT.get(actor) ?? -9) < 0.2) return;
       if (actor.isLocal || actor._nearCamera?.()) G.audio?.play('swim_splash', { pos: actor.isLocal ? undefined : actor.pos, volume: (actor.isLocal ? 0.5 : 0.32) * Math.min(1, 0.55 + (speed || 0) / 16) });
     });
+    // online, humans-only stage: a player who left is gone from the match (Match.removeActor) — say so in the feed
+    on('actor:removed', ({ actor }) => { if (this.match && !this.match.attract) this.hud?.feed({ text: `${actor.name} left the match`, color: G.teamHex[actor.team], kind: 'info' }); });
     on('splatted', ({ victim, attacker, cause }) => {
       if (!this.match || this.match.attract) return;
+      this._addDeathMark(victim);
       const local = this.match.local;
       if (attacker?.isLocal) {
         G.audio?.play('splat_enemy', { volume: 0.9 });
-        this.hud?.feed({ text: `You splatted ${victim.name}!`, color: G.teamHex[local.team], kind: 'kill' });
-        // kill reward: streak, partial heal and a short speed surge ("Chorro"); each kill in a row lengthens the surge
-        local.streak = (local.streak || 0) + 1;
-        local.hp = Math.min(PLAYER.hp, local.hp + PLAYER.hp * 0.35);
-        local.killBoostT = Math.min(6, 2.5 + (local.streak - 1) * 0.75);
-        G.hitStop = Math.max(G.hitStop || 0, 0.07);
-        this.rig.addShake?.(0.12);
-        const names = ['', '', 'DOBLE!', 'TRIPLE!', 'RACHA x4!', 'IMPARABLE x5!'];
-        this.hud?.banner('custom', (local.streak >= 2 ? (names[Math.min(local.streak, 5)] || 'IMPARABLE') + '  ' : '') + 'SPLAT ' + String(victim.name || '').toUpperCase() + '  +CHORRO');
+        this.hud?.feed({ text: `You soaked ${victim.name}!`, color: G.teamHex[local.team], kind: 'kill' });
       } else if (victim.isLocal) {
-        victim.streak = 0; victim.killBoostT = 0;
         G.audio?.play('splatted_self');
         G.audio?.duck?.(0.45, 2.2);
-        const by = attacker ? attacker.name : cause === 'water' ? 'the sea' : 'enemy ink';
-        this.hud?.showSplatted({ by, byColor: attacker ? G.teamHex[attacker.team] : '#6fd0ff', respawn: PLAYER.respawnTime });
+        // the card shows what did it (hud.js splatCause): the attacker's main weapon, or the sub / special / the sea
+        const by = attacker ? attacker.name : cause === 'water' ? null : 'enemy water';
+        this.hud?.showSplatted({ by, byColor: attacker ? G.teamHex[attacker.team] : '#6fd0ff', respawn: PLAYER.respawnTime, attacker: attacker || null, cause });
         this.rig.mode = 'spectate';
         this.rig.spectate = { actor: attacker && attacker.alive ? attacker : null, pos: victim.pos.clone(), from: victim.pos.clone() };
         this.rig.lookAt.copy(victim.pos);
       } else if (victim.team === local?.team) {
         G.audio?.play('ally_splatted', { volume: 0.5 });
-        this.hud?.feed({ text: `${victim.name} was splatted${attacker ? ' by ' + attacker.name : ''}`, color: G.teamHex[victim.enemyTeam], kind: 'death' });
+        this.hud?.feed({ text: `${victim.name} got soaked${attacker ? ' by ' + attacker.name : ''}`, color: G.teamHex[victim.enemyTeam], kind: 'death' });
       } else if (attacker && attacker.team === local?.team) {
-        this.hud?.feed({ text: `${attacker.name} splatted ${victim.name}`, color: G.teamHex[attacker.team], kind: 'ally' });
-      } else if (attacker) {
-        this.hud?.feed({ text: `${attacker.name} splatted ${victim.name}`, color: G.teamHex[attacker.team], kind: 'death' });
+        this.hud?.feed({ text: `${attacker.name} soaked ${victim.name}`, color: G.teamHex[attacker.team], kind: 'ally' });
       }
     });
     on('respawn', ({ actor }) => {
       if (!this.match || this.match.attract) return;
-      if (actor.isLocal) { this.hud?.hideSplatted(); this.rig.follow(actor, true); this.rig.yaw = actor.yaw; this.rig.pitch = -0.12; }
+      if (actor.isLocal) {
+        this.hud?.hideSplatted(); this.rig.follow(actor, true); this.rig.yaw = actor.yaw; this.rig.pitch = -0.12;
+        // a Super Jump planned on the TAB map while splatted launches now (normal charge + flight)
+        this.match.controller?.launchQueuedJump?.();
+      }
     });
     on('special:ready', ({ actor }) => {
       if (actor.isLocal && !this.match?.attract) { G.audio?.play('special_ready'); }
@@ -488,29 +719,70 @@ class Game {
       const vol = (actor.isLocal ? 0.7 : 0.45) * Math.min(1, 0.45 + (speed || actor.anim.speed || 0) / 8);
       G.audio?.play(name, { pos: actor.isLocal ? undefined : p, volume: vol });
     });
-    on('match:oneminute', () => { this.hud?.banner('one_minute'); G.audio?.play('one_minute'); this._playMusic('battle_final'); });
+    on('match:oneminute', () => { this.hud?.banner('one_minute'); G.audio?.play('one_minute'); if (this.match?.mode !== 'boss') this._playMusic('battle_final'); });
     on('match:count', ({ n }) => { this.hud?.countdown(n); G.audio?.play('final_count'); });
     on('match:state', ({ state, match }) => {
       if (match.attract || match !== this.match) return;
       if (state === 'intro') this._intro();
       if (state === 'playing') {
-        this.hud?.banner('go'); G.audio?.play('go_horn');
-        this._playMusic('battle');
+        if (!match.practice) { this.hud?.banner('go'); G.audio?.play('go_horn'); }
+        if (match.mode !== 'boss') this._playMusic('battle');   // boss mode: the boss audio director scores it by phase
         if (this.match.local) { this.rig.follow(this.match.local, true); }
       }
       if (state === 'finish') {
-        this.hud?.banner('timesup'); G.audio?.play('times_up'); G.music?.stop?.(0.4); this._musicTrack = null;
+        const bossWon = match.mode === 'boss' && match.boss?.dead;   // the defeat already had its moment (boss:defeat)
+        this.hud?.banner('timesup');
+        if (!bossWon) G.audio?.play('times_up');
+        if (match.mode !== 'boss') {
+          // the final-minute recording is timed to ring out just past the horn; anything else stops here
+          if (G.music?.fileTrack !== 'battle_final') G.music?.stop?.(0.4);
+          this._musicTrack = null;
+        }
         this.input.exitLock();
+        if (match.boss) this._bossFinishCam(match.boss);
       }
       if (state === 'judge') this._judge();
     });
   }
 
+  // ---------------------------------------------------------------------------------------- death markers
+  // A squid-skull in the victim's ink where anyone (either team) was splatted, MATCH.deathMarkLife s, fading out at the
+  // end. One fixed pool, reused (no per-frame allocation): the HUD draws the world-view and minimap marks from it
+  // (positions filled in _updateHud), the TAB map diorama its own (G.deathMarks).
+  _deathPool() {
+    return this.deathMarks || (this.deathMarks = G.deathMarks = Array.from({ length: 12 }, () => (
+      { on: false, id: 0, x: 0, y: 0, z: 0, team: 0, name: '', ally: false, local: false, t: 0, k: 0, sx: 0, sy: 0, sc: 1, vis: false, mx: 0, my: 0 })));
+  }
+  _addDeathMark(victim) {
+    const pool = this._deathPool();
+    let d = pool.find((o) => !o.on);
+    if (!d) d = pool.reduce((o, b) => (b.t > o.t ? b : o));   // all showing: recycle the oldest
+    const p = victim.pos;
+    this._dmId = (this._dmId || 0) + 1;
+    d.on = true; d.id = this._dmId; d.t = 0; d.k = 1; d.vis = false;
+    d.x = p.x; d.y = Math.max(p.y, PLAYER.waterY + 0.1); d.z = p.z;   // lost at sea: on the water where they went in
+    d.team = victim.team; d.name = victim.name || ''; d.local = !!victim.isLocal;
+  }
+  _ageDeathMarks(dt) {
+    const life = MATCH.deathMarkLife ?? 5, fade = MATCH.deathMarkFade ?? 1.3;
+    for (const d of this._deathPool()) {
+      if (!d.on) continue;
+      d.t += dt;
+      if (d.t >= life) { d.on = false; continue; }
+      d.k = d.t > life - fade ? (life - d.t) / fade : 1;
+    }
+  }
+  _clearDeathMarks() { for (const d of this._deathPool()) d.on = false; }
+
   // ---------------------------------------------------------------------------------------- attract mode
   _startAttract() {
     if (this.match) this.match.dispose();
-    G.projectiles.clear(); G.fx.clear?.(); G.paint.clear();
-    const m = (this.match = G.match = new Match({ attract: true, duration: 99999, difficulty: 'normal', CharacterClass: this.CharacterClass, rig: this.rig, input: this.input }));
+    this.rig.dioFlip = false;
+    G.projectiles.clear(); G.subs.clear(); G.specials.clear(); G.fx.clear?.(); G.paint.clear(); this._clearDeathMarks();
+    // (a humans-only stage — after an online match there — idles with nobody on it; ?devstage stands idle kids there
+    // for the render audits)
+    const m = (this.match = G.match = new Match({ attract: true, duration: 99999, difficulty: 'normal', CharacterClass: this.CharacterClass, rig: this.rig, input: this.input,
+      noBots: mapNoBots(this.mapDef?.id), mannequins: DEV_STAGE }));
     m.setup(); m.start();
     for (const a of m.actors) { a.respawnTimer = 0; }
     this.attractT = 0; this.shotT = 0; this.shotIdx = 0;
@@ -550,26 +822,44 @@ class Game {
   _applyNight() {
     const k = G.env?.getSkyColors?.()?.night ?? 0;
     this.props?.setNight?.(k); this.decor?.setNight?.(k);
+    // dusk: lanterns bright enough to bloom, and they pool warm light on the deck around them
+    if (this.decor?.bulbMat) this.decor.bulbMat.emissiveIntensity *= 1 + 3.2 * k;
+    for (const m of [this.levelMat, this.grateMat]) setLevelLamps(m, G.level, k);
   }
 
   async startMatch(o = {}) {
+    const practice = !!o.practice;
     const opts = {
-      mapId: o.mapId === 'sunset' ? 'cartagena' : (o.mapId || this.mapDef.id),
+      mapId: o.mapId === 'sunset' ? 'tidewater' : (o.mapId || this.mapDef.id),
       time: o.mapId === 'sunset' ? 'dusk' : (o.time || this.time || 'day'),
       difficulty: o.difficulty || this.settings.difficulty,
-      duration: o.duration || this.settings.matchLength || MATCH.defaultDuration,
+      // Zone Control / Boss Battle from the stage select's MODE; practice is always turf
+      mode: o.practice ? 'turf' : o.mode === 'zones' ? 'zones' : o.mode === 'boss' ? 'boss' : o.mode === 'tide' ? 'tide' : 'turf',
     };
-    this.lastMatchOpts = opts;
+    if (opts.mode === 'tide') opts.mapId = TIDE.mapId;   // the two sand castles
+    opts.duration = opts.mode === 'tide' ? (o.duration || TIDE.duration) : opts.mode === 'zones' ? (o.duration || ZONES.duration) : opts.mode === 'boss' ? (o.duration || BOSS_MODE.duration)
+      : Math.min(MATCH.maxDuration, o.duration || this.settings.matchLength || MATCH.defaultDuration);
+    if (!practice) this.lastMatchOpts = opts;
     G.audio?.init?.();
+    G.audio?.duck?.(1, 0.01);   // a new stage picked from the practice pause menu starts un-ducked
     this.input.requestLock();
     this.menus?.show(null);
     await this._fade(1, 350);
     G.music?.stop?.(0.3); this._musicTrack = null;
+    // start buffering this round's match song and the final-minute song while the world loads
+    G.music?.preload?.('battle'); if (!practice) G.music?.preload?.('battle_final');
     this.showcase.hide();
     if (this.match) this.match.dispose();
-    G.projectiles.clear(); G.fx.clear?.(); G.paint.clear();
-    const map = MAPS.find((m) => m.id === opts.mapId) || MAPS[0];
-    if ((map.layout || map.id) !== this.layoutId) await this._buildWorld(map);
+    G.projectiles.clear(); G.subs.clear(); G.specials.clear(); G.fx.clear?.(); G.paint.clear(); this._clearDeathMarks();
+    let map = MAPS.find((m) => m.id === opts.mapId) || MAPS[0];
+    // offline never plays an online-only stage (the menus don't offer one; a stray ?autostart / api call falls back)
+    if (!mapOfflineOk(map.id) && !DEV_STAGE) {
+      console.warn(`[inkwave] ${map.name} is online only — offline match on ${OFFLINE_MAPS[0].name} instead`);
+      this.menus?.toast?.(`${map.name} is online only`);
+      map = OFFLINE_MAPS[0];
+    }
+    if (opts.mode === 'boss' && !mapBossOk(map.id)) opts.mode = 'turf';
+    await this._buildWorld(map, opts.mode);   // no-op when this stage (+ mode variant) is already built
     const theme = mapTheme(map, opts.time);
     this.time = opts.time === 'dusk' ? 'dusk' : 'day';
     if (theme !== this.theme) {
@@ -582,47 +872,168 @@ class Game {
     this.mapDef = map;
     this._setPalette(this._pickPalette());
     const m = (this.match = G.match = new Match({
-      attract: false, duration: opts.duration, difficulty: opts.difficulty, weapon: this.profile.weapon || 'shooter',
+      attract: false, practice, duration: opts.duration, mode: opts.mode, difficulty: opts.difficulty, weapon: this.profile.weapon || 'shooter', sub: this._subFor(this.profile.weapon), special: this._specialFor(this.profile.weapon),
       playerName: this.profile.name || 'Player', CharacterClass: this.CharacterClass, rig: this.rig, input: this.input,
-      autopilot: params.has('autopilot'), style: this.profile.style || null,
+      autopilot: params.has('autopilot'), style: this.profile.style || null, noBots: mapNoBots(map.id),   // (devstage: a solo walk)
     }));
     m.setup();
-    this._paintSlides();
+    await this._warmCharacters(m);
     this.minimap.setViewerTeam(0);
     G.mode = 'match';
     this.hud?.setVisible(false);
     this.hudPrompt = null; this._hintT = 0; this._hints = {};
+    this.hud?.setPractice?.(practice);
     m.start();
+    if (practice) {
+      // no intro fly-over: straight in, special charged so it can be tried right away
+      if (m.local) m.local.special = m.local.specialCost();
+      this.hud?.setVisible(true);
+    }
     this._fade(0, 500);
   }
 
-  // team slides start the round in their team's ink
-  _paintSlides() {
-    const L = G.level; if (!L || !G.paint) return;
-    for (const b of L.blocks) {
-      if (!b.slide) continue;
-      let team = 0, bd = 1e9;
-      L.spawnPads.forEach((pd, t) => { const dd = Math.hypot(pd.x - b.center.x, pd.z - b.center.z); if (dd < bd) { bd = dd; team = t; } });
-      if (bd > 16) continue;
-      // one splat per block for stair-stepped slides, a short row for long smooth ramps
-      const n = b.half.z > 3 ? 9 : 1;
-      for (let k = 0; k < n; k++) for (const lat of (b.half.z > 3 ? [-1.9, 0, 1.9] : [0])) {
-        const t = n === 1 ? 0 : -b.half.z + (2 * b.half.z * k) / (n - 1);
-        const pt = b.center.clone().addScaledVector(b.axes[2], t).addScaledVector(b.axes[0], lat).addScaledVector(b.axes[1], b.half.y + 0.02);
-        try { G.paint.splat(pt, b.half.z > 3 ? 1.9 : 1.1, team, {}); } catch (e) { /* paint is optional */ }
-      }
+  _inPractice() { return !!(this.match && this.match.practice && G.mode === 'match'); }
+
+  // a random stage (a different one from the current, when there's a choice)
+  startPractice(o = {}) {
+    const pool = OFFLINE_MAPS.filter((m) => m.id !== this.mapDef?.id);   // (never an online-only stage)
+    const map = (o.mapId && OFFLINE_MAPS.find((m) => m.id === o.mapId)) || pool[(Math.random() * pool.length) | 0] || OFFLINE_MAPS[0];
+    return this.startMatch({ mapId: map.id, practice: true });
+  }
+
+  // practice: open the loadout screen straight from play (Esc on it drops you back in)
+  openPracticeLoadout() {
+    const m = this.match;
+    if (!this._inPractice() || m.paused || m.state !== 'playing') return;
+    m.paused = true;
+    this.input.exitLock();
+    this.menus?.show('loadout', { under: ['pause'], quick: true });
+    G.audio?.duck?.(0.5, 99);
+    G.music?.pause?.();
+  }
+
+  // equip the profile's loadout on the practising player (called whenever the loadout changes)
+  _applyPracticeLoadout() {
+    if (!this._inPractice()) return;
+    const a = this.match.local;
+    if (!a) return;
+    const w = this.profile.weapon || 'shooter', sub = this._subFor(w), sp = this._specialFor(w);
+    if (a.weaponId !== w || a.specialId !== sp) {
+      G.specials.end(a, 'swap');
+      a.specialActive = null;
+      if (a.weaponId !== w) a.setWeapon(w);
+      a.setSpecial(sp);
+      a.special = a.specialCost();
     }
+    if (a.subId !== sub) a.setSub(sub);
+    a.ink = PLAYER.inkMax;
+  }
+
+  // practice: wipe the stage clean and drop back in at spawn with full ink and special
+  practiceReset() {
+    if (!this._inPractice()) return;
+    const a = this.match.local;
+    G.projectiles.clear(); G.subs.clear(); G.specials.clear(); G.fx.clear?.(); G.paint.clear(); this._clearDeathMarks();
+    if (!a) return;
+    a.respawn();
+    a.special = a.specialCost();
+    a.stats.turf = 0; a.stats.splats = 0; a.stats.deaths = 0; a.stats.specials = 0;
+  }
+
+  // ---- online (src/net/session.js drives these) -----------------------------------------------------------------
+  // Build the host's match: same stage / time / palette / roster on every client; the intro starts on netMatchGo.
+  async startNetMatch(cfg, nm) {
+    G.audio?.init?.();
+    this.menus?.show(null);
+    await this._fade(1, 350);
+    G.music?.stop?.(0.3); this._musicTrack = null;
+    this.showcase.hide();
+    if (this.match) this.match.dispose();
+    G.projectiles.clear(); G.subs.clear(); G.specials.clear(); G.fx.clear?.(); G.paint.clear(); this._clearDeathMarks();
+    const map = MAPS.find((m) => m.id === cfg.map) || MAPS[0];
+    await this._buildWorld(map, cfg.mode);   // no-op when this stage (+ mode variant) is already built
+    const theme = mapTheme(map, cfg.time);
+    this.time = cfg.time === 'dusk' ? 'dusk' : 'day';
+    if (theme !== this.theme) {
+      this.theme = theme;
+      G.env.setTheme?.(theme);
+      if (G.env.envMap) G.scene.environment = G.env.envMap;
+      G.fx.setLighting?.(G.env.getSkyColors?.());
+    }
+    this._applyNight();
+    this.mapDef = map;
+    this._setPalette(this.settings.colorblind ? COLORBLIND_PALETTE : TEAM_PALETTES[cfg.palette] || TEAM_PALETTES[0]);
+    const m = (this.match = G.match = new Match({
+      attract: false, duration: cfg.duration, difficulty: cfg.difficulty, mode: cfg.mode, CharacterClass: this.CharacterClass, rig: this.rig, input: this.input,
+      roster: cfg.roster, myId: G.net.myId, host: G.net.isHost, autopilot: params.has('autopilot'),
+    }));
+    m.setup();
+    await this._warmCharacters(m);   // before 'ready': nobody starts until every shader a squidkid can use is compiled
+    nm.bind(m);
+    this.lastMatchOpts = null;
+    this.minimap.setViewerTeam(m.local ? m.local.team : 0);
+    G.mode = 'match';
+    this.hud?.setVisible(false);
+    this.hudPrompt = null; this._hintT = 0; this._hints = {};
+    // hold on the stage (not black) while the others finish loading
+    if (m.local) { this.rig.follow(m.local, true); this.rig.yaw = m.local.team === 0 ? 0 : Math.PI; }
+    this.rig.dioFlip = !!(m.local && m.local.team === 1);
+    this._fade(0, 450);
+  }
+  // Compile every shader variant a squidkid can use this match (all detail tiers, their cross-fades, squid form,
+  // weapons) and build every kid's tier meshes while the screen is still faded out, so none of it lands mid-match.
+  // Programs are shared, so after the first kid of each weapon the rest are a few ms each.
+  async _warmCharacters(m) {
+    const jobs = m.actors.map((a) => a.character?.warmAll ? Promise.resolve(a.character.warmAll()).catch((e) => console.warn('[inkwave] warm', e)) : null).filter(Boolean);
+    if (m.boss) jobs.push(Promise.resolve(m.boss.model.ready).then(() => Promise.all(m.boss.warm().map((o) => G.renderer.compileAsync(o, G.camera, G.scene)))).catch((e) => console.warn('[inkwave] boss warm', e)));
+    if (jobs.length) await Promise.race([Promise.all(jobs), new Promise((r) => setTimeout(r, 8000))]);   // never hang a load
+  }
+  netMatchGo() {
+    const m = this.match;
+    if (!m || m.state !== 'init') return;
+    this.input.requestLock();
+    m.start();
+  }
+  // results done → everyone back in the room's lobby
+  async netMatchEnd() {
+    if (this._netEnding) return;
+    this._netEnding = true;
+    clearTimeout(this._netEndT);
+    try {
+      this.input.exitLock();
+      this.menus?.show(null);
+      await this._fade(1, 350);
+      this.hud?.setVisible(false);
+      this.hud?.hideSplatted?.();
+      this.showcase.hide();
+      G.mode = 'menu';
+      G.net?.endMatch();
+      this._startAttract();
+      this.menus?.show(G.net?.isQuick ? (G.net.tr ? 'versus' : 'main') : this.menus?.hasScreen?.('lobby') === false ? 'main' : 'lobby');
+      this._playMusic('menu');
+      G.audio?.duck?.(1, 0.01);
+      this._fade(0, 500);
+    } finally { this._netEnding = false; }
+  }
+  // the room went away mid-match (connection lost): back to the menus with the reason
+  netMatchAborted(reason) {
+    this.quitToMenu().then(() => { if (reason) this.menus?.toast?.(reason); });
   }
 
   _intro() {
-    const L = G.level, pad = L.spawnPads[0];
+    if (this.match.boss) { this._bossIntro(this.match.boss); return; }
+    const L = G.level;
     const local = this.match.local;
+    const team = local ? local.team : 0, pad = L.spawnPads[team];
+    const sgn = team === 0 ? 1 : -1;     // the layout is a 180° mirror: Bravo's shot is Alpha's rotated about the centre
     // sweep from high over the enemy base down behind the player (a stage can open on its own hero shot instead)
     const I = L.layout?.intro;
-    const from = I ? new THREE.Vector3(...I.from) : new THREE.Vector3(18, 26, 30), to = new THREE.Vector3(pad.x, pad.y + 2.6, pad.z - (I?.toBack ?? 5.2));
-    const lookFrom = I ? new THREE.Vector3(...I.lookFrom) : new THREE.Vector3(0, 0, 10), lookTo = new THREE.Vector3(pad.x, pad.y + 1.6, pad.z + 6);
+    const from = I ? new THREE.Vector3(I.from[0] * sgn, I.from[1], I.from[2] * sgn) : new THREE.Vector3(18 * sgn, 26, 30 * sgn);
+    const to = new THREE.Vector3(pad.x, pad.y + 2.6, pad.z - (I?.toBack ?? 5.2) * sgn);
+    const lookFrom = I ? new THREE.Vector3(I.lookFrom[0] * sgn, I.lookFrom[1], I.lookFrom[2] * sgn) : new THREE.Vector3(0, 0, 10 * sgn), lookTo = new THREE.Vector3(pad.x, pad.y + 1.6, pad.z + 6 * sgn);
     this.rig.cinematic(from, to, lookFrom, lookTo, 3.6, () => {});
-    this.rig.yaw = 0; this.rig.pitch = -0.12;
+    this.rig.yaw = team === 0 ? 0 : Math.PI; this.rig.pitch = -0.12;
+    this.rig.dioFlip = team === 1;
     G.audio?.play('ready');
     setTimeout(() => { if (this.match?.state === 'intro') this.hud?.banner('ready'); }, 1700);
     setTimeout(() => { if (this.match?.state === 'intro') this.hud?.setVisible(true); }, 3000);
@@ -633,19 +1044,30 @@ class Game {
     if (!this.match || this.match.attract || this.match.paused) return;
     // only a live round (or its intro) can pause — never on top of time's up / judge / results
     if (this.match.state !== 'playing' && this.match.state !== 'intro') return;
+    if (G.netm) {   // online: the match carries on underneath the menu
+      this.input.exitLock();
+      if (this.match.controller) this.match.controller.enabled = false;
+      this.menus?.show('pause');
+      return;
+    }
     this.match.paused = true;
     this.input.exitLock();
     this.menus?.show('pause');
     G.audio?.duck?.(0.5, 99);
+    G.music?.pause?.(); // a recording holds its place so the final-minute song stays in step with the clock
   }
   resume() {
     if (!this.match) return;
     this.menus?.show(null);
     this.match.paused = false;
+    if (this.match.controller) this.match.controller.enabled = true;
     this.input.requestLock();
     G.audio?.duck?.(1, 0.01);
+    G.music?.resume?.();
   }
-  async quitToMenu() {
+  async quitToMenu(screen = 'main') {
+    clearTimeout(this._netEndT);
+    if (G.net && G.net.state !== 'offline' && G.net.state !== 'error') G.net.leave();
     this.input.exitLock();
     this.menus?.show(null);
     await this._fade(1, 350);
@@ -655,57 +1077,135 @@ class Game {
     G.mode = 'menu';
     this._setPalette(this._pickPalette());
     this._startAttract();
-    this.menus?.show('main');
+    this.hud?.setPractice?.(false);
+    this.menus?.show(screen);
     this._playMusic('menu');
     G.audio?.duck?.(1, 0.01);
     this._fade(0, 500);
   }
 
+  // Boss Battle intro: sweep in over the arena as HULLBREAKER bursts out of its home ground (boss time 1.8 s), hold on the
+  // roar while the title card plays, then swing back down behind the squad's pad for GO. Chained on the rig's own
+  // clock (not timers), so it stays in step with the boss under freeze/step audits.
+  _bossIntro(b) {
+    const pad = G.level.spawnPads[0], B = b.pos, fy = b.yaw;
+    const fx = Math.sin(fy), fz = Math.cos(fy), sx = fz, sz = -fx;       // its forward (toward the squad) and a side
+    const reveal = new THREE.Vector3(B.x + fx * 15 + sx * 5, B.y + 4.6, B.z + fz * 15 + sz * 5);
+    const push = new THREE.Vector3(B.x + fx * 12 + sx * 3.2, B.y + 3.4, B.z + fz * 12 + sz * 3.2);
+    const behind = new THREE.Vector3(pad.x, pad.y + 2.6, pad.z - 5.2);
+    const chest = new THREE.Vector3(B.x, B.y + 2.6, B.z), head = new THREE.Vector3(B.x, B.y + 3.4, B.z);
+    const high = new THREE.Vector3(pad.x + 6, pad.y + 17, pad.z + 4), mid = new THREE.Vector3((pad.x + B.x) / 2, 0, (pad.z + B.z) / 2);
+    const m = this.match;
+    this.rig.cinematic(high, reveal, mid, chest, 1.9, () => {
+      if (this.match !== m || m.state !== 'intro') return;
+      this.rig.cinematic(reveal, push, chest, head, 3.0, () => {
+        if (this.match !== m || m.state !== 'intro') return;
+        this.rig.cinematic(push, behind, head, new THREE.Vector3(pad.x, pad.y + 1.6, pad.z + 6), 2.1, () => {});
+      });
+    });
+    this.rig.yaw = 0; this.rig.pitch = -0.12; this.rig.dioFlip = false;
+    G.audio?.play('ready');
+    setTimeout(() => { if (this.match === m && m.state === 'intro') this.hud?.banner('ready'); }, 5300);
+    setTimeout(() => { if (this.match === m && m.state === 'intro') this.hud?.setVisible(true); }, 5600);
+    this._playMusic(null);
+  }
+  // round over: circle the boss (sinking, or roaring over a squad that ran out of time)
+  _bossFinishCam(b) {
+    const c = new THREE.Vector3(b.pos.x, b.pos.y + 2.2, b.pos.z), cam = G.camera.position;
+    this.rig.orbit(c, 15, 5.5, 0.09, Math.atan2(cam.x - c.x, cam.z - c.z));
+  }
+  // Boss Battle results: no turf judge — straight to VICTORY / DEFEAT with the fight's numbers
+  async _bossResults() {
+    const m = this.match, R = m.result, bo = R.boss || {};
+    this.hud?.hideSplatted?.();
+    await new Promise((r) => setTimeout(r, 400));
+    if (this.match !== m) return;
+    const won = !!bo.win, cov = R.coverage || G.paint.coverage();
+    m.setState('results');
+    this.hud?.setVisible(false);
+    const local = m.local, p = this.profile;
+    const turf = Math.round(local.stats.turf), dmg = Math.round(local.stats.bossDmg || 0);
+    const gained = Math.round((won ? PROGRESSION.xpWin : PROGRESSION.xpLose) + turf * PROGRESSION.xpPerTurfPoint + local.stats.splats * PROGRESSION.xpPerSplat + dmg * 0.04);
+    const before = { level: p.level, xp: p.xp, toNext: PROGRESSION.xpForLevel(p.level) };
+    p.xp += gained; p.matches++; if (won) p.wins++; p.totalTurf += turf;
+    while (p.xp >= PROGRESSION.xpForLevel(p.level)) { p.xp -= PROGRESSION.xpForLevel(p.level); p.level++; }
+    saveJSON('inkwave.profile', p);
+    const data = {
+      mode: 'boss', win: won, percents: [cov[0] * 100, cov[1] * 100], colors: [G.teamHex[0], G.teamHex[1]], teamNames: this.palette.names || TEAM_NAMES,
+      boss: { name: bo.name, defeated: won, time: bo.time, hpLeft: bo.maxHp ? bo.hp / bo.maxHp : 0, phase: bo.phase, maxHp: bo.maxHp },
+      players: m.actors.map((a) => ({ name: a.name, team: 0, weapon: a.weaponId, turf: Math.round(a.stats.turf), damage: Math.round(a.stats.bossDmg || 0), weakHits: a.stats.weakHits || 0, splats: a.stats.splats, deaths: a.stats.deaths, isSelf: a.isLocal, bot: !!a.isBot })),
+      xp: { gained, levelBefore: before.level, levelAfter: p.level, xpBefore: before.xp, xpAfter: p.xp, xpToNextBefore: before.toNext, xpToNextAfter: PROGRESSION.xpForLevel(p.level) },
+      mapName: this.mapDef.name,
+    };
+    // the squad's top four (by damage) on the podium
+    const top = [...m.actors].sort((a1, a2) => (a2.stats.bossDmg || 0) - (a1.stats.bossDmg || 0)).slice(0, 4);
+    this.showcase.showResults(0, won, G.teamColors[0], top.map((a) => ({ weapon: a.weaponId, style: a.character.style || { hair: a.slot % 4, skin: (a.slot * 3) % 4 }, name: a.name })));
+    if (G.netm) data.online = true;
+    this.menus?.showResults(data);
+    this.menus?.show('results');
+    G.audio?.play(won ? 'victory_fanfare' : 'defeat_jingle');
+    if (G.netm && G.net.isHost) this._netEndT = setTimeout(() => { G.netm?.sendEnd(); this.netMatchEnd(); }, 12000);
+  }
+
   async _judge() {
     const m = this.match;
+    if (m.result?.mode === 'boss') return this._bossResults();
     this.hud?.hideSplatted?.();
     this.rig.overview();
     this.hud?.setVisible(true);
     const cov = m.result.coverage;
-    const judgeP = this.hud?.judge({ colors: [G.teamHex[0], G.teamHex[1]], percents: [cov[0] * 100, cov[1] * 100], names: this.palette.names || TEAM_NAMES });
+    // Zone Control: the final counts (the scores) and each team's leftover penalty (shown apart, like the HUD's "+N"), winner and how it was won
+    let zr = null;
+    if (m.mode === 'zones' && m.zones && m.result.mode === 'zones') {
+      const zs = m.zones.state();
+      zr = { counts: [...zs.count], penalty: zs.penalty.map((p) => Math.max(0, Math.ceil(p - 1e-6))), winner: m.result.winner, reason: m.result.reason || 'time', overtime: !!m.result.overtime, overtimeT: zs.overtimeT };
+    }
+    const judgeP = zr
+      ? this.hud?.judge({ mode: 'zones', colors: [G.teamHex[0], G.teamHex[1]], names: this.palette.names || TEAM_NAMES, counts: zr.counts, penalty: zr.penalty, winner: zr.winner, reason: zr.reason, overtime: zr.overtime, percents: [cov[0] * 100, cov[1] * 100] })
+      : this.hud?.judge({ colors: [G.teamHex[0], G.teamHex[1]], percents: [cov[0] * 100, cov[1] * 100], names: this.palette.names || TEAM_NAMES });
     await (judgeP || new Promise((r) => setTimeout(r, 4000)));
-    const won = m.result.winner === 0;
+    const myTeam = m.local ? m.local.team : 0;
+    const won = m.result.winner === myTeam;
     m.setState('results');
     this.hud?.setVisible(false);
     // profile / XP
     const local = m.local;
     const p = this.profile;
     const turf = Math.round(local.stats.turf);
-    const gained = Math.round((won ? PROGRESSION.xpWin : PROGRESSION.xpLose) + turf * PROGRESSION.xpPerTurfPoint + local.stats.splats * PROGRESSION.xpPerSplat);
+    let gained = Math.round((won ? PROGRESSION.xpWin : PROGRESSION.xpLose) + turf * PROGRESSION.xpPerTurfPoint + local.stats.splats * PROGRESSION.xpPerSplat);
+    let xpParts = null;
+    if (zr) {
+      // Zone Control: less per point of turf (a 5 min match), extra for ink laid on the live zone, a knockout bonus
+      const ZX = PROGRESSION.zones || { turfScale: 0.6, xpPerZoneTurfPoint: 1, xpKnockout: 300 };
+      const zoneTurf = Math.round(local.stats.zoneTurf || 0);
+      xpParts = [[won ? 'WIN BONUS' : 'MATCH', won ? PROGRESSION.xpWin : PROGRESSION.xpLose], ['GROUND', Math.round(turf * PROGRESSION.xpPerTurfPoint * ZX.turfScale)],
+        ['ZONE WATER', Math.round(zoneTurf * ZX.xpPerZoneTurfPoint)], ['SOAKS', Math.round(local.stats.splats * PROGRESSION.xpPerSplat)], ['KNOCKOUT', won && zr.reason === 'knockout' ? ZX.xpKnockout : 0]].filter(([, v], i) => i < 2 || v > 0);
+      gained = xpParts.reduce((a, [, v]) => a + v, 0);
+    }
     const before = { level: p.level, xp: p.xp, toNext: PROGRESSION.xpForLevel(p.level) };
-    let daily = null;
-    try { daily = recordMatch({ won, splats: local.stats.splats, turf }); } catch (e) { daily = null; }
-    p.xp += gained + (daily ? daily.bonusXp : 0); p.matches++; if (won) p.wins++; p.totalTurf += turf;
-    this.lastDaily = daily;
+    p.xp += gained; p.matches++; if (won) p.wins++; p.totalTurf += turf;
     while (p.xp >= PROGRESSION.xpForLevel(p.level)) { p.xp -= PROGRESSION.xpForLevel(p.level); p.level++; }
     saveJSON('inkwave.profile', p);
     const data = {
       win: won, percents: [cov[0] * 100, cov[1] * 100], colors: [G.teamHex[0], G.teamHex[1]], teamNames: this.palette.names || TEAM_NAMES,
-      players: m.actors.map((a) => ({ name: a.name, team: a.team, weapon: a.weaponId, turf: Math.round(a.stats.turf), splats: a.stats.splats, deaths: a.stats.deaths, isSelf: a.isLocal })),
-      xp: { gained, levelBefore: before.level, levelAfter: p.level, xpBefore: before.xp, xpAfter: p.xp, xpToNextBefore: before.toNext, xpToNextAfter: PROGRESSION.xpForLevel(p.level) },
+      players: m.actors.map((a) => ({ name: a.name, team: a.team, weapon: a.weaponId, turf: Math.round(a.stats.turf), splats: a.stats.splats, deaths: a.stats.deaths, isSelf: a.isLocal, bot: !!a.isBot, ...(zr ? { zoneTurf: Math.round(a.stats.zoneTurf || 0) } : {}) })),
+      xp: { gained, levelBefore: before.level, levelAfter: p.level, xpBefore: before.xp, xpAfter: p.xp, xpToNextBefore: before.toNext, xpToNextAfter: PROGRESSION.xpForLevel(p.level), ...(xpParts ? { parts: xpParts } : {}) },
       mapName: this.mapDef.name,
+      ...(zr ? { mode: 'zones', zones: zr } : {}),
+      ...(m.mode === 'tide' ? { mode: 'tide' } : {}),
     };
     // your team on the podium
-    const team = m.actors.filter((a) => a.team === 0);
-    this.showcase.showResults(0, won, G.teamColors[0], team.map((a) => ({ weapon: a.weaponId, style: a.character.style || { hair: a.slot % 4, skin: (a.slot * 3) % 4 }, name: a.name })));
+    const team = m.actors.filter((a) => a.team === myTeam);
+    this.showcase.showResults(myTeam, won, G.teamColors[myTeam], team.map((a) => ({ weapon: a.weaponId, style: a.character.style || { hair: a.slot % 4, skin: (a.slot * 3) % 4 }, name: a.name })));
+    if (G.netm) data.online = true;   // the results screen builds its online variant (back-to-room countdown) from this
     this.menus?.showResults(data);
-    try { this._dailyToast(this.lastDaily); } catch (e) { /* cosmetic */ }
     this.menus?.show('results');
     G.audio?.play(won ? 'victory_fanfare' : 'defeat_jingle');
     setTimeout(() => this._playMusic(won ? 'results_win' : 'results_lose'), 2600);
-  }
-
-  _dailyToast(dl) {
-    if (!dl || (!dl.newlyDone.length && !dl.chest)) return;
-    const el = document.createElement('div'); el.className = 'gu-daily-toast';
-    el.innerHTML = dl.newlyDone.map((g) => `<div>✓ ${g.text} <b>+${g.xp} XP</b></div>`).join('') + (dl.chest ? `<div class="chest">🎁 ¡Cofre del día! <b>+${dl.chest.xp} XP</b></div>` : '');
-    (this.uiRoot || document.body).appendChild(el);
-    setTimeout(() => el.classList.add('out'), 5200); setTimeout(() => el.remove(), 5800);
+    // online: the host brings the room back to the lobby once everyone has seen the results
+    if (G.netm) {
+      if (G.net.isHost) this._netEndT = setTimeout(() => { G.netm?.sendEnd(); this.netMatchEnd(); }, 12000);
+    }
   }
 
   _fade(to, ms) {
@@ -720,10 +1220,16 @@ class Game {
   }
 
   // ---------------------------------------------------------------------------------------- loop
-  _loop() {
-    requestAnimationFrame(() => this._loop());
-    this.timer.update(); let dt = this.timer.getDelta();
-    if (this.frozen) return;
+  // ts is the rAF (vsync) timestamp: stepping the sim by vsync-to-vsync intervals instead of callback times keeps motion
+  // even on 120 Hz displays. settings.fpsCap (0 = display rate) skips vsyncs so frames land on a steady cadence.
+  _loop(ts) {
+    requestAnimationFrame((t) => this._loop(t));
+    this._trackVsync(ts);
+    const cap = this.settings.fpsCap || 0;
+    if (cap && ts !== undefined && this._lastTs !== undefined && ts - this._lastTs < 1000 / cap - 2) return;
+    this._lastTs = ts;
+    this.timer.update(ts); let dt = Math.max(0, this.timer.getDelta());
+    if (this.frozen || this._building) return;
     this.fpsAcc += dt; this.fpsN++;
     if (this.fpsAcc > 0.5) { this.fps = Math.round(this.fpsN / this.fpsAcc); this.fpsAcc = 0; this.fpsN = 0; }
     this._dynRes(dt);
@@ -731,11 +1237,31 @@ class Game {
     this._frame(dt);
   }
 
-  // keep weaker GPUs playable: when a 4 s window of a live round averages under ~40 fps, drop render density one notch.
-  // Stepping back up needs 12 s of real headroom and happens at most twice, so the image never pumps between sizes
-  // (re-sizing every couple of seconds read as flicker).
+  // Display refresh estimate: 10th percentile of raw rAF intervals (rAF fires every vsync while frames keep up, and
+  // keeps doing so under an fps cap because capped frames are skipped here, not in the browser).
+  _trackVsync(ts) {
+    if (ts === undefined) return;
+    const v = this._vs || (this._vs = { last: ts, buf: [], ms: 1000 / 60 });
+    const d = ts - v.last; v.last = ts;
+    if (d > 2 && d < 50) v.buf.push(d);
+    if (v.buf.length >= 90) {
+      v.buf.sort((a, b) => a - b);
+      // timestamp jitter makes the raw percentile read a little short (7.8 ms on a 120 Hz panel): snap to a real rate
+      const hz = 1000 / v.buf[9];
+      v.ms = 1000 / REFRESH_RATES.reduce((best, r) => (Math.abs(r - hz) < Math.abs(best - hz) ? r : best));
+      v.buf.length = 0;
+    }
+  }
+  // the frame interval (ms) we pace and size the render for: the display's refresh, or the user's cap if that is lower
+  _frameTarget() {
+    const cap = this.settings.fpsCap || 0;
+    return Math.max(this._vs?.ms || 1000 / 60, cap ? 1000 / cap : 0);
+  }
+
+  // hold the frame target: when a 4 s window of a live round averages over ~112% of it (frames missing vsync, which
+  // on a 120 Hz display reads as 8/16 ms judder), drop render density one notch. Stepping back up needs 12 s locked
+  // at the target, and a down-step re-arms that allowance — see below.
   _dynRes(dt) {
-    if (this._coarse === undefined) { try { this._coarse = matchMedia('(pointer: coarse)').matches; } catch (e) { this._coarse = false; } }
     if (dt <= 0 || dt > 0.25) return;
     const d = this._dyn || (this._dyn = { acc: 0, n: 0, t: 0, fast: 0, ups: 0 });
     d.acc += dt; d.n++; d.t += dt;
@@ -744,36 +1270,57 @@ class Game {
     d.acc = 0; d.n = 0; d.t = 0;
     const m = this.match;
     if (this.settings.quality === 'ultra' || document.hidden || !m || m.attract || m.state !== 'playing') { d.fast = 0; return; }
-    const s = this.R.dynScale || 1;
-    if (avg > 1 / 30 && s > 0.86) { this.R.setDynamicScale(s - 0.125); d.fast = 0; }   // only a real slowdown (<30 fps) softens the image, and never below ~0.875
-    else if (avg < 1 / 75 && s < 1 && d.ups < 2) { if (++d.fast >= 3) { this.R.setDynamicScale(s + 0.125); d.fast = 0; d.ups++; } }
+    const s = this.R.dynScale || 1, tgt = this._frameTarget() / 1000;
+    // `ups` caps how many times the scale may climb back, so the image never pumps between sizes (re-sizing every
+    // couple of seconds read as flicker). It is deliberately NOT a lifetime budget: a down-step means the device's
+    // conditions actually changed, so it re-arms the allowance. Without that, one transient spike (another tab, a
+    // thermal moment, a hitch while a shader compiles) pins the game at low resolution for the rest of the session
+    // even after the cause is long gone — which is what a player experiences as "the game is stuck looking bad".
+    if (avg > tgt * 1.12 && s > this.R.dynFloor() + 0.01) { this.R.setDynamicScale(s - 0.125); d.fast = 0; d.ups = 0; }
+    else if (avg < tgt * 1.04 && s < 1 && d.ups < 2) { if (++d.fast >= 3) { this.R.setDynamicScale(s + 0.125); d.fast = 0; d.ups++; } }
     else d.fast = 0;
   }
 
   _frame(dt) {
     const tA = performance.now();
     G.renderer.info.reset();
-    if (G.hitStop > 0) { G.hitStop -= dt; dt *= 0.06; }   // hit-stop: a connection freezes the action for a beat
     G.time += dt;
     this.input.pollPad();
+    this.input.pollTouch();
+    this.touch?.update();          // gate the on-screen controls on "in a match, no menu open"
     this._padMenus();
+    G.net?.update?.(dt);
     const m = this.match;
-    if (m) {
+    // the online lobby / hub stand in their own full-frame set (showcase): the attract match behind them is neither
+    // simulated nor drawn while it's covered — it resumes exactly where it was when the set fades away
+    const setUp = !!this.showcase?.fullFrame;
+    if (m && !(setUp && m.attract)) {
       m.updateController(dt);
       const sub = dt > 1 / 45 ? 2 : 1; // substep physics on slow frames
       for (let i = 0; i < sub; i++) m.update(dt / sub);
-      if (!m.paused) G.projectiles.update(dt);
+      if (!m.paused) { G.projectiles.update(dt); G.subs.update(dt); G.specials.update(dt); }
       if (m.attract) this._updateAttract(dt);
       else if (m.state === 'playing' && m.local?.alive && this.rig.mode !== 'follow' && this.rig.mode !== 'path') this.rig.follow(m.local, true);
     }
     if (!m || !m.paused) G.fx.update(dt, G.camera);
     if (!m || !m.paused) this.fxHooks?.update?.(dt);
+    if (m && !m.paused && !m.attract) this._ageDeathMarks(dt);
     this.screenfx?.update?.(dt, this);
+    // the TAB map (also while splatted, planning a Super Jump): lift the splatted desaturation + ink flood off the stage
+    // so the ink and the pins read
+    // (fully gone well before the map is fully open: the flood's drips draw at any alpha above zero)
+    const fxU = this.screenfx?.U, mk = this.rig.mapK || 0;
+    if (fxU && mk > 0 && fxU.uDesat && fxU.uFlood) {
+      const e = Math.min(1, mk / 0.8), k = 1 - e * e * (3 - 2 * e);
+      fxU.uDesat.value *= k; fxU.uFlood.value.w = k > 0.02 ? fxU.uFlood.value.w * k : 0;
+    }
     G.env.update?.(dt, G.camera);
     this.decor.update(dt);
     this.props?.update?.(dt, G.time);
-    // map diorama: held map key during live play (or while waiting to respawn) swoops the view overhead
-    this.rig.setMap?.(!!(m && !m.attract && !m.paused && m.state === 'playing' && m.controller?.mapHeld && !this.menus?.current));
+    // map diorama: held map key during live play (or while waiting to respawn) swoops the view overhead — but not while
+    // aiming a Vortex Strike (that uses the flat stage map)
+    const strikeAiming = !!(m?.local?.specialActive && m.local.specialActive.id === 'strike' && m.local.specialActive.aiming);
+    this.rig.setMap?.(!!(m && !m.attract && !m.paused && m.state === 'playing' && m.controller?.mapHeld && !this.menus?.current && !strikeAiming));
     this.rig.update(dt);
     this._dioFog();
     this.diorama?.update(dt, this.rig.mapK);
@@ -781,7 +1328,8 @@ class Game {
     if (m && m.controller && m.state === 'playing') m.controller.computeAim?.();
     // bomb arc preview
     const loc = m?.local;
-    G.projectiles.updateArc(loc, !!(loc && loc.alive && loc.weaponRunner.aimingSub && m.state === 'playing' && !m.paused));
+    const orbReady = !!(loc && loc.specialActive && loc.specialActive.id === 'booyah' && loc.specialActive.charge >= 1);
+    G.projectiles.updateArc(loc, !!(loc && loc.alive && (loc.weaponRunner.aimingSub || orbReady) && m.state === 'playing' && !m.paused));
     const tB = performance.now();
     // paint → atlas, shader uniforms
     G.paint.flush(dt);
@@ -789,7 +1337,7 @@ class Game {
     // see-through window toward the local player
     {
       const lu = this.levelMat.userData.uniforms;
-      const on = !!(m && !m.attract && loc && loc.alive && this.rig.mode === 'follow' && this.rig.target === loc && this.rig.mapK < 0.3);
+      const on = !!(m && !m.attract && loc && loc.alive && this.rig.mode === 'follow' && this.rig.target === loc && (this.rig.mapK ?? 0) < 0.3);
       lu.uSeeOn.value = damp(lu.uSeeOn.value, on ? 1 : 0, 10, dt);
       lu.uSeeA.value.copy(G.camera.position);
       if (loc) lu.uSeeB.value.set(loc.pos.x, loc.pos.y + (loc.form === 'squid' ? 0.4 : 1.0), loc.pos.z);
@@ -798,6 +1346,12 @@ class Game {
     if (this.grateMat) this.grateMat.userData.uniforms.uTime.value = G.time;
     // swimmers' wakes in the ink surface
     if (this.swimWake && (!m || !m.paused)) this.swimWake.update(dt, this.levelMat.userData.uniforms, G.camera.position);
+    // music self-heal: a live, unpaused round never sits in silence because a recording was left paused
+    if (m && !m.paused && !m.attract && G.mode === 'match' && (this._musicHealT = (this._musicHealT || 0) + dt) > 1) {
+      this._musicHealT = 0;
+      const ct = G.music?.current;
+      if (ct && ct.el && ct.el.paused && !ct.stopped && !ct.el.ended && (m.state === 'playing' || m.state === 'intro')) G.music.resume();
+    }
     this.showcase.update(dt);
     this._updateLocalLoops(dt);
     this._updateAmbience(dt);
@@ -818,19 +1372,78 @@ class Game {
     this._frameN = (this._frameN || 0) + 1;
     if (this.settings.quality !== 'low' || (this._frameN & 1)) sm.needsUpdate = true;
     if (!this._skipRender) {
-      this.R.render();
+      if (!setUp) this.R.render();
       if (this.showcase.mode) sm.needsUpdate = true;
       this.showcase.render();
     }
     const tC = performance.now();
-    const ps = this.perf || (this.perf = { sim: 0, render: 0, calls: 0, tris: 0 });
+    const ps = this.perf || (this.perf = { sim: 0, render: 0, calls: 0, tris: 0, tail: 0, minimap: 0, maxFt: 0 });
     ps.sim += (tB - tA - ps.sim) * 0.05; ps.render += (tC - tB - ps.render) * 0.05;
     ps.calls = G.renderer.info.render.calls; ps.tris = G.renderer.info.render.triangles;
     // HUD
     if (m && !m.attract && this.hud && (m.state === 'playing' || m.state === 'intro' || m.state === 'finish')) this._updateHud(dt);
     this.menus?.update?.(dt);
-    this.touch?.update(G.mode === 'match' && this.match && !this.match.paused && !this.menus?.current);
     this.input.endFrame();
+    // The frame does not end where perf.render stops. The HUD update and, above all, the minimap's canvas repaint run
+    // after every timer has been closed — and on a phone that was the largest single per-frame cost measured, while
+    // every probe reported the 3D scene as cheap. An unmeasured cost is an invisible one, so it is measured here.
+    const tD = performance.now();
+    ps.tail += (tD - tC - ps.tail) * 0.05;
+    // Worst-frame statistics, and only once play has settled. The first frame after the world is built, and again the
+    // first after new content appears, take seconds — every shader compiles and every texture uploads on them — and
+    // letting one into the maximum pins the reading at the boot cost forever, hiding the spikes the number exists to
+    // show. Three seconds in, what is left is the frame time a player actually lives with.
+    const playing = !!m && m.state === 'playing';
+    this._playT = playing ? (this._playT || 0) + dt : 0;
+    if (playing && this._playT > 3) {
+      const ft = tD - tA;
+      if (ft > ps.maxFt) ps.maxFt = ft;
+      // A frame over 25 ms is a dropped one at 60 Hz. The count separates a scene that is uniformly expensive from one
+      // that is mostly fine and stalls — two problems with completely different fixes.
+      if (ft > 25) ps.slowN = (ps.slowN || 0) + 1;
+      ps.frames = (ps.frames || 0) + 1;
+    }
+    this._perfBeacon(dt);
+  }
+
+  // Perf telemetry, reported back to whoever is serving this build.
+  //
+  // The device that has the performance problem is the one that can least be asked about it — a phone has no console to
+  // attach. It can, however, reach the machine serving it, so it reports there through the same beacon the boot and GPU
+  // probes already use; that helper no-ops on a public host, so a deployed build is unaffected. Nothing here asks the
+  // player for anything: it measures the match actually being played, not a synthetic scene.
+  //
+  // Sent repeatedly, not once. A phone's frame rate drifts as it heats and as memory fills, and a single sample cannot
+  // tell a device that is simply this fast from one that started fast and then throttled — which is the difference
+  // between optimising the renderer and optimising nothing at all.
+  _perfBeacon(dt) {
+    // The perf lab drives this build and reports its own, finer-grained results; two reporters would fight over the
+    // same counters (this one clears the worst-frame statistics every time it sends).
+    if (!window.__beacon || window.__perfLab) return;
+    const m = this.match;
+    if (!m || m.attract || m.state !== 'playing' || document.hidden) { this._pbT = 0; return; }
+    this._pbT = (this._pbT || 0) + dt;
+    // A first report once the match is properly under way, then one a minute so a session shows its drift.
+    if (this._pbT < (this._pbSent ? 60 : 20)) return;
+    this._pbT = 0; this._pbSent = true;
+    const p = this.perf; if (!p) return;
+    const R = this.R, cv = R.renderer.domElement, q = R.q || {};
+    const ms2 = (v) => +v.toFixed(2);
+    try {
+      window.__beacon('perf', JSON.stringify({
+        fps: this.fps, quality: this.settings.quality, state: m.state,
+        // Whether the touch defaults actually applied. They are skipped once the player has touched the quality
+        // setting (qualityChosen), and that flag is persisted — so a phone can silently be running with shadows on
+        // and a desktop-sized paint atlas, which is the first thing to rule out when it is slow.
+        shadows: this.settings.shadows !== false, chosen: this.settings.qualityChosen === true,
+        sim: ms2(p.sim), render: ms2(p.render), tail: ms2(p.tail), minimap: ms2(p.minimap),
+        maxFt: Math.round(p.maxFt), slow: p.slowN || 0, n: p.frames || 0,
+        calls: p.calls, tris: p.tris,
+        dyn: +R.dynScale.toFixed(2), buf: `${cv.width}x${cv.height}`, dpr: +devicePixelRatio.toFixed(2),
+        win: `${innerWidth}x${innerHeight}`, memK: this.memK, touch: this.touchMode,
+      }));
+    } catch (e) { /* telemetry must never be able to break the game */ }
+    p.maxFt = 0; p.slowN = 0; p.frames = 0;
   }
 
   // continuous sounds tied to the local player's state (swim gurgle, wall climb, enemy-ink sizzle)
@@ -838,6 +1451,11 @@ class Game {
   _updateAmbience(dt) {
     if (!this._audioOn || !G.audio?.loop) return;
     if (!this._amb) this._amb = G.audio.loop('harbor_ambience', { volume: 0.55 });
+    // in the lobby's alley the harbour is only a distant wash (and no gulls overhead)
+    const inSet = !!this.showcase?.fullFrame;
+    this._ambV = damp(this._ambV ?? 0.55, inSet ? 0.12 : 0.55, 2, dt);
+    this._amb.set?.({ volume: this._ambV });
+    if (inSet) return;
     this._gullT = (this._gullT ?? 4) - dt;
     if (this._gullT <= 0) {
       this._gullT = 7 + Math.random() * 12;
@@ -893,6 +1511,7 @@ class Game {
       if (pp.has(12)) nav('up'); if (pp.has(13)) nav('down'); if (pp.has(14)) nav('left'); if (pp.has(15)) nav('right');
       if (pp.has(0)) nav('accept'); if (pp.has(1)) nav('back'); if (pp.has(2)) nav('alt');   // X: locker shuffle etc.
       if (pp.has(4)) nav('tab_prev'); if (pp.has(5)) nav('tab_next');
+      if (pp.has(3)) nav('alt');
       // left stick as d-pad with repeat
       const ly = inp.padAxis(1), lx = inp.padAxis(0);
       this._stickT = (this._stickT || 0) - 1 / 60;
@@ -902,33 +1521,40 @@ class Game {
       }
       if (pp.has(9) && this.menus.current === 'pause') this.resume();
     } else if (G.mode === 'match' && pp.has(9)) this.pause();
+    else if (G.mode === 'match' && pp.has(8) && this.match?.practice) this.openPracticeLoadout();
   }
 
   _updateHud(dt) {
     const m = this.match, a = m.local, cam = G.camera;
+    const tmm = performance.now();
     this.minimap.update(dt);
+    // The minimap is timed on its own as well as inside `tail`: it is the one part of the frame that was found to cost
+    // more than everything else on a phone, so it is worth being able to see separately from the HUD around it.
+    if (this.perf) this.perf.minimap += (performance.now() - tmm - this.perf.minimap) * 0.05;
     const w = a.weapon;
     // crosshair spread = the weapon's live cone (first-shot accurate, blooms with sustained fire / in the air)
     const vHalf = (G.camera.fov * Math.PI) / 360;
     const coneDeg = a.weaponRunner.spread ?? (w.kind === 'shooter' ? 5.5 : w.kind === 'blaster' ? 1.2 : 0);
-    const spread = w.kind === 'roller' ? 28 : Math.min(90, (Math.tan((coneDeg * Math.PI) / 180) / Math.tan(vHalf)) * (innerHeight / 2));
+    const spread = w.kind === 'roller' ? 28 : w.kind === 'brush' ? 22 : Math.min(90, (Math.tan((coneDeg * Math.PI) / 180) / Math.tan(vHalf)) * (innerHeight / 2));
     const players = [];
     const t = { x: 0, y: 0 };
     for (const o of m.actors) {
       if (!o.alive) continue;
+      const tracked = o.team !== a.team && o.status.track > 0 && o.status.trackTeam === a.team;
       if (o.team !== a.team && !o.isLocal) {
-        // enemies only show on the map when visible to your team (not submerged far away)
-        if (o.anim.form === 'swim') continue;
+        // enemies only show on the map when visible to your team (not submerged far away) — tracked ones always do
+        if (o.anim.form === 'swim' && !tracked) continue;
       }
       this.minimap.toCanvas(o.pos.x, o.pos.z, t);
-      players.push({ x: t.x / this.minimap.w, y: t.y / this.minimap.h, team: o.team, isSelf: o.isLocal, yaw: -o.yaw + (this.minimap.flip ? Math.PI : 0), alive: o.alive, color: G.teamHex[o.team] });
+      players.push({ x: t.x / this.minimap.w, y: t.y / this.minimap.h, team: o.team, isSelf: o.isLocal, yaw: -o.yaw + (this.minimap.flip ? Math.PI : 0), alive: o.alive, color: G.teamHex[o.team], tracked });
     }
     // ally markers
     const markers = [];
     const v = this._mv || (this._mv = new THREE.Vector3());
     const W = innerWidth, H = innerHeight;
     for (const o of m.actors) {
-      if (o.isLocal || o.team !== a.team || !o.alive) continue;
+      const tracked = o.team !== a.team && o.alive && o.status.track > 0 && o.status.trackTeam === a.team;
+      if (!tracked && (o.isLocal || o.team !== a.team || !o.alive)) continue;
       if (o.character.getHeadPosition && o.form !== 'squid') { o.character.getHeadPosition(v); v.y += 0.45; }
       else { if (o.visualPos) o.visualPos(v); else v.copy(o.pos); v.y += o.form === 'squid' ? 1.0 : 1.9; }
       v.project(cam);
@@ -943,7 +1569,7 @@ class Game {
         const k = Math.min((W / 2 - 40) / Math.max(1e-3, Math.abs(Math.cos(angle))), (H / 2 - 40) / Math.max(1e-3, Math.abs(Math.sin(angle))));
         x = W / 2 + Math.cos(angle) * k; y = H / 2 + Math.sin(angle) * k;
       }
-      markers.push({ x, y, name: o.name, color: G.teamHex[o.team], onScreen, angle, dist: o.pos.distanceTo(a.pos) });
+      markers.push({ x, y, name: o.name, color: G.teamHex[o.team], onScreen, angle, dist: o.pos.distanceTo(a.pos), tracked });
     }
     // contextual prompts (light tutorial)
     this._hintT += dt;
@@ -952,26 +1578,65 @@ class Game {
     if (m.state === 'playing' && a.alive) {
       if (m.controller?.mapHeld) prompt = null;   // the map diorama carries its own super-jump hints
       else if (a.superJumpState) prompt = null;
-      else if (this._lowInkFlash > 0) { this._lowInkFlash -= dt; prompt = 'Low ink! Hold SHIFT in your ink to refill'; }
+      else if (this._lowInkFlash > 0) { this._lowInkFlash -= dt; prompt = 'Low water! Hold SHIFT in your water to refill'; }
       else if (a.specialReady() && (this._hints.specialT = (this._hints.specialT || 0) + dt) > 2) prompt = `Special ready! Press F`;
-      else if (inkF < 0.25 && a.form !== 'squid') prompt = 'Hold SHIFT to swim in your ink and refill';
-      else if (m.duration - m.time < 8 && !this._hints.shot) prompt = 'Soak the ground — most ground wins!';
+      else if (inkF < 0.25 && a.form !== 'squid') prompt = 'Hold SHIFT to swim in your water and refill';
+      else if (m.duration - m.time < 8 && !this._hints.shot) prompt = m.zones ? 'Soak the zone and hold it to count down!' : 'Soak the ground — most ground wins!';
       if (!a.specialReady()) this._hints.specialT = 0;
       if (a.intent.fire) this._hints.shot = true;
     }
+    if (m.practice && m.state === 'playing' && a.alive && this._hintT < 7) prompt = 'Practice · L to change loadout · ESC for the practice menu';
+    const strikeAim = !!(a.specialActive && a.specialActive.id === 'strike' && a.specialActive.aiming);
+    // "Yeah!" cheers → screen positions over the cheering player (anyone on screen)
+    const cheers = [];
+    for (const c of G.specials.cheers) {
+      const o = c.a;
+      v.set(o.pos.x, o.pos.y + (o.smoothY || 0) + 2.25, o.pos.z).project(cam);
+      if (v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1) continue;
+      cheers.push({ x: (v.x * 0.5 + 0.5) * W, y: (-v.y * 0.5 + 0.5) * H, k: c.t / 1.1, color: G.teamHex[o.team] });
+    }
+    // death markers: screen spot (floating a little over where they fell), size by camera distance, minimap spot —
+    // written into the pooled records the HUD reads (no per-frame garbage)
+    const deaths = this._deathPool();
+    for (const d of deaths) {
+      if (!d.on) continue;
+      d.ally = d.team === a.team;
+      v.set(d.x, d.y + 0.95, d.z);
+      const dist = v.distanceTo(cam.position);
+      v.project(cam);
+      d.vis = v.z < 1 && Math.abs(v.x) < 1.08 && Math.abs(v.y) < 1.08;
+      d.sx = (v.x * 0.5 + 0.5) * W; d.sy = (-v.y * 0.5 + 0.5) * H;
+      d.sc = clamp(1.12 - dist / 60, 0.56, 1);
+      this.minimap.toCanvas(d.x, d.z, t); d.mx = t.x / this.minimap.w; d.my = t.y / this.minimap.h;
+    }
+    if (a.specialActive && m.state === 'playing' && a.alive) prompt = G.specials.prompt(a) || prompt;
+    else if (m.state === 'playing' && a.alive && m.actors.some((o) => o !== a && o.team === a.team && o.specialActive?.id === 'booyah' && !o.specialActive.thrown)) prompt = 'A teammate is charging a Cheer Orb — press C to cheer it on!';
+    // Built once. The HUD wants [your team, theirs], and this used to get there by calling teamSummary() a second
+    // time and reversing that — two filtered, mapped, allocated summaries of the same eight actors every frame just
+    // to swap two entries.
+    const teams = m.teamSummary();
+    if (a.team === 1) teams.reverse();
     const frame = {
-      time: m.time,
-      teams: m.teamSummary(),
-      ink: a.ink / PLAYER.inkMax, inkLow: a.ink < 18 || (this._lowInkFlash > 0), subCost: SUB.bomb.inkCost / PLAYER.inkMax,
-      special: a.specialFrac(), specialReady: a.specialReady(), specialActive: !!a.specialActive,
+      time: m.practice ? null : m.time,
+      teams,   // HUD: [your team, theirs]
+      ink: a.ink / PLAYER.inkMax, inkLow: a.ink < 18 || (this._lowInkFlash > 0), subCost: a.specialActive?.kind === 'barrage' ? 0 : (a.sub || SUB.bomb).inkCost / PLAYER.inkMax, subKind: (a.specialActive?.kind === 'barrage' ? a.specialActive.bomb : a.sub || SUB.bomb).kind,
+      poisoned: a.status.poison > 0, tracked: a.status.track > 0,
+      special: a.specialActive ? G.specials.remaining(a) : a.specialFrac(), specialReady: a.specialReady(), specialActive: !!a.specialActive, specialId: a.specialId,
       hp: a.hp / PLAYER.hp,
       weapon: a.weaponId, charge: a.weaponRunner.charge,
+      twin: w.kind === 'twins' ? { planted: !!a.weaponRunner.turret, rolls: a.weaponRunner.rollsLeft() } : null,
       crosshair: { spread, onTarget: m.controller?.onTarget ? 'enemy' : null, inRange: m.controller ? m.controller.inRange !== false : true },
       // corner minimap follows the setting; the TAB map (needed for super jumps) is always available
-      map: (this.settings.minimap !== false) ? { canvas: this.minimap.canvas, expanded: false, players } : null,
+      map: (this.settings.minimap !== false || strikeAim) ? { canvas: this.minimap.canvas, expanded: strikeAim, strike: strikeAim, players } : null,
       markers,
+      cheers,
+      deaths,
+      // a Super Jump planned on the TAB map while splatted ({ kind, target, name } | null): shown on the splat screen
+      jumpQueue: !a.alive ? m.controller?.jumpQueue || null : null,
       prompt,
-      fps: this.settings.showFps ? this.fps : undefined,
+      fps: this.settings.showFps && this.fps ? this.fps : undefined,   // 0 while the page is hidden: show nothing rather than a stale or zero reading
+      // Zone Control: counts / penalties / the operational objective (HUD counters, objective chip, banners)
+      zones: m.zones ? { ...m.zones.state(), viewer: a.team } : undefined,
     };
     this.hud.update(dt, frame);
   }
@@ -980,6 +1645,13 @@ class Game {
 const game = new Game();
 game.boot().catch((e) => {
   console.error(e);
+  // Also report how far the shader cache got. "Too many programs" and "one bad shader" look identical in the message
+  // but need opposite fixes, and the count separates them.
+  let progs = '?';
+  // The program NAMES identify which material's shader was being built. three.js fills `name` with the material's
+  // shader identity, so the last name in the list is the one that took the context down.
+  try { progs = (game.R?.renderer?.info?.programs || []).map((p) => p.name || '?').join(' | ') || 'none'; } catch { /* renderer never built */ }
+  window.__beacon?.('boot', `programs=[${progs}] :: ` + ((e && e.stack) || e));   // reaches the dev server's log
   const el = document.getElementById('boot-error');
   if (el) { el.textContent = 'Something went wrong while loading: ' + e.message; el.style.display = 'block'; }
 });

@@ -1,0 +1,19 @@
+<!doctype html><meta charset=utf-8><body style="margin:0;background:#cfe0f7">
+<script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js","three/addons/":"/vendor/three/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { buildHelmet, HELMET_KINDS } from '/src/game/helmets.js';
+const r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(2000, 460); r.outputColorSpace = THREE.SRGBColorSpace; document.body.appendChild(r.domElement);
+const sc = new THREE.Scene(); sc.background = new THREE.Color(0xcfe0f7);
+sc.add(new THREE.HemisphereLight(0xffffff, 0x8899bb, 1.7)); const d = new THREE.DirectionalLight(0xffffff, 2.2); d.position.set(2, 3, 3); sc.add(d);
+const env = new THREE.PMREMGenerator(r); const es = new THREE.Scene(); es.background = new THREE.Color(0xbcd0ee); const bl = new THREE.Mesh(new THREE.BoxGeometry(6, 0.4, 6), new THREE.MeshBasicMaterial({ color: 0xffffff })); bl.position.set(0, 3, 2); es.add(bl); const bl2 = new THREE.Mesh(new THREE.BoxGeometry(0.5, 6, 6), new THREE.MeshBasicMaterial({ color: 0x4a6aa8 })); bl2.position.set(-4, 0, 0); es.add(bl2); sc.environment = env.fromScene(es).texture;
+const cols = [[0x2f86ff, 0xffd23c], [0xff4fa8, 0x3fe0d0], [0x2fd27a, 0xfff04a], [0xff7a3c, 0xffffff], [0x0e1c3a, 0xff7ab8]];
+HELMET_KINDS.forEach((k, i) => {
+  const g = new THREE.Group(); g.position.x = (i - 2) * 0.62;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.165, 24, 18), new THREE.MeshStandardMaterial({ color: 0xf4c9b4 })); head.position.set(0, 1.214, 0.012); g.add(head);
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.15, 0.3, 6, 16), new THREE.MeshStandardMaterial({ color: 0xffffff })); body.position.set(0, 0.86, 0); g.add(body);
+  g.add(buildHelmet(k, cols[i][0], cols[i][1])); g.rotation.y = 0.55; sc.add(g);
+});
+const cam = new THREE.PerspectiveCamera(12.5, 2000 / 460, 0.1, 20); cam.position.set(0, 1.4, 4.2); cam.lookAt(0, 1.13, 0);
+r.render(sc, cam); window.done = true;
+</script>

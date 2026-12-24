@@ -8,7 +8,7 @@
 // fx.update(dt, camera) · fx.clear() · fx.setLighting(env.getSkyColors()) · fx.stats()
 //
 // Contract API (docs/CONTRACTS.md §4): burst · drop · ring · explosion · splatted · wake · muzzle · spawnFlash · rain
-// Effect recipes (all colours: THREE.Color | hex | css string; vectors are read, never kept):
+// Recipes added by the VFX stream (all colours: THREE.Color | hex | css string; vectors are read, never kept):
 //   footstep(pos, color, surface 0 dry|1 own ink|2 enemy ink, dir, speed)   land(pos, color, surface, speed)
 //   jumpOff(pos, color, surface, swim)   formPop(pos, color, toSquid, inInk)   dive(pos, color, speed)   emerge(pos, color, speed)
 //   bubbles(pos, color, n)   climbDrip(pos, wallNormal, color)   climbPop(pos, dir, color)   hurtDrip(pos, color, size)
@@ -28,7 +28,7 @@
 // Ambient: a GPU dust-mote field around the camera (no CPU cost) — fx.motes.visible to toggle.
 //
 // Pools: glossy droplets (sphere impostors stretched along velocity, 2 tris; matte mode for dust grains), soft puffs
-// (billboards, alpha: mist / storm cloud / feather / drop ghost / dust), glows (billboards, additive HDR → bloom above the
+// (billboards, alpha: mist / storm cloud / feather / squid ghost / dust), glows (billboards, additive HDR → bloom above the
 // engine's 2.4 threshold: soft glow / star glint / bubble / halo ring), rings (normal-aligned decal quads: ink shockwave,
 // ripple, splash disc, bomb danger ring, super-jump target, dust ring, splat blot, thin shockwave), shells (displaced ink
 // spheres), beams (geysers + immediate light pillars), motes. Peak geometry ≈ 2 tris per sprite/droplet + 320/shell +
@@ -126,7 +126,9 @@ void main() {
   float ndl = dot(n, uSunDirV);
   float up = dot(n, uUpV) * 0.5 + 0.5;
   vec3 amb = mix(uGroundCol, uSkyCol, up);
-  vec3 base = vCol * (amb * 0.55 + uSunCol * clamp(ndl * 0.6 + 0.4, 0.0, 1.0) * 0.8 + 0.14);
+  // clear water: mostly sky and light, tinted by the team, brightest in the thin middle
+  vec3 wCol = mix(vCol, vec3(0.86, 0.96, 1.0), 0.34 + 0.24 * z * g);
+  vec3 base = wCol * (amb * 0.55 + uSunCol * clamp(ndl * 0.6 + 0.4, 0.0, 1.0) * 0.8 + 0.14);
   float edge = 1.0 - z;
   // light passes through the ink and exits on the far side: a saturated glow opposite the sun, strongest near the rim
   vec2 sxy = normalize(vec2(dot(uSunDirV.xy, bx), dot(uSunDirV.xy, vAx)) + 1e-4);
@@ -137,8 +139,8 @@ void main() {
   vec3 R = reflect(vec3(0.0, 0.0, -1.0), n);
   float rup = dot(R, uUpV);
   vec3 env = mix(uGroundCol * 0.7, uSkyCol * 1.4, smoothstep(-0.15, 0.35, rup));
-  float fres = (0.04 + 0.96 * pow(edge, 4.0)) * g;
-  vec3 col = mix(base, env, fres * 0.42);
+  float fres = (0.06 + 0.94 * pow(edge, 3.0)) * g;
+  vec3 col = mix(base, env, fres * 0.7);
   float rl = clamp(dot(R, uSunDirV), 0.0, 1.0);
   col += uSunCol * (pow(rl, 150.0) * 7.0 + pow(rl, 16.0) * 0.28) * g;
   col *= mix(0.85, 1.0, g);
@@ -187,17 +189,16 @@ void main() {
     a = smoothstep(1.0, edge * 0.4, r + (n2 - 0.5) * 0.35) * (0.72 + 0.28 * n2);
     col = vCol.rgb * (0.86 + 0.24 * clamp(vUv.y * 0.8 + 0.2, -1.0, 1.0)) * (0.92 + 0.12 * n2);
   } else if (kind > 2.5) {
-    // drop ghost: a floating water drop with two dark eyes and a soft ripple under it
-    vec2 q = vUv * 2.0 - 1.0; q.y = -q.y;
-    float w = mix(0.0, 0.62, smoothstep(-0.9, 0.35, q.y)) * (1.0 - 0.55 * smoothstep(0.35, 0.95, q.y));
-    float drop = step(-0.9, q.y) * step(q.y, 0.9) * smoothstep(w + 0.03, w - 0.03, abs(q.x));
-    float rip = smoothstep(0.05, 0.02, abs(length((q - vec2(0.0, 0.95)) * vec2(1.0, 3.2)) - 0.62)) * 0.7;
-    float eyes = max(smoothstep(0.09, 0.07, length(q - vec2(-0.2, 0.3))), smoothstep(0.09, 0.07, length(q - vec2(0.2, 0.3))));
-    float shine = smoothstep(0.06, 0.03, length(q - vec2(-0.3, 0.05)));
-    a = max(drop, rip);
-    col = mix(vCol.rgb, vec3(1.0), 0.3) * (0.88 + 0.22 * clamp(0.5 - q.y * 0.5, 0.0, 1.0));
-    col = mix(col, vec3(0.06, 0.06, 0.1), eyes * 0.9 * drop);
-    col = mix(col, vec3(1.0), clamp(shine, 0.0, 1.0) * drop);
+    // the soul of a soaked surfer: a clean water drop with a shine
+    vec2 q = vUv * vec2(1.0, 1.05);
+    float t = clamp((q.y + 0.25) / 1.15, 0.0, 1.0);
+    float w = 0.52 * (1.0 - pow(t, 0.8));
+    float tip = smoothstep(w + 0.025, w - 0.025, abs(q.x)) * step(-0.25, q.y) * step(q.y, 0.9);
+    float belly = smoothstep(0.55, 0.51, length(q - vec2(0.0, -0.32)));
+    a = max(tip, belly);
+    col = mix(vCol.rgb, vec3(1.0), 0.3) * (0.88 + 0.22 * clamp(q.y + 0.4, 0.0, 1.0));
+    float arc = smoothstep(0.06, 0.03, abs(length(q - vec2(0.0, -0.32)) - 0.38)) * step(q.x, -0.1) * step(-0.5, q.y) * step(q.y, -0.05);
+    col = mix(col, vec3(1.0), arc * 0.9);
   } else if (kind > 1.5) {
     // feather: tapered curved vane with barbs, a notch and a quill
     vec2 q = vUv;
@@ -1333,7 +1334,7 @@ export class FX {
   splatted(pos, color) {
     const col = this._color(color, this._col);
     const q = this.q;
-    const paint = 0;   // a defeat leaves no paint behind
+    const paint = this.paintEffects ? F_PAINT : 0;
     this._colB.copy(col).multiplyScalar(3.6);
     this._sprite(this.glows, pos.x, pos.y, pos.z, 0, 0, 0, this._colB, 0.8, 1.6, 0.14, 1, 2.2, 0, G_SOFT + 5.0, 0);
     this._shell(pos, col, 0.28, 0.9, 0.09, 0.34, 1, 0, 0, 0.2);
@@ -1474,7 +1475,7 @@ export class FX {
     }
   }
 
-  // =================================================================== Effect recipes
+  // =================================================================== VFX-stream recipes
   // Foot plant. surface: 0 dry, 1 own ink, 2 enemy ink (color = the ink under the foot). dir: unit horizontal heading.
   // In ink the foot squelches: a few droplets kicked back and a ripple through the ink surface (no decals).
   footstep(pos, color, surface = 0, dir = null, speed = 5) {
@@ -2107,7 +2108,7 @@ export class FX {
     this._dustRing(_v2, _sc, 8, 3);
   }
 
-  // the victim's drop ghost floating up out of the splat
+  // the victim's squid ghost floating up out of the splat
   ghost(pos, color) {
     const col = this._color(color, this._col);
     this._colB.copy(col).lerp(_white, 0.3);

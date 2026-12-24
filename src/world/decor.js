@@ -41,26 +41,25 @@ function merge(list) {
   const clean = list.map((g) => { const x = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(x.attributes)) if (!['position', 'normal', 'color', 'uv'].includes(k)) x.deleteAttribute(k); return x; });
   return mergeGeometries(clean, false);
 }
-// GUERRILLA emblem (white on transparent).
+// GUERRILLA crest (white on transparent): a breaking wave over two swell lines, inside a ring.
 function emblemCanvas(size = 256, ring = true) {
   const cv = document.createElement('canvas'); cv.width = cv.height = size;
   const x = cv.getContext('2d'), c = size / 2, s = size / 256;
   x.clearRect(0, 0, size, size);
   if (ring) { x.fillStyle = '#fff'; x.beginPath(); x.arc(c, c, 118 * s, 0, TAU); x.fill(); x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.arc(c, c, 104 * s, 0, TAU); x.fill(); x.globalCompositeOperation = 'source-over'; }
-  // GUERRILLA mark: a water drop with a cut-out "G" and a ripple under it
-  const S = 78 * s, cy = c - 6 * s;
+  const S = 84 * s;
+  x.save(); x.beginPath(); x.arc(c, c, 92 * s, 0, TAU); x.clip();
   x.fillStyle = '#fff'; x.beginPath();
-  x.moveTo(c, cy - S * 1.05);
-  x.bezierCurveTo(c + 0.12 * S, cy - 0.7 * S, c + 0.82 * S, cy - 0.05 * S, c + 0.82 * S, cy + 0.38 * S);
-  x.bezierCurveTo(c + 0.82 * S, cy + 0.85 * S, c + 0.45 * S, cy + 1.08 * S, c, cy + 1.08 * S);
-  x.bezierCurveTo(c - 0.45 * S, cy + 1.08 * S, c - 0.82 * S, cy + 0.85 * S, c - 0.82 * S, cy + 0.38 * S);
-  x.bezierCurveTo(c - 0.82 * S, cy - 0.05 * S, c - 0.12 * S, cy - 0.7 * S, c, cy - S * 1.05);
-  x.fill();
-  x.beginPath(); x.ellipse(c, cy + 1.32 * S, 0.7 * S, 0.12 * S, 0, 0, TAU); x.lineWidth = 6 * s; x.strokeStyle = '#fff'; x.stroke();
-  x.globalCompositeOperation = 'destination-out';
-  x.font = `900 ${Math.round(1.1 * S)}px "Arial Black", Impact, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
-  x.fillText('G', c, cy + 0.42 * S);
-  x.globalCompositeOperation = 'source-over';
+  x.moveTo(c - 1.2 * S, c + 0.3 * S);
+  x.bezierCurveTo(c - 0.9 * S, c - 0.65 * S, c - 0.25 * S, c - 0.98 * S, c + 0.3 * S, c - 0.72 * S);
+  x.bezierCurveTo(c + 0.75 * S, c - 0.5 * S, c + 0.82 * S, c - 0.02 * S, c + 0.5 * S, c + 0.14 * S);
+  x.bezierCurveTo(c + 0.62 * S, c - 0.2 * S, c + 0.36 * S, c - 0.42 * S, c + 0.1 * S, c - 0.3 * S);
+  x.bezierCurveTo(c - 0.22 * S, c - 0.14 * S, c - 0.12 * S, c + 0.3 * S, c + 0.4 * S, c + 0.36 * S);
+  x.lineTo(c + 1.2 * S, c + 0.3 * S); x.lineTo(c + 1.2 * S, c + 0.42 * S);
+  x.lineTo(c - 1.2 * S, c + 0.42 * S); x.closePath(); x.fill();
+  x.strokeStyle = '#fff'; x.lineWidth = 0.13 * S; x.lineCap = 'round';
+  for (const [y, w] of [[0.62, 0.92], [0.85, 0.55]]) { x.beginPath(); for (let i = 0; i <= 24; i++) { const u = i / 24 * 2 - 1, px = c + u * w * S, py = c + (y + 0.05 * Math.sin(u * 9)) * S; if (i) x.lineTo(px, py); else x.moveTo(px, py); } x.stroke(); }
+  x.restore();
   return cv;
 }
 
@@ -87,7 +86,7 @@ void main(){
   float pool = smoothstep(0.58, 0.5, r + (n - 0.5) * 0.06);
   vec3 ink = uColor * (0.42 + 0.3 * n) + vec3(0.9) * pow(n, 7.0) * 1.4;
   base = mix(base, ink, pool);
-  // emblem (white GUERRILLA drop) in the pool
+  // emblem (white squid) in the pool
   vec2 eu = q / 0.46 * 0.5 + 0.5;
   float em = (eu.x > 0.0 && eu.x < 1.0 && eu.y > 0.0 && eu.y < 1.0) ? texture2D(uEmblem, eu).a : 0.0;
   base = mix(base, vec3(1.0) * (0.9 + 0.2 * uPulse), em * pool);

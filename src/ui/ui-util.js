@@ -155,38 +155,17 @@ export function blobPath(cx, cy, r, { points = 9, wobble = 0.16, seed = 1, sx = 
   }
   return closedCurve(pts);
 }
-/** Ink splat: lumpy core with rounded, bulb-tipped arms + satellite droplets. Returns { core, drops:[{x,y,r}] }. */
+/** Water splash: a soft puddle outline (shallow, uneven waves — never arms) + loose droplets. Returns { core, drops:[{x,y,r}] }. */
 export function splatShape(cx, cy, r, { arms = 9, seed = 7, armLen = 0.42, drops = 6 } = {}) {
-  const R = rng(seed);
-  const TAU = Math.PI * 2, step = TAU / arms;
-  const P = (a, d) => [cx + Math.cos(a) * d, cy + Math.sin(a) * d];
-  const pts = [];
-  const armDirs = [];
-  const rot = R() * TAU;
-  for (let i = 0; i < arms; i++) {
-    const a0 = rot + i * step + (R() - 0.5) * step * 0.25;
-    pts.push(P(a0, r * (0.8 + R() * 0.1)));                       // valley
-    const big = R() < 0.62;
-    const L = big ? r * (1 + armLen * (0.55 + R() * 0.75)) : r * (0.98 + R() * 0.1);
-    const am = a0 + step * (0.45 + (R() - 0.5) * 0.2);
-    armDirs.push([am, L]);
-    if (big) {
-      const neck = step * (0.12 + R() * 0.05), bulb = step * (0.2 + R() * 0.08);
-      pts.push(P(am - neck, r * 0.98 + (L - r) * 0.35));           // neck
-      pts.push(P(am - bulb * 0.9, L * 0.96));                       // bulb side
-      pts.push(P(am, L * 1.02));                                    // tip
-      pts.push(P(am + bulb * 0.9, L * 0.96));
-      pts.push(P(am + neck, r * 0.98 + (L - r) * 0.35));
-    } else {
-      pts.push(P(am, L));
-    }
-  }
-  const ds = [];
+  const R = rng(seed), TAU = Math.PI * 2;
+  const p1 = R() * TAU, p2 = R() * TAU, p3 = R() * TAU, k = 0.6 + armLen * 0.6;
+  const rad = (a) => r * (1.08 + k * (0.085 * Math.sin(2 * a + p1) + 0.075 * Math.sin(3 * a + p2) + 0.03 * Math.sin(5 * a + p3)));
+  const n = 28, pts = [];
+  for (let i = 0; i < n; i++) { const a = (i / n) * TAU, d = rad(a); pts.push([cx + Math.cos(a) * d, cy + Math.sin(a) * d]); }
+  const ds = [], a0 = R() * TAU;
   for (let i = 0; i < drops; i++) {
-    const [am, L] = armDirs[Math.floor(R() * armDirs.length)];
-    const a = am + (R() - 0.5) * step * 0.5;
-    const d = Math.max(L, r * 1.1) + r * (0.22 + R() * 0.45);
-    ds.push({ x: f1(cx + Math.cos(a) * d), y: f1(cy + Math.sin(a) * d), r: f1(r * (0.06 + R() * 0.1)) });
+    const a = a0 + (i / drops) * TAU + (R() - 0.5) * 0.7, q = r * (0.05 + R() * 0.11), d = rad(a) + q + r * (0.08 + R() * 0.3);
+    ds.push({ x: f1(cx + Math.cos(a) * d), y: f1(cy + Math.sin(a) * d), r: f1(q) });
   }
   return { core: closedCurve(pts, 1), drops: ds };
 }

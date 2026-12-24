@@ -2,7 +2,10 @@
 //   const hud = new HUD(rootEl [, { playSound }]);
 //   hud.setVisible(bool) · hud.update(dt, HudFrame) · hud.banner(kind, text) · hud.countdown(n)
 //   hud.hitMarker('hit'|'kill') · hud.feed({text,color,kind}) · hud.damage(amount, color, angle?)
-//   hud.showSplatted({by, byColor, respawn}) · hud.hideSplatted() · hud.judge({colors, percents, names}) → Promise
+//   hud.showSplatted({by, byColor, respawn, attacker?, cause?}) · hud.hideSplatted() · hud.judge({colors, percents, names}) → Promise
+//   Zone Control: HudFrame.zones = ZoneControl.state() + { viewer } switches on the team counters / objective chip, the
+//   zones:* events drive the call-outs + cues, and hud.judge({ mode: 'zones', colors, names, counts, penalty, totals?,
+//   winner, reason, overtime }) → Promise plays the final-count reveal (see _judgeZones).
 // Additive: hud.attachScreenFX(fx) (src/fx/screenfx.js takes over the damage smears + low-HP vignette + splat tint),
 //           hud.lab = { local, actors } (ui-lab: drives the event-driven systems without a match).
 //
@@ -12,34 +15,95 @@
 //   total pill + "+Np" ticker (aggregated 'turf' events) · per-weapon reticles (fire bloom, damage-scaled hit ticks,
 //   kill X + ring burst, charge ring + full flash, spawn-shield ring, bomb-aim cost chip) · damage direction arcs ·
 //   sloshing canvas ink tank (bubbles on refill, sub-cost line, low/empty states) · kill cards (victim + weapon) ·
-//   streak callouts (first/double/triple/quad/wipeout/revenge/streak) · assist cards · ally-down pings in 3D ·
+//   streak callouts (first/double/triple/quad/wipeout/revenge/streak) · assist cards · death markers (squid-skulls in the
+//   victim's ink where anyone was soaked: world view + minimap; frame.deaths = main.js's pooled records) ·
 //   ally tags with weapon icons · minimap frame with super-jump beacons (1-4 keys, virtual cursor, click to jump) ·
-//   intro team lineup · banners · final countdown · splatted card · judge reveal · feed.
+//   intro team lineup · banners · final countdown · splatted card (what did it: main weapon / sub / special / the sea,
+//   splatCause; + the Super Jump planned for the respawn, frame.jumpQueue; hud.jumpNote(text) for a cancelled one) ·
+//   judge reveal · feed · sub badge on the special orb (frame.subKind / subCost / ink) · "Can't use" callout (sub:cantuse).
 //
 // Conventions for frame fields the contract leaves open:
 //   map.players[].yaw   radians on the minimap canvas: 0 = pointing up (−y), positive = clockwise.
 //   markers[].angle     radians in screen space toward the off-screen ally: 0 = right, positive = clockwise (y down).
 //   percents            accepted as 0..100 or 0..1.
+// Boss mode (docs/BOSS.md): src/ui/hud-boss.js (hud.boss) adds the boss bar / title card / callouts / damage numbers and
+// the endings; the roster slots show the 8-kid squad in squad ink. It switches on match.mode === 'boss' or boss:spawn.
 import { h, clamp, colorVars, toHex, fmtTime, fmtInt, splatSVG, splatShape, pct, shade, lerp, easeOutBack, easeOutCubic, restartAnim, prefersReducedMotion } from './ui-util.js';
-import { SQUID, SPLAT_ICON, DEATH_ICON, GLYPHS, SUB_ICONS, richText, keycap, specialIcon, weaponIcon } from './ui-icons.js';
-import { WEAPONS, SPECIALS, TEAM_NAMES, SUB, PLAYER, MATCH } from '../config.js';
+import { SQUID, SPLAT_ICON, DEATH_ICON, GLYPHS, SUB_ICONS, WEAPON_ICONS, richText, keycap, specialIcon, weaponIcon } from './ui-icons.js';
+import { WEAPONS, SPECIALS, TEAM_NAMES, SUB, PLAYER, MATCH, ZONES } from '../config.js';
 import { on, G } from '../core/ctx.js';
+import { SFX } from '../audio/audio.js';
+import { BossHud } from './hud-boss.js';
+import { installBossAudio } from '../audio/bossAudio.js';
+import { bossEmblem, BOSS_NAME, BOSS_EPITHET } from './boss-art.js';
 
 let HUD_ID = 0;
 const BUMP = { duration: 320, easing: 'cubic-bezier(.34,1.8,.64,1)' };
 // dualies: the ring of the pistol that just fired jabs outward (SVG → Web Animations; the reflow restart trick needs HTML)
 const TWIN_KICK = [{ transform: 'scale(1.55)', strokeWidth: '2.6px' }, { transform: 'scale(1)', strokeWidth: '1.8px' }];
 const TWIN_KICK_T = { duration: 130, easing: 'cubic-bezier(.2,.8,.3,1)' };
+// Sponge Mitts: each glove bracket jabs outward on its own punch ([right, left])
+const MITT_KICK = [[{ transform: 'translateX(4px) scale(1.35)' }, { transform: 'none' }], [{ transform: 'translateX(-4px) scale(1.35)' }, { transform: 'none' }]];
+const MITT_KICK_T = { duration: 150, easing: 'cubic-bezier(.2,.8,.3,1)' };
 const TAU = Math.PI * 2;
-const STREAKS = { 2: 'DOUBLE SPLAT!', 3: 'TRIPLE SPLAT!', 4: 'QUAD SPLAT!' };
+const STREAKS = { 2: 'DOUBLE SOAK!', 3: 'TRIPLE SOAK!', 4: 'QUAD SOAK!' };
 const kindOf = (w) => (WEAPONS[w] && WEAPONS[w].kind) || w || 'shooter';
+// super-jump map slots: 3 teammates, base, then up to 6 team jump beacons (keys 1–9, 0)
+const NB = 10;
+const slotKey = (i) => String((i + 1) % 10);
+// reticle family for weapons that share another kind's crosshair: our twins / spinner / bucket wear upstream's dualies /
+// splatling / slosher reticles (the retired weapons they replaced), the brush the roller's brackets
+const RETICLE_OF = { bucket: 'slosher', spinner: 'splatling', twins: 'dualies', brush: 'roller' };
 
 // ------------------------------------------------------------------ HUD-only art
 const K = '#15121c';
 const SPAWN_ICON = `<svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="48" rx="24" ry="9" fill="none" stroke="${K}" stroke-width="8"/><ellipse cx="32" cy="48" rx="24" ry="9" fill="none" stroke="currentColor" stroke-width="4"/><path d="M32 6 L32 36 M20 25 L32 38 L44 25" fill="none" stroke="${K}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M32 6 L32 36 M20 25 L32 38 L44 25" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const DROP_ICON = `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 5 C32 5 51 28 51 41 C51 52 42.5 59 32 59 C21.5 59 13 52 13 41 C13 28 32 5 32 5 Z" fill="currentColor" stroke="${K}" stroke-width="4"/><path d="M24 37 Q24 30 29 26" stroke="#fff" stroke-opacity=".7" stroke-width="4" fill="none" stroke-linecap="round"/></svg>`;
-// squid-head badge silhouette (roster)
-const BADGE_PATH = 'M32 3 C32 3 53 27 53 41 C53 52.6 43.6 61.5 32 61.5 C20.4 61.5 11 52.6 11 41 C11 27 32 3 32 3 Z';   // water drop
+// Zone Control: a zone box (corner brackets round a rounded square); fill = currentColor
+const ZONE_ICON = `<svg viewBox="0 0 32 32" aria-hidden="true"><rect x="7" y="7" width="18" height="18" rx="3.5" fill="currentColor" stroke="${K}" stroke-width="3"/><path d="M3.5 11 V6 a2.5 2.5 0 0 1 2.5 -2.5 H11 M21 3.5 H26 a2.5 2.5 0 0 1 2.5 2.5 V11 M28.5 21 V26 a2.5 2.5 0 0 1 -2.5 2.5 H21 M11 28.5 H6 a2.5 2.5 0 0 1 -2.5 -2.5 V21" fill="none" stroke="${K}" stroke-width="5" stroke-linecap="round"/><path d="M3.5 11 V6 a2.5 2.5 0 0 1 2.5 -2.5 H11 M21 3.5 H26 a2.5 2.5 0 0 1 2.5 2.5 V11 M28.5 21 V26 a2.5 2.5 0 0 1 -2.5 2.5 H21 M11 28.5 H6 a2.5 2.5 0 0 1 -2.5 -2.5 V21" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>`;
+const ZONE_NEUTRAL = '#dcd7e6';
+// death marker: a water drop with X eyes in the victim's ink (currentColor), white-rimmed so it reads on
+// any ink or deck. Shared with the TAB map diorama.
+const DM_HEAD = 'M32 5 C36 15 52 27 52 38 C52 48 43 54 32 54 C21 54 12 48 12 38 C12 27 28 15 32 5 Z';
+export const DEATH_MARK_SVG = `<svg viewBox="0 0 64 60" aria-hidden="true"><path d="${DM_HEAD}" fill="none" stroke="#fff" stroke-width="11" stroke-linejoin="round"/><path d="${DM_HEAD}" fill="currentColor" stroke="${K}" stroke-width="4.6" stroke-linejoin="round"/><path d="M20 30 Q23 23 29 17" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="3.4" stroke-linecap="round"/><path d="M21.3 34.5 L28.3 41.5 M28.3 34.5 L21.3 41.5 M35.7 34.5 L42.7 41.5 M42.7 34.5 L35.7 41.5" stroke="${K}" stroke-width="4.4" stroke-linecap="round"/></svg>`;
+// Super Jump glyph (splat-screen plan chip): an arc onto a landing ring
+const SJ_ICON = `<svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="42" cy="50" rx="15" ry="6" fill="none" stroke="${K}" stroke-width="7"/><ellipse cx="42" cy="50" rx="15" ry="6" fill="none" stroke="currentColor" stroke-width="3.6"/><path d="M8 52 C9 22 30 6 42 36" fill="none" stroke="${K}" stroke-width="10" stroke-linecap="round"/><path d="M8 52 C9 22 30 6 42 36" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/><path d="M33 31 L42.5 40 L47.5 27.5" fill="none" stroke="${K}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M33 31 L42.5 40 L47.5 27.5" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+// splat-screen cause for the sea (fell / knocked off the stage): a curling wave over a swell line
+const SEA_ICON = `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M5 45 C12 45 13 32 22 24 C31 16 46 16 52 27 C45 23 37 26 36 33 C35 40 42 44 48 42 C53 40.5 56 43 59 45 L59 51 L5 51 Z" fill="currentColor" stroke="${K}" stroke-width="4.2" stroke-linejoin="round"/><path d="M24 30 Q28 24 35 22.5" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="3.4" stroke-linecap="round"/><path d="M6 58 Q12.5 53 19 58 T32 58 T45 58 T58 58" fill="none" stroke="${K}" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 58 Q12.5 53 19 58 T32 58 T45 58 T58 58" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="54" cy="16" r="4.2" fill="currentColor" stroke="${K}" stroke-width="3"/><circle cx="45" cy="9" r="2.8" fill="currentColor" stroke="${K}" stroke-width="2.6"/></svg>`;
+const ZONE_LABEL = { center: 'CENTRE', home: 'YOUR SIDE', away: 'ENEMY SIDE' };
+// main-weapon icon for an id or kind (kit weapons register WEAPON_ICONS[kind] themselves; unknown → the shooter)
+const mainIcon = (id) => WEAPON_ICONS[id] || WEAPON_ICONS[(WEAPONS[id] || {}).kind] || weaponIcon(kindOf(id));
+const ENV_CAUSES = { water: 'Fell in the sea', sea: 'Fell in the sea', fall: 'Fell off the stage', oob: 'Out of bounds', bounds: 'Out of bounds' };
+/**
+ * What splatted you, for the splat screen: the 'splatted' event's cause (= the finishing hit's weaponId, or 'water') →
+ * { kind: 'main' | 'sub' | 'special' | 'env', id, name, tag, icon } (null when there's nothing to show). Sub and special
+ * ids resolve through SUBS / SPECIALS (kit subs and new specials included, icons from SUB_ICONS / specialIcon, a missing
+ * sub icon falls back to the bomb); anything else that isn't the sea is the attacker's main weapon: main paths pass their
+ * weapon id, a projectile type ('shot', 'blast', 'drop', 'slosh': weapons.js applyHit(… p.weaponId || p.wid || p.type))
+ * or nothing, and a kit weapon that reuses a built-in firing path (the charger beam passes 'charger') is still the
+ * attacker's own weapon.
+ */
+export function splatCause(cause, attacker) {
+  const c = typeof cause === 'string' ? cause : null;
+  if (c && ENV_CAUSES[c]) return { kind: 'env', id: c, name: attacker ? 'Knocked into the sea' : ENV_CAUSES[c], tag: '', icon: SEA_ICON };
+  if (c && SUB[c]) return { kind: 'sub', id: c, name: SUB[c].name || c, tag: 'SUB', icon: SUB_ICONS[SUB[c].kind] || SUB_ICONS[c] || SUB_ICONS.bomb };
+  if (c && SPECIALS[c]) return { kind: 'special', id: c, name: SPECIALS[c].name || c, tag: 'SPECIAL', icon: specialIcon(c) };
+  const w = (attacker && attacker.weaponId) || (c && WEAPONS[c] ? c : null);
+  if (w) return { kind: 'main', id: w, name: (WEAPONS[w] || {}).name || '', tag: '', icon: mainIcon(w) };
+  return null;
+}
+// "Can't use" (a kit sub refused the throw, e.g. one already out): a soft, low two-note bonk — quieter than ui_error's buzz
+if (!SFX.sub_cantuse) SFX.sub_cantuse = {
+  gain: 0.24, max: 1, jitter: 0, reverb: 0.03, minGap: 0.18,
+  build(v, p) {
+    const lp = v.filter('lowpass', 1600, 0.8, v.out);
+    v.tone({ t: 0, f: 622 * p, f1: 587 * p, sw: 0.05, a: 0.003, d: 0.07, peak: 0.45, to: lp });
+    v.tone({ t: 0.08, f: 466 * p, f1: 415 * p, sw: 0.09, a: 0.003, d: 0.13, peak: 0.55, to: lp });
+    v.tone({ t: 0.08, type: 'triangle', f: 233 * p, a: 0.002, d: 0.09, peak: 0.16, to: lp });
+  },
+};
+// drop badge silhouette (roster)
+const BADGE_PATH = 'M32 2 C36 10 57 22 57 38 C57 52 46 61.5 32 61.5 C18 61.5 7 52 7 38 C7 22 28 10 32 2 Z';
 function arcPath(r0, r1, halfDeg, tip) {
   const a = (halfDeg * Math.PI) / 180;
   const P = (r, t) => `${(Math.sin(t) * r).toFixed(2)} ${(-Math.cos(t) * r).toFixed(2)}`;
@@ -62,7 +126,6 @@ export class HUD {
     this.lab = null;        // ui-lab driver { local, actors }
     this._t = 0;            // HUD clock (frame driven)
     this._dd = [];          // damage direction indicators
-    this._downs = [];       // ally-down pings
     this._turfAcc = 0; this._turfT = 0; this._turfTotal = 0; this._turfShown = 0;
     this._kills = { times: [], streak: 0, first: false, lastKiller: null, dealt: new Map() };
     this._bloom = 0; this._kick = 0; this._hitN = 0; this._hitT = -9;
@@ -75,6 +138,8 @@ export class HUD {
     this._onResize = () => this._resizeCanvas();
     addEventListener('resize', this._onResize);
     this._bindBus();
+    this.boss = new BossHud(this);
+    installBossAudio();   // boss-mode sfx + music director (idle outside boss matches)
   }
 
   // ================================================================ build
@@ -91,7 +156,7 @@ export class HUD {
     const squad = (side) => h('div', { class: `iw-squad iw-squad--${side}` }, Array.from({ length: 4 }, () => {
       const ring = h('i', { class: 'iw-sq__ring', html: '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29" pathLength="100"/></svg>' });
       return h('span', { class: 'iw-sq' },
-        h('span', { class: 'iw-sq__badge', html: `<svg class="iw-sq__shape" viewBox="0 0 64 64" aria-hidden="true"><path class="o" d="${BADGE_PATH}"/><path class="f" d="${BADGE_PATH}"/><path class="g" d="M20 42 Q20 33 27 27"/></svg>` },
+        h('span', { class: 'iw-sq__badge', html: `<svg class="iw-sq__shape" viewBox="0 0 64 64" aria-hidden="true"><path class="o" d="${BADGE_PATH}"/><path class="f" d="${BADGE_PATH}"/><path class="g" d="M14 34 Q17 25 24 19"/></svg>` },
           h('span', { class: 'iw-sq__w' })),
         ring,
         h('i', { class: 'iw-sq__x', html: GLYPHS.close }),
@@ -102,7 +167,25 @@ export class HUD {
     this.squads = [squad('a'), squad('b')];
     this.timerTxt = h('span', { class: 'iw-timer__txt' }, '3:00');
     this.timer = h('div', { class: 'iw-timer' }, h('span', { class: 'iw-timer__blob' }), h('span', { class: 'iw-timer__drip' }), this.timerTxt);
-    this.top = h('div', { class: 'iw-hud__top' }, this.squads[0], this.timer, this.squads[1]);
+    // Zone Control: a count badge per team either side of the timer + the objective chip hanging under it (all hidden
+    // unless the frame carries `zones`, so turf / practice lay out exactly as before)
+    const zcounter = (side) => h('div', { class: `iw-zc iw-zc--${side}` },
+      h('span', { class: 'iw-zc__plate' }),
+      h('span', { class: 'iw-zc__bar' }, h('i', { class: 'iw-zc__fill' }), h('i', { class: 'iw-zc__pen' })),
+      h('b', { class: 'iw-zc__num' }, '100'),
+      h('span', { class: 'iw-zc__pb' }, '+0'),
+      h('i', { class: 'iw-zc__hold', html: ZONE_ICON }));
+    this.zc = [zcounter('a'), zcounter('b')];
+    this.zoIcons = h('span', { class: 'iw-zo__icons' });
+    this.zoLabel = h('span', { class: 'iw-zo__lbl' }, 'CENTRE');
+    this.zoShiftN = h('b', null, '5');
+    this.zoOtBar = h('i', { class: 'iw-zo__otbar' }, h('i'));
+    this.zo = h('div', { class: 'iw-zo' },
+      h('div', { class: 'iw-zo__ot' }, h('span', { class: 'iw-display' }, 'OVERTIME'), this.zoOtBar),
+      h('div', { class: 'iw-zo__chip' }, this.zoIcons, this.zoLabel),
+      h('div', { class: 'iw-zo__shift' }, h('i', { html: GLYPHS.clock || '' }), h('span', null, 'ZONE SHIFT IN '), this.zoShiftN));
+    this.timer.appendChild(this.zo);
+    this.top = h('div', { class: 'iw-hud__top' }, this.squads[0], this.zc[0], this.timer, this.zc[1], this.squads[1]);
 
     // ---- special gauge (liquid orb) + turf total
     const sid = `iwsp${this.id}`;
@@ -134,6 +217,15 @@ export class HUD {
     this.turfNum = h('b', null, '0');
     this.turfEl = h('div', { class: 'iw-turf' }, h('i', { html: DROP_ICON }), this.turfNum, h('small', null, 'p'));
     this.feedEl = h('div', { class: 'iw-feed' });
+    // ---- sub badge: a small disc overlapping the special orb's lower-left edge — the equipped sub (Bomb Barrage: its
+    // bomb), its rim filling with ink toward the throw cost, dimmed while you can't afford it (_updSubBadge)
+    this.sbIcon = h('span', { class: 'iw-sb__icon', html: SUB_ICONS.bomb });
+    this.subBadge = h('div', { class: 'iw-sb' },
+      h('span', { class: 'iw-sb__disc' }),
+      h('i', { class: 'iw-sb__ring', html: '<svg viewBox="0 0 100 100" aria-hidden="true"><circle class="bg" cx="50" cy="50" r="44"/><circle class="fg" cx="50" cy="50" r="44" pathLength="100"/><circle class="spin" cx="50" cy="50" r="44" pathLength="100"/></svg>' }),
+      this.sbIcon,
+      h('i', { class: 'iw-sb__x', html: GLYPHS.close }));
+    this.sbFg = this.subBadge.querySelector('.fg');
 
     // ---- crosshair cluster
     this.ret = h('div', { class: 'iw-ret' });
@@ -141,25 +233,33 @@ export class HUD {
     this.killEl = h('div', { class: 'iw-kill' }, h('span', { class: 'iw-kill__ring' }), h('span', { class: 'iw-kill__splat', html: SPLAT_ICON }), h('i'), h('i'), h('i'), h('i'));
     this.shield = h('div', { class: 'iw-shield', html: '<svg viewBox="-50 -50 100 100" aria-hidden="true"><circle r="36" pathLength="100"/></svg>' });
     this.subChip = h('div', { class: 'iw-subaim' }, h('i', { html: SUB_ICONS.bomb }), h('span', { class: 'iw-subaim__bar' }, h('i')), h('b', null, `${Math.round(SUB.bomb.inkCost)}%`));
+    // status badges (tracked by the enemy / poisoned) + the poison vignette
+    this.statusEl = h('div', { class: 'iw-status' }, h('span', { class: 'iw-status__b is-tracked' }, 'TRACKED'), h('span', { class: 'iw-status__b is-poison' }, 'POISONED'));
+    this.poisonVig = h('div', { class: 'iw-poison' });
     this.tankCanvas = h('canvas', { class: 'iw-tank__cv' });
     this.tankCtx = this.tankCanvas.getContext('2d');
-    this.tank = h('div', { class: 'iw-tank' }, this.tankCanvas, h('div', { class: 'iw-tank__low' }, 'LOW INK'));
+    this.tank = h('div', { class: 'iw-tank' }, this.tankCanvas, h('div', { class: 'iw-tank__low' }, 'LOW WATER'));
     this.tpops = h('div', { class: 'iw-tpops' });
-    this.xh = h('div', { class: 'iw-xh' }, this.shield, this.ret, this.hitEl, this.killEl, this.tank, this.subChip, this.tpops);
+    // "Can't use": a kit sub refused the throw (sub:cantuse) — a short callout where the sub-aim chip sits
+    this.denyIcon = h('span', { class: 'iw-deny__i', html: SUB_ICONS.bomb });
+    this.denyEl = h('div', { class: 'iw-deny' }, h('span', { class: 'iw-deny__b' }, this.denyIcon, h('i', { class: 'iw-deny__no' })), h('b', null, 'CAN’T USE'));
+    this.xh = h('div', { class: 'iw-xh' }, this.shield, this.ret, this.hitEl, this.killEl, this.tank, this.subChip, this.denyEl, this.tpops);
     this.ddLayer = h('div', { class: 'iw-dds' });
 
     // ---- minimap + super-jump beacons
     this.mapSlot = h('div', { class: 'iw-map__slot' });
     const arrow = '<svg class="iw-mdot__arrow" viewBox="-13 -15 26 30" aria-hidden="true"><path class="o" d="M0 -11 L9 11 L0 5.5 L-9 11 Z"/><path class="i" d="M0 -11 L9 11 L0 5.5 L-9 11 Z"/></svg>';
     this.mapDots = Array.from({ length: 8 }, () => h('i', { class: 'iw-mdot', html: '<b></b>' + arrow }));
-    this.mapFrame = h('div', { class: 'iw-map__frame' }, this.mapSlot, h('div', { class: 'iw-map__dots' }, this.mapDots), h('i', { class: 'iw-map__gloss' }));
+    // death markers on the minimap (under the player dots)
+    this.mapDms = Array.from({ length: 12 }, () => h('i', { class: 'iw-mdm', html: DEATH_MARK_SVG }));
+    this.mapFrame = h('div', { class: 'iw-map__frame' }, this.mapSlot, h('div', { class: 'iw-map__dms' }, this.mapDms), h('div', { class: 'iw-map__dots' }, this.mapDots), h('i', { class: 'iw-map__gloss' }));
     this.mapLabel = h('div', { class: 'iw-map__label' }, h('span', { html: keycap('TAB') }), h('span', null, 'MAP'));
-    this.beacons = Array.from({ length: 4 }, (_, i) => {
-      const b = h('div', { class: 'iw-bcn' + (i === 3 ? ' iw-bcn--home' : '') },
+    this.beacons = Array.from({ length: NB }, (_, i) => {
+      const b = h('div', { class: 'iw-bcn' + (i === 3 ? ' iw-bcn--home' : i > 3 ? ' iw-bcn--dev' : '') },
         h('span', { class: 'iw-bcn__stem' }, h('i')),
         h('span', { class: 'iw-bcn__pulse' }),
-        h('span', { class: 'iw-bcn__disc' }, h('span', { class: 'iw-bcn__icon', html: i === 3 ? SPAWN_ICON : '' })),
-        h('span', { class: 'iw-bcn__key' }, String(i + 1)),
+        h('span', { class: 'iw-bcn__disc' }, h('span', { class: 'iw-bcn__icon', html: i === 3 ? SPAWN_ICON : i > 3 ? SUB_ICONS.beacon || '' : '' })),
+        h('span', { class: 'iw-bcn__key' }, slotKey(i)),
         h('span', { class: 'iw-bcn__label' }, h('small', null, 'SUPER JUMP'), h('b', null, i === 3 ? 'Base' : '')));
       b.addEventListener('pointerenter', () => { if (this._map.open) this._map.hover = i; });
       b.addEventListener('pointerleave', () => { if (this._map.hover === i) this._map.hover = -1; });
@@ -168,10 +268,10 @@ export class HUD {
     });
     this.mapCursor = h('div', { class: 'iw-mcur' }, h('i'));
     this.mapJumpLine = h('div', { class: 'iw-map__jline', html: '<svg aria-hidden="true"><path/></svg>' });
-    this.legendRows = Array.from({ length: 4 }, (_, i) => {
+    this.legendRows = Array.from({ length: NB }, (_, i) => {
       const row = h('div', { class: 'iw-lg__row' + (i === 3 ? ' is-home' : '') },
-        h('span', { class: 'iw-lg__key', html: keycap(String(i + 1)) }),
-        h('span', { class: 'iw-lg__w', html: i === 3 ? SPAWN_ICON : '' }),
+        h('span', { class: 'iw-lg__key', html: keycap(slotKey(i)) }),
+        h('span', { class: 'iw-lg__w', html: i === 3 ? SPAWN_ICON : i > 3 ? SUB_ICONS.beacon || '' : '' }),
         h('span', { class: 'iw-lg__name' }, i === 3 ? 'Base' : '—'),
         h('span', { class: 'iw-lg__st' }));
       row.addEventListener('pointerenter', () => { if (this._map.open) this._map.hover = i; });
@@ -190,7 +290,16 @@ export class HUD {
 
     this.markers = Array.from({ length: 8 }, () => h('div', { class: 'iw-mk' }, h('span', { class: 'iw-mk__tag' }, h('i', { class: 'iw-mk__w' }), h('b')), h('i', { class: 'iw-mk__arrow' })));
     this.markerLayer = h('div', { class: 'iw-mks' }, this.markers);
-    this.downLayer = h('div', { class: 'iw-downs' });
+    // "Yeah!" cheers: speech bubbles over whoever signalled
+    this.cheerEls = Array.from({ length: 8 }, () => h('div', { class: 'iw-cheer' }, 'YEAH!'));
+    this.cheerLayer = h('div', { class: 'iw-cheers' }, this.cheerEls);
+    // death markers in the world view: a fixed pool, one per record of frame.deaths
+    this.dms = Array.from({ length: 12 }, () => {
+      const el = h('div', { class: 'iw-dm' }, h('i', { class: 'iw-dm__icon', html: DEATH_MARK_SVG }), h('span', { class: 'iw-dm__name' }));
+      return { el, name: el.lastChild, on: false, id: 0, key: '' };
+    });
+    this.dmLayer = h('div', { class: 'iw-dms' }, this.dms.map((d) => d.el));
+    this.jnote = h('div', { class: 'iw-jnote' });
 
     this.promptEl = h('div', { class: 'iw-prompt is-out' });
     this.fpsEl = h('div', { class: 'iw-fps' });
@@ -199,9 +308,10 @@ export class HUD {
     this.splatLayer = h('div', { class: 'iw-splat-layer' });
     this.kcards = h('div', { class: 'iw-kcards' });
     this.callouts = h('div', { class: 'iw-callouts' });
+    this.zcalls = h('div', { class: 'iw-zcalls' });
 
-    el.append(this.vig, this.canvas, this.downLayer, this.markerLayer, this.ddLayer, this.top, this.sp, this.turfEl, this.feedEl, this.xh,
-      this.kcards, this.callouts, this.promptEl, this.mapDim, this.map, this.fpsEl, this.countLayer, this.bannerLayer, this.splatLayer);
+    el.append(this.vig, this.canvas, this.dmLayer, this.markerLayer, this.cheerLayer, this.ddLayer, this.top, this.sp, this.subBadge, this.turfEl, this.feedEl, this.xh,
+      this.kcards, this.callouts, this.zcalls, this.promptEl, this.mapDim, this.map, this.fpsEl, this.countLayer, this.bannerLayer, this.splatLayer, this.jnote, this.poisonVig, this.statusEl);
     this.root.appendChild(el);
 
     // judge + splatted + lineup live outside the hideable HUD so they survive setVisible(false)
@@ -219,6 +329,17 @@ export class HUD {
     this._visible = v;
     this.el.classList.toggle('is-hidden', !v);
     if (v) restartAnim(this.el, 'is-enter');
+  }
+
+  /** Practice sessions: no clock (the timer reads PRACTICE) and no team rosters. */
+  setPractice(on) {
+    on = !!on;
+    if (this._practice === on) return;
+    this._practice = on;
+    this.el.classList.toggle('is-practice', on);
+    this.timer.classList.remove('is-last', 'is-final');
+    this._L.fin = false; this._L.lastMin = false; this._L.timer = null;
+    this.timerTxt.textContent = on ? 'PRACTICE' : '3:00';
   }
 
   /** ScreenFX takes over the lens-ink damage smears, the low-HP vignette and the splatted desaturation. */
@@ -240,26 +361,35 @@ export class HUD {
     const me = this._local();
     const spect = !!(me && me.alive === false);
     if (spect !== L.spect) { L.spect = spect; this.el.classList.toggle('is-spectating', spect); }
+    this._deaths = f.deaths || null;
     this._updTimer(f.time);
-    if (f.teams) this._updSquads(f.teams);
+    if (f.teams) this._updSquads(this.boss.on ? this.boss.squadTeams(f.teams) : f.teams);
     this._updCrosshair(f, dt);
     this._updTank(f, dt);
     this._updSpecial(f, dt);
-    this._updPower();
+    this._updSubBadge(f);
     this._updTurf(dt);
     this._updHp(f.hp);
     this._updMap(f.map, dt);
     this._updMarkers(f.markers);
+    this._updCheers(f.cheers);
     this._updDamageDirs(dt);
-    this._updDowns(dt);
-    this._updPrompt(f.prompt);
+    this._updDeaths(f.deaths);
+    this._updSplatJump(f.jumpQueue);
+    this._updPrompt(this.boss.on ? this.boss.prompt(f.prompt) : f.prompt);
     this._updFps(f.fps, dt);
+    this._updZones(f.zones, dt);
+    this.boss.update(dt);
   }
 
   banner(kind = 'custom', text) {
+    if (kind === 'timesup' && this.boss.timesUp()) { this.el.classList.remove('is-live'); return; }
     const k = ['ready', 'go', 'one_minute', 'timesup', 'special', 'custom'].includes(kind) ? kind : 'custom';
     const defaults = { ready: 'READY?', go: 'GO!', one_minute: '1 minute left!', timesup: "TIME'S UP!", special: 'SPECIAL!', custom: '' };
-    const label = text != null && text !== '' ? String(text) : defaults[k];
+    let label = text != null && text !== '' ? String(text) : defaults[k];
+    // Zone Control decided by a knockout: the time's-up horn reads KNOCKOUT! instead
+    const ko = k === 'timesup' && this._zKO != null && performance.now() - this._zKO < 4000;
+    if (ko && (text == null || text === '')) label = 'KNOCKOUT!';
     const group = k === 'one_minute' ? 'side' : k === 'special' ? 'low' : 'center';
     this.bannerLayer.querySelectorAll(`.iw-bn[data-g="${group}"]`).forEach((b) => b.remove());
     let el;
@@ -270,7 +400,7 @@ export class HUD {
         h('div', { class: 'iw-bn__splat', html: splatSVG({ seed: 21, cls: 'iw-fself', r: 60, arms: 11, drops: 9 }) }),
         h('div', { class: 'iw-bn__text iw-display' }, label));
     } else if (k === 'timesup') {
-      el = h('div', { class: 'iw-bn iw-bn--timesup' },
+      el = h('div', { class: 'iw-bn iw-bn--timesup' + (ko ? ' iw-bn--ko' : '') },
         h('div', { class: 'iw-bn__splat b', html: splatSVG({ seed: 8, cls: 'iw-fenemy', r: 60, arms: 9, drops: 6 }) }),
         h('div', { class: 'iw-bn__splat', html: splatSVG({ seed: 13, cls: 'iw-fself', r: 60, arms: 10, drops: 7 }) }),
         h('div', { class: 'iw-bn__text iw-display' }, label));
@@ -301,6 +431,7 @@ export class HUD {
   }
 
   hitMarker(kind = 'hit') {
+    this.hitEl.classList.remove('is-weak');
     const dmg = this._lastHitDmg || 36;
     this._lastHitDmg = 0;
     // consecutive hits escalate (ticks grow, fly further and warm toward your ink colour); heavy hits get fat ticks
@@ -341,28 +472,32 @@ export class HUD {
     this._addFx('smear', (dt) => this._tickSmears(dt));
   }
 
-  showSplatted({ by = null, byColor = '#2f5bff', respawn = 5 } = {}) {
+  // attacker / cause (optional, from the 'splatted' event): what splatted you — the attacker's main weapon, or the sub /
+  // special / sea that did it (splatCause). Without them: the last killer the HUD saw and their main weapon.
+  showSplatted({ by = null, byColor = '#2f5bff', respawn = 5, attacker, cause } = {}) {
     this.hideSplatted(true);
     const C = 2 * Math.PI * 44;
     const num = h('b', { class: 'iw-spl__num' }, String(Math.ceil(respawn)));
     const ring = h('div', { class: 'iw-spl__ring', html: `<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" class="bg"/><circle cx="50" cy="50" r="44" class="fg" style="stroke-dasharray:${C.toFixed(1)};stroke-dashoffset:${C.toFixed(1)};animation-duration:${Math.max(0.1, respawn)}s"/></svg>` }, num, h('small', null, 'RESPAWN'));
     const tint = h('div', { class: 'iw-spl__tint' });
     this.el.prepend(tint);
-    const killer = this._kills.lastKiller;
-    const kw = killer && killer.weaponId ? h('span', { class: 'iw-spl__w', html: weaponIcon((killer.weaponId)) }) : null;
+    const killer = attacker !== undefined ? attacker : this._kills.lastKiller;
+    const why = splatCause(cause, killer);
+    const kw = why ? h('span', { class: `iw-spl__w iw-spl__w--${why.kind}`, html: why.icon }) : null;
+    let hint = null;
     const el = h('div', { class: 'iw-spl' },
       h('div', { class: 'iw-spl__card' },
         h('div', { class: 'iw-spl__splat', html: splatSVG({ seed: 64, cls: 'iw-fby', r: 62, arms: 11, drops: 5, viewBox: 240 }) }),
         kw,
         h('div', { class: 'iw-spl__text' },
-          h('div', { class: 'iw-spl__by' }, by ? 'SPLATTED BY' : 'SPLATTED!'),
+          h('div', { class: 'iw-spl__by' }, by ? 'SOAKED BY' : 'SOAKED!'),
           by ? h('div', { class: 'iw-spl__name iw-display' }, String(by)) : null,
-          killer && killer.weaponId ? h('div', { class: 'iw-spl__wn' }, (WEAPONS[killer.weaponId] || {}).name || '') : null),
+          why && why.name ? h('div', { class: `iw-spl__wn iw-spl__wn--${why.kind}` }, why.tag ? h('i', { class: 'iw-spl__wk' }, why.tag) : null, why.name) : null),
         ring),
-      h('div', { class: 'iw-spl__hint', html: richText('Hold [TAB] to plan a Super Jump') }));
+      (hint = h('div', { class: 'iw-spl__hint', html: richText('Hold [TAB] to plan a Super Jump') })));
     colorVars(el, 'by', toHex(byColor, '#2f5bff'));
     this.splatLayer.appendChild(el);
-    const st = { el, tint, end: this._fxTime + Math.max(0, respawn), num, last: Math.ceil(respawn) };
+    const st = { el, tint, hint, qkey: '', end: this._fxTime + Math.max(0, respawn), num, last: Math.ceil(respawn) };
     this._splatted = st;
     this._addFx('splatted', () => {
       if (this._splatted !== st) return false;
@@ -387,7 +522,12 @@ export class HUD {
     setTimeout(() => { st.el.remove(); st.tint.remove(); }, 380);
   }
 
-  judge({ colors = ['#ff8a14', '#2f5bff'], percents = [50, 50], names = TEAM_NAMES } = {}) {
+  judge(opts = {}) {
+    if (opts && opts.mode === 'zones') return this._judgeZones(opts);
+    return this._judgeTurf(opts);
+  }
+
+  _judgeTurf({ colors = ['#ff8a14', '#2f5bff'], percents = [50, 50], names = TEAM_NAMES } = {}) {
     return new Promise((resolve) => {
       const [pa, pb] = pct(percents[0], percents[1]);
       const ca = toHex(colors[0], '#ff8a14'), cb = toHex(colors[1], '#2f5bff');
@@ -476,6 +616,7 @@ export class HUD {
     removeEventListener('resize', this._onResize);
     cancelAnimationFrame(this._rafId);
     this._unsubs?.forEach((u) => u());
+    this.boss?.dispose();
     this.el.remove(); this.overLayer.remove();
   }
 
@@ -485,23 +626,7 @@ export class HUD {
   _local() { return this.lab ? this.lab.local : G.match?.local || null; }
   _actors() { return this.lab ? this.lab.actors || [] : G.match?.actors || G.actors || []; }
   _now() { return this._fxTime; }
-  // power-shot meter: fills for ~9 s, glows when the next trigger pull fires the weapon's empowered mode
-  _updPower() {
-    const me = this._local(), R = me && me.weaponRunner;
-    if (!this._pw) {
-      this._pw = h('div', { class: 'iw-power' }, h('div', { class: 'iw-power__fill' }), h('span', { class: 'iw-power__txt iw-display' }));
-      this.el.appendChild(this._pw);
-    }
-    const on = !!(R && me.alive && this._live());
-    this._pw.style.display = on ? '' : 'none';
-    if (!on) return;
-    const ready = R.powerReady, act = R.powerT > 0;
-    this._pw.classList.toggle('is-ready', ready); this._pw.classList.toggle('is-active', act);
-    this._pw.firstChild.style.transform = `scaleX(${act ? Math.max(0, R.powerT / 1.5) : ready ? 1 : R.powerCharge})`;
-    const txt = act ? '¡PODER!' : ready ? '¡LISTO!' : 'PODER';
-    if (this._pwTxt !== txt) { this._pwTxt = txt; this._pw.lastChild.textContent = txt; }
-  }
-  _specialId() { const a = this._local(); const w = a && WEAPONS[a.weaponId]; return w ? w.special : 'slam'; }
+  _specialId() { const a = this._local(); if (a && a.specialId) return a.specialId; const w = a && WEAPONS[a.weaponId]; return w ? w.special : 'slam'; }
 
   _bindBus() {
     this._unsubs = [
@@ -522,11 +647,18 @@ export class HUD {
         if (!actor || actor !== this._local() || !this._live()) return;
         this._kick = 1; this._tank.wobble = Math.min(1, this._tank.wobble + 0.06);
         if (this._L.kind === 'dualies' && this._twin) { const el = this._twin[hand ? 1 : 0]; if (el && el.animate) el.animate(TWIN_KICK, TWIN_KICK_T); }
+        if (this._L.kind === 'mitts' && this._mitt) { const el = this._mitt[hand ? 1 : 0]; if (el && el.animate) el.animate(MITT_KICK[hand ? 1 : 0], MITT_KICK_T); }
       }),
       on('lowink', ({ actor }) => { if (actor === this._local() && this._live()) { this._tank.empty = 0.45; this._restart(this.tank, 'is-empty'); } }),
-      on('powerfire', ({ actor, name }) => { if (actor === this._local() && this._live()) this.banner('custom', name + '!'); }),
       on('special:ready', ({ actor }) => { if (actor === this._local() && this._live()) this._restart(this.sp, 'is-flare'); }),
       on('superjump', ({ actor, phase, to }) => { if (actor === this._local() && phase === 'charge' && this._live()) this._snd('ui_confirm', { volume: 0.6 }); void to; }),
+      on('sub:cantuse', ({ actor, kind }) => { if (actor && actor === this._local() && this._live()) this._cantUse(kind); }),
+      on('zones:control', (e) => this._zControl(e)),
+      on('zones:penalty', (e) => this._zPenalty(e)),
+      on('zones:active', (e) => this._zActive(e)),
+      on('zones:overtime', (e) => this._zOvertime(e)),
+      on('zones:end', (e) => this._zEnd(e)),
+      on('zones:zone', (e) => this._zZone(e)),
       on('match:state', ({ state, match }) => {
         if (!match || match.attract) return;
         if (state === 'intro') this._startMatchHud(match);
@@ -540,10 +672,14 @@ export class HUD {
     this._turfAcc = 0; this._turfTotal = 0; this._turfShown = 0; this._turfT = 0;
     this._kills = { times: [], streak: 0, first: false, lastKiller: null, dealt: new Map(), perActor: new Map() };
     this._clearDamageDirs();
-    this.kcards.innerHTML = ''; this.callouts.innerHTML = ''; this.tpops.innerHTML = ''; this.downLayer.innerHTML = ''; this._downs = [];
+    this.kcards.innerHTML = ''; this.callouts.innerHTML = ''; this.tpops.innerHTML = '';
+    this._updDeaths(null); this.jnote.classList.remove('is-on');
+    this.zcalls.innerHTML = ''; this._zObj = null; this._zKO = null; this._zTick = [null, null]; this._L.zKey = null;
+    G.music?.setOvertime?.(false);
     this.el.classList.remove('is-live');
     this._L.turfTxt = null;
     this.turfNum.textContent = '0';
+    this.boss.setMode(!!match && match.mode === 'boss', match && match.boss);
     this._lineup(match);
   }
 
@@ -572,12 +708,12 @@ export class HUD {
       // callouts, most important first
       let call = null, sub = null;
       const enemies = this._actors().filter((a) => a.team !== me.team);
-      if (enemies.length >= 4 && enemies.every((a) => !a.alive)) { call = 'WIPEOUT!'; sub = 'The whole team is splatted'; }
+      if (enemies.length >= 4 && enemies.every((a) => !a.alive)) { call = 'WIPEOUT!'; sub = 'The whole team is soaked'; }
       else if (multi >= 2) call = STREAKS[Math.min(4, multi)];
-      else if (!K.first) { call = 'FIRST SPLAT!'; }
+      else if (!K.first) { call = 'FIRST SOAK!'; }
       else if (K.lastKiller && victim === K.lastKiller) { call = 'REVENGE!'; K.lastKiller = null; }
       else if (vStreak >= 3) { call = 'SHUTDOWN!'; sub = `Ended ${victim.name}'s streak`; }
-      else if (K.streak >= 3 && K.streak % 2 === 1) { call = `SPLAT STREAK ×${K.streak}`; }
+      else if (K.streak >= 3 && K.streak % 2 === 1) { call = `SOAK STREAK ×${K.streak}`; }
       K.first = true;
       if (call) this._callout(call, sub, multi >= 3 || call === 'WIPEOUT!');
       return;
@@ -586,7 +722,6 @@ export class HUD {
       this._killCard(victim, 'assist');
       K.dealt.delete(victim);
     }
-    if (me && victim.team === me.team) this._allyDown(victim, attacker);
   }
 
   // ---------------------------------------------------------------- kill / assist cards + callouts
@@ -594,10 +729,10 @@ export class HUD {
     const col = toHex(G.teamHex?.[victim.team], kind === 'assist' ? '#ffffff' : (this._L.cb || '#2f5bff'));
     const card = h('div', { class: `iw-kcard iw-kcard--${kind}` },
       h('span', { class: 'iw-kcard__splat', html: splatSVG({ seed: 30 + ((Math.random() * 40) | 0), cls: 'iw-fself', r: 56, arms: 9, drops: 4 }) }),
-      h('span', { class: 'iw-kcard__w', html: weaponIcon((victim.weaponId)) }),
+      h('span', { class: 'iw-kcard__w', html: weaponIcon(kindOf(victim.weaponId)) }),
       h('span', { class: 'iw-kcard__txt' },
-        h('small', null, kind === 'assist' ? 'ASSIST' : 'SPLATTED'),
-        h('b', null, victim.name || 'Player')));
+        h('small', null, kind === 'assist' ? 'ASSIST' : 'SOAKED'),
+        h('b', null, victim.name || 'Squidkid')));
     colorVars(card, 'v', col);
     this.kcards.prepend(card);
     const cards = [...this.kcards.children].filter((c) => !c._out);
@@ -637,16 +772,34 @@ export class HUD {
       const wrap = h('div', { class: `iw-lu__team iw-lu__team--${t ? 'b' : 'a'}` },
         h('div', { class: 'iw-lu__name iw-display' }, (names[t] || TEAM_NAMES[t] || '').toUpperCase()),
         list.map((a, i) => h('div', { class: 'iw-lu__card' + (a.isLocal ? ' is-self' : ''), style: { '--i': i } },
-          h('span', { class: 'iw-lu__w', html: weaponIcon((a.weaponId)) }),
+          h('span', { class: 'iw-lu__w', html: weaponIcon(kindOf(a.weaponId)) }),
           h('span', { class: 'iw-lu__txt' }, h('b', null, a.name), h('small', null, (WEAPONS[a.weaponId] || {}).name || '')),
           a.isLocal ? h('em', null, 'YOU') : null)));
       colorVars(wrap, 't', col(t));
       return wrap;
     };
+    if (this.boss.on) {
+      // boss mode: the whole squad (two columns) vs HULLBREAKER
+      const squad = side(0);
+      squad.classList.add('is-squad');
+      squad.querySelector('.iw-lu__name').textContent = 'YOUR SQUAD';
+      const foe = h('div', { class: 'iw-lu__team iw-lu__team--b iw-lu__foe' },
+        h('div', { class: 'iw-lu__name iw-display' }, BOSS_NAME),
+        h('div', { class: 'iw-lu__bosscard' }, h('span', { class: 'iw-lu__bossart', html: bossEmblem() }), h('small', null, BOSS_EPITHET)));
+      colorVars(foe, 't', col(1));
+      const bel = h('div', { class: 'iw-lineup is-boss' }, squad,
+        h('div', { class: 'iw-lu__vs' }, h('span', { class: 'iw-lu__vsplat', html: splatSVG({ seed: 77, fill: '#fff', r: 56, arms: 10, drops: 6 }) }), h('span', { class: 'iw-display' }, 'VS')),
+        foe);
+      this.overLayer.appendChild(bel);
+      // out before HULLBREAKER bursts up (boss time 1.8 s) so the title card has the stage
+      setTimeout(() => bel.classList.add('is-out'), 1650);
+      setTimeout(() => bel.remove(), 2200);
+      return;
+    }
     const el = h('div', { class: 'iw-lineup' },
-      side(0),
+      side(this._myTeam()),
       h('div', { class: 'iw-lu__vs' }, h('span', { class: 'iw-lu__vsplat', html: splatSVG({ seed: 77, fill: '#fff', r: 56, arms: 10, drops: 6 }) }), h('span', { class: 'iw-display' }, 'VS')),
-      side(1));
+      side(1 - this._myTeam()));
     this.overLayer.appendChild(el);
     [0, 1, 2, 3].forEach((i) => setTimeout(() => { if (el.isConnected) this._snd('ui_hover', { volume: 0.5, pitch: 0.9 + i * 0.08 }); }, 250 + i * 90));
     setTimeout(() => el.classList.add('is-out'), 2900);
@@ -692,39 +845,321 @@ export class HUD {
     }
   }
 
-  // ---------------------------------------------------------------- ally-down pings
-  _allyDown(victim, attacker) {
-    if (!victim.pos) return;
-    const el = h('div', { class: 'iw-down' }, h('i', { html: DEATH_ICON }), h('span', null, victim.name));
-    colorVars(el, 'c', toHex(G.teamHex?.[victim.team], this._L.ca || '#ff8a14'));
-    this.downLayer.appendChild(el);
-    this._downs.push({ el, x: victim.pos.x, y: victim.pos.y + 1.2, z: victim.pos.z, t: 0 });
-    if (this._downs.length > 4) this._downs.shift().el.remove();
-    void attacker;
-  }
-  _updDowns(dt) {
-    if (!this._downs.length) return;
-    const cam = G.camera;
-    const W = innerWidth, H = innerHeight;
-    for (let i = this._downs.length - 1; i >= 0; i--) {
-      const d = this._downs[i];
-      d.t += dt;
-      if (d.t > 3 || !cam) { d.el.remove(); this._downs.splice(i, 1); continue; }
-      const p = this._project(cam, d.x, d.y, d.z);
-      const vis = p && p.z < 1 && p.x > -1.1 && p.x < 1.1 && p.y > -1.1 && p.y < 1.1;
-      if (!vis) { d.el.style.opacity = '0'; continue; }
-      const o = d.t < 2.4 ? 1 : 1 - (d.t - 2.4) / 0.6;
-      d.el.style.opacity = o.toFixed(2);
-      d.el.style.transform = `translate3d(${((p.x * 0.5 + 0.5) * W).toFixed(1)}px,${((-p.y * 0.5 + 0.5) * H).toFixed(1)}px,0)`;
+  // ---------------------------------------------------------------- death markers
+  // frame.deaths = main.js's pooled records { on, id, team, name, ally, k (fade 1 → 0), vis, sx, sy, sc, mx, my };
+  // record i ↔ pool element i, so nothing is created per frame. World view: a squid-skull in the victim's ink floating
+  // over the spot, smaller with distance; teammates' names under theirs for the first moments.
+  _updDeaths(list) {
+    const live = this._live();
+    for (let i = 0; i < this.dms.length; i++) {
+      const e = this.dms[i], d = list && list[i];
+      if (!(live && d && d.on && d.vis)) { if (e.on) { e.on = false; e.el.style.display = 'none'; } continue; }
+      if (!e.on) { e.on = true; e.el.style.display = 'block'; }
+      if (e.id !== d.id) {
+        e.id = d.id;
+        e.el.style.setProperty('--c', this._teamHex(d.team));
+        const named = !!(d.ally && !d.local);          // a teammate's name under theirs (not your own)
+        e.el.classList.toggle('is-ally', named);
+        e.name.textContent = named ? d.name : '';
+        this._restart(e.el, 'is-new');
+      }
+      const key = `${d.sx.toFixed(1)}|${d.sy.toFixed(1)}|${d.sc.toFixed(3)}|${d.k.toFixed(2)}`;
+      if (key === e.key) continue;
+      e.key = key;
+      e.el.style.transform = `translate3d(${d.sx.toFixed(1)}px,${d.sy.toFixed(1)}px,0) scale(${d.sc.toFixed(3)})`;
+      e.el.style.opacity = d.k.toFixed(2);
     }
   }
-  _project(cam, x, y, z) {
-    // world → NDC without three.js (camera matrices are plain arrays)
-    const v = cam.matrixWorldInverse.elements, p = cam.projectionMatrix.elements;
-    const ex = v[0] * x + v[4] * y + v[8] * z + v[12], ey = v[1] * x + v[5] * y + v[9] * z + v[13], ez = v[2] * x + v[6] * y + v[10] * z + v[14];
-    const cx = p[0] * ex + p[4] * ey + p[8] * ez + p[12], cy = p[1] * ex + p[5] * ey + p[9] * ez + p[13], cz = p[2] * ex + p[6] * ey + p[10] * ez + p[14], cw = p[3] * ex + p[7] * ey + p[11] * ez + p[15];
-    if (Math.abs(cw) < 1e-6) return null;
-    return { x: cx / cw, y: cy / cw, z: cw < 0 ? 2 : cz / cw };
+  // minimap: the same records, placed in canvas space under the player dots
+  _updMapDeaths(bw, bh) {
+    const list = this._deaths;
+    for (let i = 0; i < this.mapDms.length; i++) {
+      const el = this.mapDms[i], d = list && list[i];
+      if (!(d && d.on)) { if (el._on) { el._on = false; el.style.display = 'none'; } continue; }
+      if (!el._on) { el._on = true; el.style.display = 'block'; }
+      if (el._id !== d.id) { el._id = d.id; el.style.setProperty('--c', this._teamHex(d.team)); this._restart(el, 'is-new'); }
+      const key = `${(clamp(d.mx) * bw).toFixed(1)}|${(clamp(d.my) * bh).toFixed(1)}|${d.k.toFixed(2)}`;
+      if (key === el._key) continue;
+      el._key = key;
+      el.style.transform = `translate3d(${(clamp(d.mx) * bw).toFixed(1)}px,${(clamp(d.my) * bh).toFixed(1)}px,0)`;
+      el.style.opacity = d.k.toFixed(2);
+    }
+  }
+  _teamHex(t) { return toHex(G.teamHex?.[t], t ? (this._L.cb || '#2f5bff') : (this._L.ca || '#ff8a14')); }
+
+  // ---------------------------------------------------------------- Super Jump planned while splatted
+  // The splat screen's line under the card: "Hold TAB to plan a Super Jump" until a target is picked on the TAB map,
+  // then "SUPER JUMP → Name — on respawn" (frame.jumpQueue = the player controller's plan, main.js).
+  _updSplatJump(q) {
+    const st = this._splatted;
+    if (!st || !st.hint) return;
+    const key = q ? `${q.kind}|${q.name}` : '';
+    if (key === st.qkey) return;
+    const had = !!st.qkey;
+    st.qkey = key;
+    const hint = st.hint;
+    hint.classList.toggle('is-queued', !!q);
+    if (!q) { hint.innerHTML = richText('Hold [TAB] to plan a Super Jump'); return; }
+    hint.textContent = '';
+    hint.append(
+      h('i', { class: 'iw-spl__sj', html: SJ_ICON }),
+      h('b', { class: 'iw-spl__sjk' }, 'SUPER JUMP'),
+      h('span', { class: 'iw-spl__sja' }, '\u2192'),
+      h('strong', { class: 'iw-spl__sjn iw-display' }, q.name),
+      h('em', { class: 'iw-spl__sjw' }, '\u2014 on respawn'));
+    hint.animate([{ scale: had ? '1.08' : '1.2' }, { scale: '1' }], BUMP);
+  }
+
+  /** A short note over the lower screen — e.g. a Super Jump planned while splatted that had to be called off. */
+  jumpNote(text) {
+    const el = this.jnote;
+    el.textContent = '';
+    el.append(h('i', { html: SJ_ICON }), h('span', null, String(text || '')));
+    this._restart(el, 'is-on');
+    clearTimeout(this._jnT);
+    this._jnT = setTimeout(() => el.classList.remove('is-on'), 2800);
+  }
+
+  // ================================================================ Zone Control (frame.zones + zones:* events)
+  // frame.zones = ZoneControl.state() + { viewer } (main.js). Counters: team 0 on the left (self colours), team 1 on the
+  // right, each showing its count (ceil'd; the score), a "+N" penalty badge and a bar that fills toward the timer as the
+  // count closes on 0 (the striped block ahead of it = penalty to count off before the count moves again). The chip under the timer names the operational
+  // objective (CENTRE / YOUR SIDE / ENEMY SIDE, relative to the viewer), colours each of its zones by holder and shows
+  // each zone's live ink share (the ticks = the 80 % needed to take it); then the rotation hint or the OVERTIME badge.
+  _zMe() { const a = this._local(); return a && (a.team === 0 || a.team === 1) ? a.team : 0; }
+  _zLive() { return this._live() && !!(this.lab || (G.match && G.match.zones)); }
+  _zHex(t) { return t === 0 || t === 1 ? toHex(G.teamHex?.[t], t ? '#2f5bff' : '#ff8a14') : '#ffffff'; }
+  _zLabel(id, me) { return id === 'center' ? ZONE_LABEL.center : (id === 'sideA' ? 0 : 1) === me ? ZONE_LABEL.home : ZONE_LABEL.away; }
+
+  _updZones(z, dt) {
+    const L = this._L;
+    const on = !!z;
+    if (on !== L.zOn) {
+      L.zOn = on;
+      this.el.classList.toggle('is-zones', on);
+      L.zKey = L.zc0 = L.zc1 = null; L.zSh = L.zOt = L.zOff = L.zG = null;
+    }
+    if (!on) return;
+    const me = z.viewer === 0 || z.viewer === 1 ? z.viewer : this._zMe();
+    this._zObj = z.active;
+    // ---- team counters
+    for (let t = 0; t < 2; t++) {
+      const el = this.zc[t];
+      if (!el._num) { el._num = el.querySelector('.iw-zc__num'); el._pb = el.querySelector('.iw-zc__pb'); }
+      // count (the score) and penalty (apart: not part of the score) as whole numbers, like the judge and results
+      const cnt = Math.max(0, Math.ceil((z.count?.[t] ?? 100) - 1e-6));
+      const pen = Math.max(0, Math.ceil((z.penalty?.[t] ?? 0) - 1e-6));
+      const hold = z.owner === t;
+      const key = `${cnt}|${pen}|${hold ? 1 : 0}`, lk = 'zc' + t;
+      if (L[lk] === key) continue;
+      const prev = L[lk] ? L[lk].split('|').map(Number) : null;
+      L[lk] = key;
+      el._num.textContent = String(cnt);
+      if (pen > 0) el._pb.textContent = `+${pen}`;   // (keeps the last value while it fades out)
+      el.classList.toggle('has-pen', pen > 0);
+      el.style.setProperty('--p', clamp((100 - cnt) / 100).toFixed(3));
+      el.style.setProperty('--q', clamp(pen / 100).toFixed(3));
+      el.classList.toggle('is-hold', hold);
+      const tot = cnt + pen;
+      el.classList.toggle('is-hot', tot <= 10);
+      if (!prev) continue;
+      const ptot = prev[0] + prev[1];
+      if (pen > prev[1]) this._restart(el, 'is-penalised');
+      else if (tot < ptot) {
+        (cnt < prev[0] ? el._num : el._pb).animate([{ transform: 'translateY(-12%) scale(1.14)' }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.34,1.8,.64,1)' });
+        if (tot <= 10 && tot > 0) this._snd('zone_tick', { volume: t === me ? 0.55 : 0.4, pitch: t === me ? 1.12 : 0.9 });
+      }
+      if (hold && !prev[2]) this._restart(el, 'is-took');
+    }
+    // ---- objective chip
+    const zs = z.zones || [];
+    const zkey = `${z.active}|${me}|${z.owner}|` + zs.map((q) => `${q.owner}:${Math.round((q.share?.[0] || 0) * 100)}:${Math.round((q.share?.[1] || 0) * 100)}`).join(',');
+    if (zkey !== L.zKey) {
+      L.zKey = zkey;
+      if (this.zoIcons.children.length !== zs.length) {
+        this.zoIcons.innerHTML = '';
+        for (let i = 0; i < zs.length; i++) {
+          this.zoIcons.appendChild(h('span', { class: 'iw-zo__z' },
+            h('i', { class: 'iw-zo__zi', html: ZONE_ICON }),
+            h('span', { class: 'iw-zo__sh' }, h('i', { class: 'a' }), h('i', { class: 'b' }), h('em', { class: 'ta' }), h('em', { class: 'tb' }))));
+        }
+      }
+      zs.forEach((q, i) => {
+        const el = this.zoIcons.children[i];
+        const col = q.owner === 0 || q.owner === 1 ? this._zHex(q.owner) : ZONE_NEUTRAL;
+        if (el._col !== col) { el._col = col; el.style.setProperty('--zc', col); }
+        el.style.setProperty('--sa', clamp(q.share?.[0] || 0).toFixed(3));
+        el.style.setProperty('--sb', clamp(q.share?.[1] || 0).toFixed(3));
+        el.classList.toggle('is-held', q.owner === 0 || q.owner === 1);
+      });
+      this.zoLabel.textContent = this._zLabel(z.active, me);
+      const held = z.owner === 0 || z.owner === 1;
+      this.zo.style.setProperty('--zo', held ? this._zHex(z.owner) : '#ffffff');
+      this.zo.classList.toggle('is-held', held);
+    }
+    // ---- rotation hint (last 5 s) / overtime badge
+    const sh = !z.overtime && z.winner == null && z.nextSwap > 0 && z.nextSwap <= 5;
+    if (sh !== L.zSh) { L.zSh = sh; this.zo.classList.toggle('is-shift', sh); L.zShN = null; }
+    if (sh) {
+      const n = Math.ceil(z.nextSwap);
+      if (n !== L.zShN) { L.zShN = n; this.zoShiftN.textContent = String(n); this.zoShiftN.animate([{ transform: 'scale(1.5)' }, { transform: 'scale(1)' }], BUMP); }
+    }
+    const ot = !!z.overtime;
+    if (ot !== L.zOt) { L.zOt = ot; this.zo.classList.toggle('is-ot', ot); L.zG = null; }
+    if (ot) {
+      const c = z.count || [0, 0];
+      const lose = c[0] === c[1] ? -1 : c[0] > c[1] ? 0 : 1;
+      const off = lose >= 0 && z.owner !== lose;
+      const g = off ? clamp(1 - (z.neutralT || 0) / (ZONES.overtimeGrace || 10)) : 1;
+      if (off !== L.zOff) { L.zOff = off; this.zo.classList.toggle('is-otoff', off); }
+      if (lose !== L.zLose) { L.zLose = lose; this.zo.style.setProperty('--zl', lose >= 0 ? this._zHex(lose) : '#ffffff'); }
+      if (L.zG == null || Math.abs(g - L.zG) > 0.004) { L.zG = g; this.zoOtBar.firstChild.style.transform = `scaleX(${g.toFixed(3)})`; }
+    }
+    void dt;
+  }
+
+  // transient zone call-outs (stacked under the kill call-outs; newest on top, at most two)
+  _zCall(text, { team = -1, sub = null, kind = '', small = false } = {}) {
+    const el = h('div', { class: 'iw-zcall' + (small ? ' is-small' : '') + (kind ? ` is-${kind}` : '') + (team < 0 ? ' is-neutral' : '') },
+      h('span', { class: 'iw-zcall__ribbon' }),
+      h('span', { class: 'iw-zcall__row' }, h('i', { class: 'iw-zcall__icon', html: ZONE_ICON }), h('span', { class: 'iw-zcall__txt iw-display' }, text)),
+      sub ? h('small', { class: 'iw-zcall__sub' }, sub) : null);
+    colorVars(el, 'zk', this._zHex(team));
+    const live = [...this.zcalls.children];
+    for (let i = 1; i < live.length; i++) live[i].remove();
+    el.addEventListener('animationend', (e) => { if (e.target === el) el.remove(); });
+    setTimeout(() => el.remove(), 3200);
+    this.zcalls.prepend(el);
+  }
+  _zBanner(text) {
+    this.bannerLayer.querySelectorAll('.iw-bn[data-g="center"]').forEach((b) => b.remove());
+    const el = h('div', { class: 'iw-bn iw-bn--timesup iw-bn--ot' },
+      h('div', { class: 'iw-bn__splat b', html: splatSVG({ seed: 8, cls: 'iw-fenemy', r: 60, arms: 9, drops: 6 }) }),
+      h('div', { class: 'iw-bn__splat', html: splatSVG({ seed: 13, cls: 'iw-fself', r: 60, arms: 10, drops: 7 }) }),
+      h('div', { class: 'iw-bn__text iw-display' }, text));
+    el.dataset.g = 'center';
+    el.addEventListener('animationend', (e) => { if (e.target === el) el.remove(); });
+    setTimeout(() => el.remove(), 4000);
+    this.bannerLayer.appendChild(el);
+  }
+
+  _zControl({ owner, prev, objective }) {
+    if (!this._zLive()) return;
+    if (this._zObj && objective && objective !== this._zObj) return;   // a rotation resets control: ZONE SHIFTED says it
+    const me = this._zMe(), them = 1 - me;
+    // four distinct cues (src/audio/audio.js): we take it · they take it · our hold broken · their hold broken
+    if (owner === me) { this._zCall("WE'VE GOT CONTROL!", { team: me }); this._snd('zone_ours'); }
+    else if (owner === them) { this._zCall("THEY'VE GOT CONTROL!", { team: them, kind: 'bad' }); this._snd('zone_theirs'); }
+    else if (prev === me) { this._zCall('WE LOST CONTROL!', { team: them, kind: 'bad' }); this._snd('zone_lost'); }
+    else if (prev === them) { this._zCall('THEY LOST CONTROL!', { team: me, small: true }); this._snd('zone_broken'); }
+  }
+  _zPenalty({ team, penalty }) {
+    if (!this._zLive() || !(penalty > 0) || (team !== 0 && team !== 1)) return;
+    const me = this._zMe();
+    this._zCall(`PENALTY +${Math.round(penalty)}`, { team, sub: team === me ? 'WE COUNT IT OFF FIRST' : 'THEY COUNT IT OFF FIRST', small: true, kind: 'pen' });
+    this._snd('zone_penalty', { volume: team === me ? 0.9 : 0.65, pitch: team === me ? 0.94 : 1.06 });
+  }
+  _zActive({ objective, final, moved }) {
+    if (!this._zLive()) return;
+    this._zObj = objective;
+    // the last 30 s lock (zones.js): a note, and the shift call-out only if it actually moved the objective
+    if (final) { this.banner('one_minute', 'FINAL 30 — CENTRE ONLY'); this._snd('zone_final'); }
+    if (moved === false) return;
+    this._zCall(`ZONE SHIFTED → ${this._zLabel(objective, this._zMe())}`, { kind: 'shift' });
+    if (!final) this._snd('zone_shift');
+    this._restart(this.zo, 'is-moved');
+  }
+  _zOvertime() {
+    if (!this._zLive()) return;
+    this._zBanner('OVERTIME!');
+    this._snd('zone_overtime');
+    G.music?.setOvertime?.(true);
+  }
+  _zEnd({ reason }) {
+    G.music?.setOvertime?.(false);
+    if (reason === 'knockout' && this._zLive()) this._zKO = performance.now();
+  }
+  _zZone({ zone, owner }) {
+    if (!this._zLive() || !zone || !G.match?.zones) return;
+    const zs = G.match.zones.active.zones, i = zs.indexOf(zone);
+    const el = i >= 0 ? this.zoIcons.children[i] : null;
+    if (el) this._restart(el, 'is-flip');
+    // two-zone centres: each half changing hands gets a soft tick (the objective's own cue plays when it's complete)
+    if (zs.length > 1) this._snd('ui_toggle', { volume: 0.35, pitch: owner === this._zMe() ? 1.25 : owner < 0 ? 1 : 0.8 });
+  }
+
+  // Zone Control result reveal: both counts roll down from 100 to where they finished, then the winner (a KNOCKOUT!
+  // stamp when a team counted all the way down). Resolves after ≈ 3.8 s.
+  //   { mode: 'zones', colors, names, counts: [a, b], penalty: [a, b], winner, reason, overtime }
+  //   counts are the scores (ZoneControl.state().count / match.result.counts); penalty is what each team still had to
+  //   count off, shown apart (a hatched block ahead of the bar) — it isn't part of the score
+  _judgeZones({ colors = ['#ff8a14', '#2f5bff'], names = TEAM_NAMES, counts = [100, 100], penalty = [0, 0], winner = null, reason = null, overtime = false } = {}) {
+    return new Promise((resolve) => {
+      const ca = toHex(colors[0], '#ff8a14'), cb = toHex(colors[1], '#2f5bff');
+      const whole = (v, d) => Math.max(0, Math.ceil((Number.isFinite(+v) ? +v : d) - 1e-6));
+      const cnt = [0, 1].map((t) => whole(counts?.[t], 100)), pen = [0, 1].map((t) => whole(penalty?.[t], 0));
+      const win = winner === 0 || winner === 1 ? winner : cnt[0] === cnt[1] ? -1 : cnt[0] < cnt[1] ? 0 : 1;
+      const ko = reason === 'knockout';
+      const side = (t) => {
+        const num = h('b', { class: 'iw-jz__num' }, '100');
+        const fill = h('i', { class: 'iw-jz__fill' }), penBar = h('i', { class: 'iw-jz__penbar' });
+        const el = h('div', { class: `iw-jz__team ${t ? 'b' : 'a'}` },
+          h('span', { class: 'iw-jd__name' }, names[t] || TEAM_NAMES[t]),
+          h('div', { class: 'iw-jz__badge' }, h('span', { class: 'iw-jz__plate' }), num, pen[t] > 0 ? h('span', { class: 'iw-jz__pen' }, `+${pen[t]}`) : null),
+          h('div', { class: 'iw-jz__bar' }, fill, penBar),
+          h('small', { class: 'iw-jz__cap' }, pen[t] > 0 ? `COUNT LEFT · +${pen[t]} PENALTY` : 'COUNT LEFT'));
+        return { el, num, fill, penBar };
+      };
+      const A = side(0), B = side(1);
+      const sub = ko ? '' : ({ comeback: 'OVERTIME COMEBACK!', retake: 'RETAKEN IN OVERTIME', neutralised: 'HELD ON THROUGH OVERTIME', 'overtime-cap': 'OVERTIME LIMIT' }[reason] || (overtime ? 'OVERTIME' : ''));
+      const wText = win < 0 ? "IT'S A TIE!" : `${(names[win] || TEAM_NAMES[win] || '').toUpperCase()} WINS!`;
+      const el = h('div', { class: 'iw-jd iw-jz' + (ko ? ' is-ko' : '') },
+        h('div', { class: 'iw-jd__bg' }),
+        h('div', { class: 'iw-jd__title iw-display' }, h('span', null, 'FINAL COUNT')),
+        sub ? h('div', { class: 'iw-jz__sub' }, sub) : null,
+        h('div', { class: 'iw-jz__arena' }, A.el, h('div', { class: 'iw-jz__vs', html: ZONE_ICON }), B.el),
+        ko ? h('div', { class: 'iw-jz__ko' },
+          h('div', { class: 'iw-jz__kosplat', html: splatSVG({ seed: 31, cls: 'iw-fwin', r: 60, arms: 12, drops: 8 }) }),
+          h('div', { class: 'iw-jz__kotxt iw-display' }, 'KNOCKOUT!')) : null,
+        h('div', { class: 'iw-jd__win' + (win === 1 ? ' is-b' : win === 0 ? ' is-a' : ' is-tie') },
+          h('div', { class: 'iw-jd__winsplat', html: splatSVG({ seed: 5, cls: 'iw-fwin', r: 58, arms: 11, drops: 5 }) }),
+          h('div', { class: 'iw-jd__wintext iw-display' }, wText)));
+      colorVars(el, 'ja', ca); colorVars(el, 'jb', cb);
+      colorVars(el, 'jw', win === 1 ? cb : ca);
+      this.overLayer.appendChild(el);
+      const t0 = this._fxTime;
+      const shown = [100, 100];
+      let tickT = 0, revealed = false, finished = false;
+      const put = (S, t, k) => {
+        const c = Math.round(lerp(100, cnt[t], k));
+        if (c !== shown[t]) { shown[t] = c; S.num.textContent = String(c); }
+        const p = clamp((100 - lerp(100, cnt[t], k)) / 100), q = Math.min(1 - p, clamp(pen[t] / 100) * k);
+        S.fill.style.transform = `scaleX(${p.toFixed(4)})`;
+        S.penBar.style.width = `${(q * 100).toFixed(2)}%`;
+        S.penBar.style[t ? 'right' : 'left'] = `${(p * 100).toFixed(2)}%`;
+      };
+      put(A, 0, 0); put(B, 1, 0);
+      this._addFx('judgez', (dt) => {
+        const t = this._fxTime - t0;
+        const k = easeOutCubic(clamp((t - 0.75) / 1.2));
+        put(A, 0, k); put(B, 1, k);
+        if (k > 0 && k < 0.995 && (tickT -= dt) <= 0) { tickT = 0.07; this._snd('xp_tick', { volume: 0.3, pitch: 0.8 + k * 0.5 }); }
+        if (!revealed && t > 2.05) {
+          revealed = true;
+          this._snd('judge_reveal');
+          el.classList.add('is-winner', win === 1 ? 'is-win-b' : win === 0 ? 'is-win-a' : 'is-tie');
+          if (ko) el.classList.add('is-kohit');
+        }
+        if (!finished && t > 3.8) {
+          finished = true;
+          resolve({ winner: win });
+          el.classList.add('is-out');
+          setTimeout(() => el.remove(), 650);
+          return false;
+        }
+        return true;
+      });
+    });
   }
 
   // ================================================================ per-frame pieces
@@ -743,7 +1178,32 @@ export class HUD {
     if (last !== L.lastMin) { L.lastMin = last; this.timer.classList.toggle('is-last', last); }
   }
 
-  _actorFor(team, i) {
+  _updCheers(list) {
+    const els = this.cheerEls;
+    for (let i = 0; i < els.length; i++) {
+      const c = list && list[i], el = els[i];
+      if (!c) { if (el._on) { el._on = false; el.style.display = 'none'; } continue; }
+      if (!el._on) { el._on = true; el.style.display = 'block'; }
+      const pop = c.k < 0.12 ? 0.4 + 0.6 * (c.k / 0.12) * 1.15 : 1;
+      el.style.transform = `translate(${c.x.toFixed(1)}px, ${(c.y - c.k * 26).toFixed(1)}px) translate(-50%, -100%) scale(${pop.toFixed(3)}) rotate(-4deg)`;
+      el.style.opacity = (c.k > 0.75 ? (1 - c.k) / 0.25 : 1).toFixed(3);
+      if (el._col !== c.color) { el._col = c.color; el.style.setProperty('--cc', c.color); }
+    }
+  }
+
+  // world → NDC without three.js (camera matrices are plain arrays); used by the boss HUD's markers (hud-boss.js)
+  _project(cam, x, y, z) {
+    const v = cam.matrixWorldInverse.elements, p = cam.projectionMatrix.elements;
+    const ex = v[0] * x + v[4] * y + v[8] * z + v[12], ey = v[1] * x + v[5] * y + v[9] * z + v[13], ez = v[2] * x + v[6] * y + v[10] * z + v[14];
+    const cx = p[0] * ex + p[4] * ey + p[8] * ez + p[12], cy = p[1] * ex + p[5] * ey + p[9] * ez + p[13], cz = p[2] * ex + p[6] * ey + p[10] * ez + p[14], cw = p[3] * ex + p[7] * ey + p[11] * ez + p[15];
+    if (Math.abs(cw) < 1e-6) return null;
+    return { x: cx / cw, y: cy / cw, z: cw < 0 ? 2 : cz / cw };
+  }
+
+  // online you can be on Bravo: the HUD is drawn from your side (your squad left, your colour as "self")
+  _myTeam() { return G.local && G.local.team === 1 ? 1 : 0; }
+  _actorFor(side, i) {
+    const team = side ^ this._myTeam();
     const list = this._actors().filter((a) => a.team === team);
     return list[i] || null;
   }
@@ -764,7 +1224,7 @@ export class HUD {
         const prev = L[k];
         L[k] = key;
         el.classList.remove('is-empty');
-        if (el._w !== w) { el._w = w; el.querySelector('.iw-sq__w').innerHTML = weaponIcon((w)); }
+        if (el._w !== w) { el._w = w; el.querySelector('.iw-sq__w').innerHTML = weaponIcon(kindOf(w)); }
         const wasAlive = prev && prev !== 'none' ? prev[0] === '1' : true;
         const wasReady = prev && prev !== 'none' ? prev.split('|')[2] === '1' : false;
         el.classList.toggle('is-dead', !p.alive);
@@ -822,11 +1282,57 @@ export class HUD {
         <g class="iw-ret__segs">${Array.from({ length: 8 }, (_, i) => `<path d="M0 -17 L0 -25" transform="rotate(${i * 45})"/>`).join('')}</g></svg>
         <i class="iw-ret__tick" style="--a:90deg"></i><i class="iw-ret__tick" style="--a:270deg"></i>`;
       this._chargeEl = r.querySelector('.iw-ret__charge'); this._chargeC = 100;
+    } else if (kind === 'bow') {
+      // Tideline Bow (kits/bow.js): two charge rings — the inner one fills to ring 1, the outer from ring 1 to a full
+      // draw; each turns your ink when reached — and the three-arrow fan as pips (flat on the ground, upright in the air)
+      r.innerHTML = `<i class="iw-ret__dot"></i><svg class="iw-ret__svg" viewBox="-40 -40 80 80" aria-hidden="true">
+        <circle r="14.5" class="iw-ret__track in"/><circle r="14.5" class="iw-ret__fill in" pathLength="100" style="stroke-dasharray:100;stroke-dashoffset:100"/>
+        <circle r="22.5" class="iw-ret__track out"/><circle r="22.5" class="iw-ret__fill out" pathLength="100" style="stroke-dasharray:100;stroke-dashoffset:100"/></svg>
+        <div class="iw-ret__fan"><i class="iw-ret__pip l"></i><i class="iw-ret__pip r"></i></div>`;
+      this._bowIn = r.querySelector('.iw-ret__fill.in'); this._bowOut = r.querySelector('.iw-ret__fill.out');
+      this._L.ring = null; this._L.air = null;
+    } else if (kind === 'mitts') {
+      // Sponge Mitts (kits/mitts.js): a glove bracket each side (each jabs out on its own punch) and a leap-charge meter
+      // under the dot that fills from the bottom up both sides; tinted while stuck to a wall
+      r.innerHTML = `<i class="iw-ret__dot"></i><svg class="iw-ret__svg" viewBox="-40 -40 80 80" aria-hidden="true">
+        <path class="iw-ret__ring iw-ret__mitt r" d="M9 -10 Q19.5 -10 19.5 0 Q19.5 10 9 10 M19.5 -3 L22.5 -3 M19.5 3 L22.5 3"/>
+        <path class="iw-ret__ring iw-ret__mitt l" d="M-9 -10 Q-19.5 -10 -19.5 0 Q-19.5 10 -9 10 M-19.5 -3 L-22.5 -3 M-19.5 3 L-22.5 3"/>
+        <circle r="27" class="iw-ret__mtrack" pathLength="100" style="stroke-dasharray:50 100"/>
+        <circle r="27" class="iw-ret__mc" pathLength="100" transform="rotate(90)" style="stroke-dasharray:0 100"/>
+        <circle r="27" class="iw-ret__mc" pathLength="100" transform="scale(-1 1) rotate(90)" style="stroke-dasharray:0 100"/></svg>`;
+      this._mitt = [r.querySelector('.iw-ret__mitt.r'), r.querySelector('.iw-ret__mitt.l')];
+      this._mittC = [...r.querySelectorAll('.iw-ret__mc')]; this._mittS = {};
+    } else if (kind === 'brolly') {
+      // Canopy Brolly (kits/brolly.js): four ticks on the pellet cone, and a canopy dome under the dot — its hp (the
+      // regrowth while it's broken / launched); held open, the arc above it fills toward the launch
+      r.innerHTML = `<i class="iw-ret__dot"></i><svg class="iw-ret__svg" viewBox="-40 -40 80 80" aria-hidden="true">
+        <circle r="7.5" class="iw-ret__ring thin" style="stroke-dasharray:2.4 3.5"/>
+        <path d="M-19 33 Q0 15 19 33" style="stroke-width:4.2;opacity:.28"/>
+        <path class="iw-ret__brh" pathLength="100" d="M-19 33 Q0 15 19 33" style="stroke-width:4.2;stroke-dasharray:100;stroke-dashoffset:0;transition:stroke-dashoffset .1s linear,opacity .15s"/>
+        <path class="iw-ret__brl" pathLength="100" d="M-15 25.5 Q0 11 15 25.5" style="stroke-width:2.4;stroke:var(--self-light);stroke-dasharray:100;stroke-dashoffset:100"/>
+        <path d="M0 33 L0 37.5" style="stroke-width:2.2;opacity:.8"/></svg>
+        <i class="iw-ret__tick" style="--a:0deg"></i><i class="iw-ret__tick" style="--a:90deg"></i><i class="iw-ret__tick" style="--a:180deg"></i><i class="iw-ret__tick" style="--a:270deg"></i>`;
+      this._brolly = { hp: r.querySelector('.iw-ret__brh'), ln: r.querySelector('.iw-ret__brl'), ticks: r.querySelectorAll('.iw-ret__tick') };
+    } else if (kind === 'twins') {
+      // one full reticle per gun; they slide together into one while planted in rapid mode after a dodge roll
+      const one = (side) => `<div class="iw-ret__gun ${side}"><i class="iw-ret__dot"></i><svg class="iw-ret__svg" viewBox="-40 -40 80 80" aria-hidden="true"><circle r="12" class="iw-ret__ring thin"/></svg>
+        <i class="iw-ret__tick" style="--a:0deg"></i><i class="iw-ret__tick" style="--a:90deg"></i><i class="iw-ret__tick" style="--a:180deg"></i><i class="iw-ret__tick" style="--a:270deg"></i></div>`;
+      r.innerHTML = one('l') + one('r');
+    } else if (kind === 'blade') {
+      // Brine Cutlass (kits/blade.js): two crescents (the cut's arc) with edge ticks round the dot, and an arc meter over
+      // it for the charged cut — charging pulls the crescents in and fills the arc; full charge turns it your ink
+      r.innerHTML = `<i class="iw-ret__dot"></i><svg class="iw-ret__svg wide" viewBox="-80 -40 160 80" aria-hidden="true">
+        <path class="iw-ret__ring iw-ret__cres l" d="M-26 -17 Q-39 0 -26 17"/><path class="iw-ret__ring iw-ret__cres r" d="M26 -17 Q39 0 26 17"/>
+        <path class="iw-ret__ring thin" d="M-38 -4 L-44 0 L-38 4 M38 -4 L44 0 L38 4"/>
+        <path class="iw-ret__track iw-ret__bar" d="M-22 -27 Q0 -35 22 -27"/>
+        <path class="iw-ret__charge iw-ret__bar" pathLength="100" d="M-22 -27 Q0 -35 22 -27" style="stroke-dasharray:100;stroke-dashoffset:100"/></svg>`;
+      this._chargeEl = r.querySelector('.iw-ret__charge'); this._chargeC = 100;
     } else {
       r.innerHTML = `<i class="iw-ret__dot"></i><svg class="iw-ret__svg" viewBox="-40 -40 80 80" aria-hidden="true"><circle r="15" class="iw-ret__ring thin"/></svg>
         <i class="iw-ret__tick" style="--a:0deg"></i><i class="iw-ret__tick" style="--a:90deg"></i><i class="iw-ret__tick" style="--a:180deg"></i><i class="iw-ret__tick" style="--a:270deg"></i>`;
     }
     this._L.spread = null; this._L.charge = null; this._L.full = null;
+    this._L.planted = null; this._L.lock = null; this._L.roll = null; this._L.streaming = null; this._L.bk = null; this._L.charging = null;
   }
 
   _updCrosshair(f, dt) {
@@ -835,17 +1341,19 @@ export class HUD {
     if (w !== L.weapon) {
       L.weapon = w;
       const W = WEAPONS[w];
-      const kind = (W && W.kind) || w;
+      const kind = RETICLE_OF[(W && W.kind) || w] || (W && W.kind) || w;
       this._buildReticle(kind);
       L.kind = kind;
       this.xh.className = `iw-xh iw-xh--${kind}` + (L.tgt ? ' is-target' : '') + (L.far ? ' is-far' : '');
-      this.spIcon.innerHTML = specialIcon(W ? W.special : 'slam');
     }
+    // the special gauge shows the equipped special (picked in the loadout, can change mid-practice)
+    const sid = f.specialId || (WEAPONS[w] && WEAPONS[w].special) || 'slam';
+    if (sid !== L.specialId) { L.specialId = sid; this.spIcon.innerHTML = specialIcon(sid); }
     // per-shot kick (recoil events) on top of the live cone the engine reports in screen px (already includes bloom)
     this._bloom = Math.max(0, this._bloom - dt * 5);
     this._kick = Math.max(0, (this._kick || 0) - dt * 16);   // per-shot reticle kick (~60 ms), on top of the live spread
     const ch = f.crosshair || {};
-    if (L.kind === 'shooter' || L.kind === 'blaster' || L.kind === 'dualies' || L.kind === 'splatling') {
+    if (L.kind === 'shooter' || L.kind === 'blaster' || L.kind === 'twins' || L.kind === 'dualies' || L.kind === 'splatling') {
       const kk = L.kind === 'blaster' ? 0 : this._kick * this._kick * (L.kind === 'splatling' ? 4 : 7);
       const sp = clamp((+ch.spread || 0) + this._bloom * (L.kind === 'blaster' ? 5 : 2.5) + kk, 0, 90);
       if (L.spread == null || Math.abs(sp - L.spread) > 0.25) { L.spread = sp; this.ret.style.setProperty('--sp', sp.toFixed(1)); }
@@ -853,11 +1361,13 @@ export class HUD {
       const b = this._bloom;
       if (L.bl == null || Math.abs(b - L.bl) > 0.02) { L.bl = b; this.ret.style.setProperty('--bl', b.toFixed(2)); }
     }
+    const planted = !!(f.twin && f.twin.planted);
+    if (planted !== L.planted) { L.planted = planted; this.ret.classList.toggle('is-planted', planted); }
     const tgt = ch.onTarget === 'enemy';
     if (tgt !== L.tgt) { L.tgt = tgt; this.xh.classList.toggle('is-target', tgt); }
     const far = ch.inRange === false && !tgt;
     if (far !== L.far) { L.far = far; this.xh.classList.toggle('is-far', far); }
-    if (L.kind === 'charger') {
+    if (L.kind === 'charger' || L.kind === 'blade') {   // (blade: the charged cut's arc meter)
       const c = clamp(+f.charge || 0);
       if (L.charge == null || Math.abs(c - L.charge) > 0.004) {
         L.charge = c;
@@ -869,26 +1379,89 @@ export class HUD {
       const charging = c > 0.001;
       if (charging !== L.charging) { L.charging = charging; this.ret.classList.toggle('is-charging', charging); }
     } else if (L.kind === 'splatling') {
-      const lr = this._local()?.weaponRunner;
-      const c = clamp(+f.charge || 0), streaming = !!(lr && lr.streaming);
+      // splatling meter: fills while spinning up, drains while the stream runs (the spinner's stream = its burst)
+      const la = this._local(), lr = la?.weaponRunner, spin = la?.weapon?.kind === 'spinner';
+      const streaming = !!(lr && (spin ? lr.burstT > 0 : lr.streaming));
+      const c = spin && streaming ? clamp(lr.burstT / Math.max(0.01, lr.burstDur || 1)) : clamp(+f.charge || 0);
       if (L.charge == null || Math.abs(c - L.charge) > 0.004) { L.charge = c; this._chargeEl.style.strokeDashoffset = (100 * (1 - c)).toFixed(2); this.ret.style.setProperty('--ch', c.toFixed(3)); }
       if (streaming !== L.streaming) { L.streaming = streaming; this.ret.classList.toggle('is-streaming', streaming); }
       const full = !streaming && c >= 0.999;
       if (full !== L.full) { L.full = full; this.ret.classList.toggle('is-full', full); if (full) this._restart(this.ret, 'is-flash'); }
     } else if (L.kind === 'dualies') {
-      const lr = this._local()?.weaponRunner;
-      const lock = !!(lr && lr.lockT > 0), roll = !!(lr && lr.dodge);
+      // lock diamond: the dualies' post-roll turret / the twins' planted rapid mode; roll: mid dodge
+      const la = this._local(), lr = la?.weaponRunner, tw = la?.weapon?.kind === 'twins';
+      const lock = !!(lr && (tw ? lr.turret : lr.lockT > 0)), roll = !!(lr && (tw ? lr.dodgeT > 0 : lr.dodge));
       if (lock !== L.lock) { L.lock = lock; this.ret.classList.toggle('is-lock', lock); }
       if (roll !== L.roll) { L.roll = roll; this.ret.classList.toggle('is-roll', roll); }
+    }
+    if (L.kind === 'bow') {
+      // the rings fill with the draw (ring 1 / full flash the reticle); the fan pips tighten with the charge and turn
+      // upright while airborne (the volley fans vertically in the air)
+      const c = clamp(+f.charge || 0), r1 = WEAPONS.bow?.ring1 ?? 0.45;
+      if (L.charge == null || Math.abs(c - L.charge) > 0.004) {
+        L.charge = c;
+        this._bowIn.style.strokeDashoffset = (100 * (1 - clamp(c / r1))).toFixed(2);
+        this._bowOut.style.strokeDashoffset = (100 * (1 - clamp((c - r1) / (1 - r1)))).toFixed(2);
+        this.ret.style.setProperty('--fan', (9 - 3 * c).toFixed(2));
+      }
+      const ring = c >= 0.999 ? 2 : c >= r1 ? 1 : 0;
+      if (ring !== L.ring) {
+        if (ring > (L.ring || 0)) this._restart(this.ret, 'is-flash');
+        L.ring = ring; this.ret.classList.toggle('is-r1', ring >= 1); this.ret.classList.toggle('is-full', ring === 2);
+      }
+      const la = this._local(), air = !!(la && la.alive && !la.grounded);
+      if (air !== L.air) { L.air = air; this.ret.classList.toggle('is-air', air); }
     }
     if (L.kind === 'slosher') {
       const k = this._kick;
       if (L.bk == null || Math.abs(k - L.bk) > 0.02) { L.bk = k; this.ret.style.setProperty('--kk', k.toFixed(2)); }
     }
+    if (L.kind === 'brolly' && this._brolly) {
+      // Canopy Brolly: ticks on the pellet cone (flatter than wide); the dome = canopy hp, or its regrowth while gone
+      // (dim); open, it turns your ink and the arc over it fills toward the launch (off the local runner's kit)
+      const B = this._brolly, sp = clamp((+ch.spread || 0) + this._kick * this._kick * 6, 0, 90);
+      if (L.spread == null || Math.abs(sp - L.spread) > 0.25) {
+        L.spread = sp;
+        B.ticks.forEach((t, i) => t.style.setProperty('--sp', (sp * (i % 2 ? 0.9 : 0.66)).toFixed(1)));
+      }
+      const K = this._local()?.weaponRunner?.kit;
+      if (K && K.brolly) {
+        const up = K.state === 'ready', v = up ? K.hp / K.hpMax : K.regrowK || 0, open = up && K.open > 0.5, lk = open ? K.launchK || 0 : 0;
+        if (L.brH == null || Math.abs(v - L.brH) > 0.004) { L.brH = v; B.hp.style.strokeDashoffset = (100 * (1 - v)).toFixed(1); }
+        if (L.brL == null || Math.abs(lk - L.brL) > 0.004) { L.brL = lk; B.ln.style.strokeDashoffset = (100 * (1 - lk)).toFixed(1); }
+        const s = !up ? 'down' : open ? 'open' : v < 0.34 ? 'low' : 'up';
+        if (s !== L.brS) {
+          L.brS = s;
+          B.hp.style.opacity = s === 'down' ? '.4' : '1';
+          B.hp.style.stroke = s === 'open' ? 'var(--self-light)' : s === 'low' ? '#ff5a4a' : '';
+        }
+      }
+    }
+    if (L.kind === 'mitts') {
+      // Sponge Mitts: leap-charge meter, stuck-to-a-wall tint, mid-leap fade (off the local runner's kit state)
+      const la = this._local(), K = la?.weaponRunner?.kit?.mitts ? la.weaponRunner.kit : null, S = this._mittS || (this._mittS = {});
+      const charging = !!(K && K.charging), c = charging ? clamp(K.charge) : 0;
+      if (S.c == null || Math.abs(c - S.c) > 0.004) { S.c = c; const d = `${(c * 25).toFixed(2)} 100`; for (const el of this._mittC || []) el.style.strokeDasharray = d; }
+      if (charging !== S.ch) { S.ch = charging; this.ret.classList.toggle('is-charging', charging); }
+      const full = charging && c >= 0.999;
+      if (full !== S.full) { S.full = full; this.ret.classList.toggle('is-full', full); if (full) this._restart(this.ret, 'is-flash'); }
+      const cl = !!(K && K.cling), lp = !!(K && K.leaping);
+      if (cl !== S.cl) { S.cl = cl; this.ret.classList.toggle('is-cling', cl); }
+      if (lp !== S.lp) { S.lp = lp; this.ret.classList.toggle('is-leap', lp); }
+    }
     // spawn shield + bomb aim (read straight off the local actor; absent in the lab unless mocked)
     const a = this._local();
     const inv = !!(a && a.alive && a.invuln > 0.05);
     if (inv !== L.inv) { L.inv = inv; this.shield.classList.toggle('is-up', inv); }
+    const subKey = f.subKind + '|' + (f.subCost ?? 0.7);
+    if (f.subKind && subKey !== L.subKey) {
+      L.subKey = subKey;
+      this.subChip.firstChild.innerHTML = SUB_ICONS[f.subKind] || SUB_ICONS.bomb;
+      this.subChip.lastChild.textContent = f.subCost === 0 ? 'FREE' : `${Math.round((f.subCost ?? 0.7) * 100)}%`;
+    }
+    const tr = !!f.tracked, po = !!f.poisoned;
+    if (tr !== L.stTr) { L.stTr = tr; this.statusEl.classList.toggle('show-tracked', tr); }
+    if (po !== L.stPo) { L.stPo = po; this.statusEl.classList.toggle('show-poison', po); this.poisonVig.classList.toggle('is-on', po); }
     const aim = !!(a && a.alive && a.weaponRunner && a.weaponRunner.aimingSub) || !!f.subAim;
     if (aim !== L.aim) { L.aim = aim; this.subChip.classList.toggle('is-on', aim); if (aim) this._snd('ui_toggle', { volume: 0.35 }); }
     if (aim) {
@@ -1037,6 +1610,48 @@ export class HUD {
     void dt;
   }
 
+  // ---------------------------------------------------------------- sub badge (on the special orb) + "Can't use"
+  // frame.subKind (Bomb Barrage: its bomb), frame.subCost (0..1 of the tank; 0 = free during a barrage), frame.ink
+  _updSubBadge(f) {
+    const L = this._L, B = this.subBadge;
+    const kind = f.subKind || 'bomb';
+    if (kind !== L.sbKind) {
+      const first = L.sbKind == null;
+      L.sbKind = kind;
+      this.sbIcon.innerHTML = SUB_ICONS[kind] || SUB_ICONS.bomb;   // kit subs register their own icon; none yet → the bomb
+      B.dataset.kind = kind;
+      if (!first) this._restart(B, 'is-swap');
+    }
+    const cost = f.subCost == null ? 0.7 : Math.max(0, +f.subCost || 0);
+    const free = cost <= 0;
+    const ink = clamp(f.ink == null ? 1 : +f.ink);
+    const fr = free ? 1 : clamp(ink / cost);
+    if (L.sbFr == null || Math.abs(fr - L.sbFr) > 0.004) { L.sbFr = fr; this.sbFg.style.strokeDashoffset = (100 * (1 - fr)).toFixed(2); }
+    const ok = free || ink >= cost - 1e-3;
+    if (ok !== L.sbOk) {
+      const had = L.sbOk;
+      L.sbOk = ok;
+      B.classList.toggle('is-short', !ok);
+      if (ok && had === false) this._restart(B, 'is-ready');   // enough ink again: a little pop
+    }
+    if (free !== L.sbFree) { L.sbFree = free; B.classList.toggle('is-free', free); }
+    const aim = !!L.aim;
+    if (aim !== L.sbAim) { L.sbAim = aim; B.classList.toggle('is-aim', aim); }
+  }
+
+  // a sub refused the throw (sub:cantuse — e.g. a Torpedo or Boomerang already out): a callout where the aim chip was,
+  // the badge shakes, a soft deny bonk
+  _cantUse(kind) {
+    const now = performance.now();
+    if (now - (this._denyT || -1e9) < 140) return;
+    this._denyT = now;
+    const icon = SUB_ICONS[kind] || SUB_ICONS[(SUB[kind] || {}).kind] || SUB_ICONS.bomb;
+    if (this.denyIcon._k !== kind) { this.denyIcon._k = kind; this.denyIcon.innerHTML = icon; }
+    this._restart(this.denyEl, 'is-on');
+    this._restart(this.subBadge, 'is-deny');
+    this._snd('sub_cantuse', { volume: 0.75 });
+  }
+
   // ---------------------------------------------------------------- turf ticker
   _updTurf(dt) {
     this._turfT += dt;
@@ -1074,6 +1689,9 @@ export class HUD {
     if (crit !== L.crit) { L.crit = crit; this.vig.classList.toggle('is-crit', crit); }
   }
 
+  // left safe-area inset (notch in landscape), cached; the phone minimap sits just inside it
+  _sal() { if (this._salW !== innerWidth) { this._salW = innerWidth; this._salV = Math.max(14, (parseFloat(getComputedStyle(this.el).getPropertyValue('padding-left')) || 0) + 4); } return this._salV; }
+
   // ---------------------------------------------------------------- minimap + super jump
   _updMap(m, dt) {
     const L = this._L, M = this._map;
@@ -1086,6 +1704,14 @@ export class HUD {
       this.mapSlot.appendChild(m.canvas);
       m.canvas.classList.add('iw-map__canvas');
       L.mapBox = null;
+    }
+    // Vortex Strike targeting reuses the big map: no super-jump list, a targeting title instead
+    const strike = !!m.strike;
+    if (strike !== L.mapStrike) {
+      L.mapStrike = strike;
+      this.map.classList.toggle('is-strike', strike);
+      this.mapLegend.querySelector('.iw-lg__title').textContent = strike ? 'VORTEX STRIKE' : 'SUPER JUMP';
+      this.mapLegend.querySelector('.iw-lg__sub').textContent = strike ? 'Move the mouse to aim · click to launch' : 'Pick a landing spot';
     }
     // the big map only opens during live play (the controller's TAB state can stay latched through time's up)
     const target = m.expanded && (this.lab || !G.match || G.match.state === 'playing') ? 1 : 0;
@@ -1102,17 +1728,15 @@ export class HUD {
     const a = k * (target - this._mapT) - c * this._mapV;
     this._mapV += a * Math.min(dt, 0.05); this._mapT += this._mapV * Math.min(dt, 0.05);
     if (Math.abs(target - this._mapT) < 0.001 && Math.abs(this._mapV) < 0.001) { this._mapT = target; this._mapV = 0; }
-    // the HUD layer is inset by the safe areas, so lay the map out in its own box
-    const sk = innerWidth + 'x' + innerHeight;
-    if (this._sk !== sk || !this._hw || (this._skN = (this._skN || 0) + 1) % 45 === 0) { const cw = this.el.clientWidth, ch = this.el.clientHeight; if (cw > 0 && ch > 0) { this._sk = sk; this._hw = cw; this._hh = ch; } }
-    const W = this._hw || innerWidth, H = this._hh || innerHeight;
+    const W = innerWidth, H = innerHeight;
     const u = Math.min(W / 100, (H * 1.7778) / 100);
     const asp = (m.canvas.width || 1) / (m.canvas.height || 1);
     const fit = (sz) => (asp >= 1 ? [sz, sz / asp] : [sz * asp, sz]);
-    const [w0, h0] = fit(14.5 * u), [w1, h1] = fit(Math.min(H * 0.78, W * 0.6));
+    const TU = document.documentElement.classList.contains('is-touchui');
+    const [w0, h0] = fit(TU ? H * 0.3 : 14.5 * u), [w1, h1] = fit(Math.min(H * 0.78, W * 0.6));
     const t = this._mapT;
     const bw = lerp(w0, w1, t), bh = lerp(h0, h1, t);
-    const x = lerp(2.2 * u, (W - w1) / 2, t), y = lerp(H - 2.2 * u - h0, (H - h1) / 2 + u * 1.2, t);
+    const x = lerp(TU ? this._sal() : 2.2 * u, (W - w1) / 2, t), y = lerp(TU ? 14 : H - 2.2 * u - h0, (H - h1) / 2 + u * 1.2, t);
     const inside = (W - w1) / 2 < 22 * u;
     if (inside !== L.lgIn) { L.lgIn = inside; this.mapLegend.classList.toggle('is-inside', inside); }
     const box = `${x.toFixed(1)},${y.toFixed(1)},${bw.toFixed(1)},${bh.toFixed(1)}`;
@@ -1136,21 +1760,22 @@ export class HUD {
       const prev = L[dk] || '';
       L[dk] = key;
       if (prev === 'x' || !prev) d.style.display = '';
-      const sk = `${p.isSelf ? 1 : 0}|${p.alive === false ? 0 : 1}|${p.team}`;
+      const sk = `${p.isSelf ? 1 : 0}|${p.alive === false ? 0 : 1}|${p.team}|${p.tracked ? 1 : 0}`;
       if (d._sk !== sk) {
         d._sk = sk;
-        d.className = 'iw-mdot' + (p.isSelf ? ' is-self' : '') + (p.alive === false ? ' is-dead' : '') + (p.team === 1 ? ' is-enemy' : '');
-        d.style.setProperty('--c', p.team === 1 ? cb : ca);
+        d.className = 'iw-mdot' + (p.isSelf ? ' is-self' : '') + (p.alive === false ? ' is-dead' : '') + (p.team !== this._myTeam() ? ' is-enemy' : '') + (p.tracked ? ' is-tracked' : '');
+        d.style.setProperty('--c', p.team !== this._myTeam() ? cb : ca);
       }
       d.style.transform = `translate3d(${px.toFixed(1)}px,${py.toFixed(1)}px,0) rotate(${p.isSelf ? (+p.yaw || 0).toFixed(3) : 0}rad)`;
     }
+    this._updMapDeaths(bw, bh);
     this._updBeacons(bw, bh, dt, u);
   }
 
   // beacon targets: allies in actor order (same numbering as the player controller), then the base spawn pad
   _beaconTargets() {
     const me = this._local();
-    const out = [null, null, null, null];
+    const out = new Array(NB).fill(null);
     if (this.lab && this.lab.beacons) return this.lab.beacons;
     if (!me) return out;
     const allies = (G.actors || []).filter((o) => o.team === me.team && o !== me);
@@ -1164,6 +1789,12 @@ export class HUD {
     }
     const pad = G.level && G.level.spawnPads && G.level.spawnPads[me.team];
     if (pad && mm) { mm.toCanvas(pad.x, pad.z, tc); out[3] = { x: tc.x / mm.w, y: tc.y / mm.h, name: 'Base', ok: true, home: true, pad }; }
+    // team jump beacons (oldest first — the same order the number keys use)
+    const bs = G.subs && mm ? G.subs.beaconsFor(me.team).sort((x, y) => x.born - y.born).slice(0, NB - 4) : [];
+    bs.forEach((b, k) => {
+      mm.toCanvas(b.pos.x, b.pos.z, tc);
+      out[4 + k] = { x: tc.x / mm.w, y: tc.y / mm.h, name: `${b.owner === me ? 'Your' : b.owner.name + "'s"} beacon · ${b.uses}`, ok: true, dev: true, beacon: b };
+    });
     return out;
   }
 
@@ -1181,7 +1812,7 @@ export class HUD {
       M.cx = clamp(M.cx + (inp.mouse.dx || 0) / Math.max(80, bw), 0.02, 0.98);
       M.cy = clamp(M.cy + (inp.mouse.dy || 0) / Math.max(80, bh), 0.02, 0.98);
       let best = -1, bd = 0.09;
-      for (let i = 0; i < 4; i++) {
+      for (let i = 0; i < NB; i++) {
         const b = tg[i]; if (!b) continue;
         const d = Math.hypot((b.x - M.cx) * bw, (b.y - M.cy) * bh) / Math.max(bw, bh);
         if (d < bd) { bd = d; best = i; }
@@ -1193,14 +1824,14 @@ export class HUD {
     }
     if (M.open !== L.curOn) { L.curOn = M.open; this.mapCursor.classList.toggle('is-on', !!(M.open && inp && inp.locked)); }
     // number keys pressed this frame → flash the matching beacon (the controller performs the jump)
-    if (M.open && inp) for (let i = 0; i < 4; i++) if (inp.wasPressed && inp.wasPressed('Digit' + (i + 1))) { M.pressed = i; M.pressT = 0.5; this._restart(this.beacons[i], 'is-press'); }
+    if (M.open && inp) for (let i = 0; i < NB; i++) if (inp.wasPressed && inp.wasPressed('Digit' + slotKey(i))) { M.pressed = i; M.pressT = 0.5; this._restart(this.beacons[i], 'is-press'); }
     M.pressT = Math.max(0, M.pressT - dt);
     // spread overlapping beacons apart (allies often stand together at spawn); stems point at the true spots
-    const P = this._bcnP || (this._bcnP = [0, 1, 2, 3].map(() => ({ x: 0, y: 0, ox: 0, oy: 0, on: false })));
+    const P = this._bcnP || (this._bcnP = Array.from({ length: NB }, () => ({ x: 0, y: 0, ox: 0, oy: 0, on: false })));
     const minD = u * 3.4 * 1.3 * (this._mapT > 0.5 ? 1 : 0.6);
-    for (let i = 0; i < 4; i++) { const b = tg[i], p = P[i]; p.on = !!b; if (b) { p.x = p.ox = b.x * bw; p.y = p.oy = b.y * bh; } }
+    for (let i = 0; i < NB; i++) { const b = tg[i], p = P[i]; p.on = !!b; if (b) { p.x = p.ox = b.x * bw; p.y = p.oy = b.y * bh; } }
     for (let it = 0; it < 6; it++) {
-      for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) {
+      for (let i = 0; i < NB; i++) for (let j = i + 1; j < NB; j++) {
         const a = P[i], c = P[j]; if (!a.on || !c.on) continue;
         let dx = c.x - a.x, dy = c.y - a.y, d = Math.hypot(dx, dy);
         if (d >= minD) continue;
@@ -1209,7 +1840,7 @@ export class HUD {
         a.x -= (dx / d) * push; a.y -= (dy / d) * push; c.x += (dx / d) * push; c.y += (dy / d) * push;
       }
     }
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < NB; i++) {
       const el = this.beacons[i], b = tg[i], p = P[i];
       const key = b ? `${p.x.toFixed(0)}|${p.y.toFixed(0)}|${p.ox.toFixed(0)}|${p.oy.toFixed(0)}|${b.ok ? 1 : 0}|${b.respawn || 0}|${M.hover === i ? 1 : 0}|${canJump ? 1 : 0}|${b.name}` : 'x';
       this._updLegendRow(i, b, canJump);
@@ -1224,8 +1855,9 @@ export class HUD {
       else stem.style.display = 'none';
       el.classList.toggle('is-off', !b.ok || !canJump);
       el.classList.toggle('is-hover', M.hover === i && b.ok && canJump);
-      if (!b.home) {
-        if (el._w !== b.weapon) { el._w = b.weapon; el.querySelector('.iw-bcn__icon').innerHTML = weaponIcon((b.weapon)); }
+      if (b.dev) el.querySelector('.iw-bcn__label b').textContent = b.name;
+      else if (!b.home) {
+        if (el._w !== b.weapon) { el._w = b.weapon; el.querySelector('.iw-bcn__icon').innerHTML = weaponIcon(kindOf(b.weapon)); }
         el.querySelector('.iw-bcn__label b').textContent = b.ok ? b.name : `${b.name} · ${b.respawn || '…'}`;
       }
     }
@@ -1248,7 +1880,7 @@ export class HUD {
     row._key = key;
     row.classList.toggle('is-empty', !b);
     if (!b) return;
-    if (!b.home && row._w !== b.weapon) { row._w = b.weapon; row.querySelector('.iw-lg__w').innerHTML = weaponIcon((b.weapon)); }
+    if (!b.home && !b.dev && row._w !== b.weapon) { row._w = b.weapon; row.querySelector('.iw-lg__w').innerHTML = weaponIcon(kindOf(b.weapon)); }
     row.querySelector('.iw-lg__name').textContent = b.name;
     const st = !canJump ? '—' : b.ok ? 'READY' : b.respawn ? `${b.respawn}s` : 'BUSY';
     row.querySelector('.iw-lg__st').textContent = st;
@@ -1263,7 +1895,7 @@ export class HUD {
     if (this.lab) { this.lab.onJump?.(i); this._snd('ui_confirm'); return; }
     const me = this._local();
     if (!me || !me.canSuperJump || !me.canSuperJump()) { this._snd('ui_error', { volume: 0.5 }); return; }
-    const ok = tg.home ? me.superJump(tg.pad.clone()) : me.superJump(tg.actor);
+    const ok = tg.home ? me.superJump(tg.pad.clone()) : tg.beacon ? G.subs.jumpToBeacon(me, tg.beacon) : me.superJump(tg.actor);
     if (!ok) this._snd('ui_error', { volume: 0.5 });
   }
 
@@ -1284,7 +1916,7 @@ export class HUD {
       const ac = byName.get(m.name);
       const ready = !!(ac && ac.specialReady && ac.specialReady());
       const far = m.dist != null ? clamp((m.dist - 14) / 20, 0, 1) : 0;
-      const key = `${(+m.x).toFixed(0)}|${(+m.y).toFixed(0)}|${on ? 1 : 0}|${on ? 0 : (+m.angle || 0).toFixed(2)}|${m.name}|${m.color}|${ready ? 1 : 0}|${far.toFixed(1)}`;
+      const key = `${(+m.x).toFixed(0)}|${(+m.y).toFixed(0)}|${on ? 1 : 0}|${on ? 0 : (+m.angle || 0).toFixed(2)}|${m.name}|${m.color}|${ready ? 1 : 0}|${far.toFixed(1)}|${m.tracked ? 1 : 0}`;
       if (L[k] === key) continue;
       const prev = L[k];
       L[k] = key;
@@ -1293,12 +1925,13 @@ export class HUD {
         el._name = m.name;
         el.querySelector('.iw-mk__tag b').textContent = m.name || '';
         const w = (ac && ac.weaponId) || m.weapon;
-        el.querySelector('.iw-mk__w').innerHTML = w ? weaponIcon((w)) : '';
+        el.querySelector('.iw-mk__w').innerHTML = w ? weaponIcon(kindOf(w)) : '';
       }
       const col = toHex(m.color, '#ffffff');
       if (el._col !== col) { el._col = col; colorVars(el, 'c', col); }
       if (el._on !== on) { el._on = on; el.classList.toggle('is-off', !on); }
       if (el._ready !== ready) { el._ready = ready; el.classList.toggle('is-ready', ready); }
+      if (el._tracked !== !!m.tracked) { el._tracked = !!m.tracked; el.classList.toggle('is-tracked', !!m.tracked); if (m.tracked) el.querySelector('.iw-mk__tag b').textContent = `${m.name} · TRACKED`; }
       el.style.setProperty('--far', far.toFixed(2));
       el.style.transform = `translate3d(${(+m.x).toFixed(1)}px,${(+m.y).toFixed(1)}px,0)`;
       if (!on) el.lastChild.style.transform = `rotate(${(+m.angle || 0).toFixed(3)}rad)`;
@@ -1324,8 +1957,7 @@ export class HUD {
     L.fpsT = (L.fpsT || 0) + dt;
     if (L.fpsT < 0.25 && L.fpsTxt) return;
     L.fpsT = 0;
-    const R = G.rig_, extra = R && R.dynScale ? ` · ${(G.settings?.quality || '').slice(0, 3)} · ${Math.round(R.dynScale * 100)}%` : '';
-    const txt = `${Math.round(fps)} FPS${extra}`;
+    const txt = `${Math.round(fps)} FPS`;
     if (txt !== L.fpsTxt) { L.fpsTxt = txt; this.fpsEl.textContent = txt; this.fpsEl.classList.toggle('is-bad', fps < 45); }
   }
 
