@@ -27,13 +27,14 @@ import { bossSilhouette, bossEmblem, BOSS_GLYPH, BOSS_NAME, BOSS_EPITHET } from 
 import { WhatsNew } from './news.js';
 import { isTouchDevice } from '../core/touch.js';
 import { gameCenterAvailable, GC_MAX } from '../net/gamecenter.js';
+import { installApp, isAppLayout } from './app.js';
 
 const WEAPONS_NAME = (M, id) => M._weapons()[id]?.name || '';
-const SCREENS = ['loading', 'title', 'main', 'mode', 'loadout', 'setup', 'locker', 'settings', 'howto', 'credits', 'pause', 'results', 'online', 'lobby', 'versus'];
+const SCREENS = ['loading', 'title', 'main', 'mode', 'loadout', 'setup', 'locker', 'settings', 'howto', 'credits', 'pause', 'results', 'online', 'lobby', 'versus', 'rooms', 'ranking', 'privacy'];
 // Transitions that get the full-screen ink wipe (the rest use staggered pop-ins).
 const WIPES = new Set(['loading>title', 'title>main', 'results>main', 'pause>main', 'results>null', 'pause>title', 'online>lobby', 'lobby>online', 'lobby>main', 'results>lobby', 'pause>online']);
 // Pushes/pops between these get the light ink swipe (decorative — the swap itself is immediate).
-const LIGHT = new Set(['main', 'mode', 'loadout', 'setup', 'locker', 'settings', 'howto', 'credits', 'pause', 'online', 'lobby', 'versus']);
+const LIGHT = new Set(['main', 'mode', 'loadout', 'setup', 'locker', 'settings', 'howto', 'credits', 'pause', 'online', 'lobby', 'versus', 'rooms', 'ranking', 'privacy']);
 // ?netmock=1 → an offline stand-in for G.net (src/net/mock.js) so the online screens work without the relay
 const NETMOCK = typeof location !== 'undefined' && new URLSearchParams(location.search).get('netmock') === '1';
 // room codes (the session generates them from this set: no O/0, I/1)
@@ -892,6 +893,7 @@ export class Menus {
 
   // ================================================================ SCREEN: main
   _scr_main() {
+    if (isAppLayout()) return this._appHome();
     const prof = this._profile();
     const lo = this._loadout();
     const W = this._weapons()[lo.weapon];
@@ -2328,7 +2330,7 @@ export class Menus {
     const roll = h('div', { class: 'iw-cred__roll' },
       h('div', { class: 'iw-cred__logo', html: logoMarkup(GAME_TITLE, GAME_SUBTITLE, 'md') }),
       h('p', { class: 'iw-cred__lead' }, 'An original 4 v 4 ground-war shooter.'),
-      sec('Original game', 'Based on INKWAVE by Jayden Davis (MIT licence)', h('p', { class: 'dim' }, 'MIT License · github.com/jaydendavisnc/inkwave')),
+      sec('Open source', 'Includes code by Jayden Davis, used under the MIT License.', h('p', { class: 'dim' }, 'Copyright (c) 2026 Jayden Davis'), h('p', { class: 'dim' }, 'Copyright (c) 2026 Jayden Davis'), h('p', { class: 'dim' }, 'Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:'), h('p', { class: 'dim' }, 'The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.'), h('p', { class: 'dim' }, 'THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.')),
       sec('Made with', 'Procedural everything — kids, weapons, stage, water, music and sound are all generated in code.'),
       sec('Rendering', 'three.js', h('p', { class: 'dim' }, 'by the three.js authors & contributors')),
       sec('Typography', 'Titan One — Font Diner', 'Rubik — Hubert & Fischer', h('p', { class: 'dim' }, 'SIL Open Font License')),
@@ -4374,3 +4376,10 @@ export class Menus {
     };
   }
 }
+
+installApp(Menus, { h, GLYPHS, fmtInt });
+// turning the phone swaps the home layout
+if (typeof window !== 'undefined') addEventListener('resize', () => {
+  const m = G.menus;
+  if (m?.current === 'main' && !!m.el?.querySelector('.iw-main.wr-app') !== isAppLayout()) m.show('main', { force: true });
+});

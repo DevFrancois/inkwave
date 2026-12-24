@@ -16,7 +16,9 @@ public class GameCenterPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "authenticate", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "findMatch", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "send", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "disconnect", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "disconnect", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "submitScore", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "loadScores", returnType: CAPPluginReturnPromise)
     ]
 
     private var match: GKMatch?
@@ -65,6 +67,38 @@ public class GameCenterPlugin: CAPPlugin, CAPBridgedPlugin {
         // multiplayer can be switched off by Screen Time / parental controls
         let allowed = me.isAuthenticated && !me.isMultiplayerGamingRestricted
         call.resolve(["ok": allowed, "name": me.isAuthenticated ? me.displayName : ""])
+    }
+
+    // MARK: ranking (the leaderboards are created in App Store Connect with these ids)
+
+    @objc func submitScore(_ call: CAPPluginCall) {
+        guard let board = call.getString("board"), let score = call.getInt("score") else { call.reject("board and score are required"); return }
+        DispatchQueue.main.async {
+            guard GKLocalPlayer.local.isAuthenticated else { call.reject("Not signed in"); return }
+            GKLeaderboard.submitScore(score, context: 0, player: GKLocalPlayer.local, leaderboardIDs: [board]) { error in
+                if let error = error { call.reject(error.localizedDescription) } else { call.resolve() }
+            }
+        }
+    }
+
+    @objc func loadScores(_ call: CAPPluginCall) {
+        guard let board = call.getString("board") else { call.reject("board is required"); return }
+        let friends = call.getString("scope") == "friends"
+        DispatchQueue.main.async {
+            guard GKLocalPlayer.local.isAuthenticated else { call.reject("Not signed in"); return }
+            GKLeaderboard.loadLeaderboards(IDs: [board]) { boards, error in
+                guard let leaderboard = boards?.first else { call.reject(error?.localizedDescription ?? "No leaderboard"); return }
+                leaderboard.loadEntries(for: friends ? .friendsOnly : .global, timeScope: .allTime, range: NSRange(location: 1, length: 50)) { local, entries, _, error in
+                    if let error = error { call.reject(error.localizedDescription); return }
+                    let row: (GKLeaderboard.Entry) -> [String: Any] = { e in
+                        ["rank": e.rank, "name": e.player.displayName, "score": e.score, "me": e.player.gamePlayerID == GKLocalPlayer.local.gamePlayerID]
+                    }
+                    var result: [String: Any] = ["entries": (entries ?? []).map(row)]
+                    if let local = local { result["me"] = row(local) }
+                    call.resolve(result)
+                }
+            }
+        }
     }
 
     // MARK: matchmaking

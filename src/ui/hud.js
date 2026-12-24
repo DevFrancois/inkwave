@@ -732,7 +732,7 @@ export class HUD {
       h('span', { class: 'iw-kcard__w', html: weaponIcon(kindOf(victim.weaponId)) }),
       h('span', { class: 'iw-kcard__txt' },
         h('small', null, kind === 'assist' ? 'ASSIST' : 'SOAKED'),
-        h('b', null, victim.name || 'Squidkid')));
+        h('b', null, victim.name || 'Surfer')));
     colorVars(card, 'v', col);
     this.kcards.prepend(card);
     const cards = [...this.kcards.children].filter((c) => !c._out);
