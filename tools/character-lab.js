@@ -179,8 +179,9 @@ function makeCrowd() {
   for (const c of crowd) c.ch.dispose();
   crowd = [];
   if (!L.lineup) return;
+  const forced = (params.get('toons') || '').split(',').filter(Boolean).map(Number);   // ?toons=12,13,… lines up those doodle kids
   LINEUP.forEach((d, i) => {
-    const ch = new Character({ color: teamColor(d.side), weapon: d.weapon, style: d.style, name: d.name });
+    const ch = new Character({ color: teamColor(d.side), weapon: d.weapon, style: forced.length ? { ...d.style, toon: forced[i % forced.length], top: 0 } : d.style, name: d.name });
     ch.root.position.set((i - 3.5) * 0.95, 0, i < 4 ? 0 : 0);
     ch.root.rotation.y = 0;
     if (d.pose !== 'aim' && d.pose !== 'idle') ch.setDance(d.pose);

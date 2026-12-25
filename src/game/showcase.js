@@ -2958,6 +2958,12 @@ export class Showcase {
       if (kind === 'bust') { fy = this._pv.y - 0.3; span = 1.2; }
       else if (kind === 'face') { fy = this._pv.y - 0.1; span = 0.5; pitch = -0.02; }
       else { fy = this._pv.y - 0.08; span = 0.64; }
+      if (c.toonTop && c.kid) {   // beach snacks: keep the crown / cherry / stick in the bust tile and the eyes in the head tile
+        const top = c.kid.localToWorld(this._pv.set(0, c.toonTop, 0)).y, eyes = c.kid.localToWorld(this._pv.set(0, c.toonEyes, 0)).y;
+        if (kind === 'bust') { span = Math.max(span, (top - eyes) * 1.05 + 0.75); fy = top + 0.06 - span / 2; }
+        else if (kind === 'face') fy = eyes - 0.04;
+        else fy = eyes - 0.06;
+      }
     }
     const dist = span / 2 / Math.tan((fov * Math.PI) / 360);
     cam.fov = fov; cam.aspect = 1; cam.clearViewOffset();

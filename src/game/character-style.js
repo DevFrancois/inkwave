@@ -117,8 +117,16 @@ export const PRESETS = [
   { id: 'coral', name: 'Coral', blurb: 'Long coral braids.', style: { toon: 9, hair: 0, skin: 0, outfit: 0, eyes: 0, hat: 0, brows: 0 } },
   { id: 'leo', name: 'Leo', blurb: 'Headphones, white sweep.', style: { toon: 10, hair: 0, skin: 0, outfit: 0, eyes: 0, hat: 0, brows: 0 } },
   { id: 'ivy', name: 'Ivy', blurb: 'Long hair and a flower.', style: { toon: 11, hair: 0, skin: 0, outfit: 0, eyes: 0, hat: 0, brows: 0 } },
+  // beach snacks
+  ...[['sandia', 'Sandía', 'Fresh slice, seeds and all.'], ['pina', 'Piña', 'Spiky crown, sweet inside.'], ['coco', 'Coco', 'Straw in, umbrella up.'],
+    ['helado', 'Helado', 'Strawberry sauce and sprinkles.'], ['solecito', 'Solecito', 'Shades on, always sunny.'], ['nube', 'Nube', 'Soft, puffy, never dry.'],
+    ['paleta', 'Paleta', 'Three flavours, one bite missing.'], ['limon', 'Limón', 'A little sour, very fresh.']]
+    .map(([id, name, blurb], i) => ({ id, name, blurb, style: { toon: 28 + i, hair: 0, skin: 0, outfit: 0, eyes: 0, hat: 0, brows: 0 } })),
 ];
 
+export const TOON_COUNT = 36;   // keep in step with toonkid.js TOONS.length
+/** the kids that play: the 12 doodle kids + the 8 beach snacks (toonkid.js TOON_SETS.playa). The other sets stay drawable in the lab only. */
+export const ACTIVE_TOONS = [...Array(12).keys(), 28, 29, 30, 31, 32, 33, 34, 35];
 const wrap = (v, n) => ((Math.round(v) % n) + n) % n;
 /** Normalise a (possibly partial / out-of-range) style to valid indices; unspecified fields derive from the seed. */
 export function resolveStyle(st = {}, seed = 0) {
@@ -129,7 +137,7 @@ export function resolveStyle(st = {}, seed = 0) {
   const hat = wrap(st.hat ?? ((seed >> 2) % 3 === 0 ? 0 : 1 + ((seed >> 4) % 3)), HATS.length);   // surfers: sun hats / caps / beanies, some bare-headed
   const brows = wrap(st.brows ?? 0, BROWS.length);
   const hairCol = wrap(st.hairCol ?? (st.hair != null ? hair * 3 + skin * 5 : seed >> 5), HAIR_COLORS.length);
-  const toon = wrap(st.toon ?? (seed >> 7) % 12, 12);   // which of the 12 surfer kids (toonkid.js TOONS)
+  const toon = wrap(st.toon ?? ACTIVE_TOONS[(seed >> 7) % ACTIVE_TOONS.length], TOON_COUNT);   // which doodle kid (toonkid.js TOONS)
   // vestidor: older saved looks have none of these → 0 = the kid exactly as before
   const top = wrap(st.top ?? 0, TOPS.length), shoe = wrap(st.shoe ?? 0, SHOE_COLORS.length), gun = wrap(st.gun ?? 0, GUN_SKINS.length);
   return { ...st, toon, hairCol, hair, skin, outfit, eyes, hat, brows, top, shoe, gun };
@@ -139,7 +147,7 @@ export function resolveStyle(st = {}, seed = 0) {
 export function randomStyle(rng = Math.random) {
   const pick = (n) => Math.min(n - 1, (rng() * n) | 0);
   return {
-    toon: pick(12),
+    toon: ACTIVE_TOONS[pick(ACTIVE_TOONS.length)],
     hair: pick(HAIR_STYLES), skin: pick(SKIN_TONES.length), outfit: pick(OUTFITS.length), eyes: pick(IRIS.length),
     hairCol: pick(HAIR_COLORS.length), hat: rng() < 0.34 ? 1 + pick(HATS.length - 1) : 0, brows: pick(BROWS.length),
     // about half the rolls wear a top / own shoes; gun skins are rarer so the classic look stays the common one

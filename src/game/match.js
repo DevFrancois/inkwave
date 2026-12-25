@@ -4,7 +4,7 @@ import { G, emit, on, clamp } from '../core/ctx.js';
 import { MATCH, PLAYER, WEAPON_ORDER, SUB_ORDER, SPECIAL_ORDER, BOT_NAMES, TEAM_NAMES, ZONES } from '../config.js';
 import { ZoneControl } from './zones.js';
 import { TideRules, TIDE } from './tide.js';
-import { randomStyle } from './character-style.js';
+import { randomStyle, ACTIVE_TOONS as LOOK_ACTIVE_TOONS } from './character-style.js';
 import { Actor } from './actor.js';
 import { BotBrain } from './bots.js';
 import { PlayerController } from './player.js';
@@ -55,7 +55,7 @@ export class Match {
     const names = shuffle([...BOT_NAMES]);
     let ni = 0;
     // every bot gets a different surfer kid (yours left out), so nobody has a twin until the 12 run out
-    const kids = shuffle([...Array(12).keys()].filter((k) => k !== o.style?.toon));
+    const kids = shuffle(LOOK_ACTIVE_TOONS.filter((k) => k !== o.style?.toon));
     let ti = 0;
     const boss = this.mode === 'boss';
     // humans-only stage (config noBots) offline: a match is just you (the ?devstage walk), the attract backdrop nobody
