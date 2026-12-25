@@ -264,3 +264,41 @@
 .iw-res__splat { left: calc(var(--u) * -.4); top: calc(var(--u) * 3.6); width: calc(var(--u) * 7); }
 .iw-res__title { text-shadow: 0 2px 14px rgba(26, 13, 46, .7); }
 .iw-res__head.is-lose .iw-res__title { rotate: none; }
+
+/* ---- phones and tablets (checked on iPhone SE / 15 / Pro Max, iPad, iPad Pro, Android tablet) */
+/* touch screens have no focus cursor: the ring was measured mid-animation and sat off the button */
+.is-touchui .iw-cursor { display: none !important; }
+/* small phones (iPhone SE and the like): the top tab bar keeps every tab whole, names only on the open tab */
+@media (max-width: 780px) {
+  .wr-app .wr-me { width: 150px; }
+  .wr-app .wr-tabs { left: 168px; right: 72px; }
+  .wr-app .wr-tab:not(.is-on) .iw-btn__label { display: none; }
+  .wr-app .wr-tab { flex: 0 0 38px; padding: 0; justify-content: center; }
+  .wr-app .wr-tab.is-on { flex: 1 1 auto; padding: 0 10px; }
+  .wr-app .wr-top .wr-pill:first-child { width: 40px; padding: 0; justify-content: center; }
+  .wr-app .wr-top .wr-pill:first-child .iw-btn__label { display: none; }
+}
+/* tablets (touch, tall screens): the stage select grows with the screen instead of keeping the phone's pixel sizes */
+@media (min-height: 700px) {
+  .is-touchui .iw-ss__left { top: calc(var(--u) * 10.8); width: calc(var(--u) * 21); bottom: calc(var(--u) * 2); }
+  .is-touchui .iw-ss__hero { left: calc(var(--u) * 24.6 + var(--sal, 0px)); right: calc(var(--u) * 2.4 + var(--sar, 0px)); top: calc(var(--u) * 10.8); height: calc(100vh - var(--u) * 21); }
+  .is-touchui .iw-ss__foot { left: calc(var(--u) * 24.6 + var(--sal, 0px)); right: calc(var(--u) * 2.4 + var(--sar, 0px)); bottom: calc(var(--u) * 2 + var(--sab, 0px)); }
+  .is-touchui .iw-ss__foot .iw-wchip { height: calc(var(--u) * 6); }
+  .is-touchui .iw-ss__foot .iw-btn--start { height: calc(var(--u) * 6.4); width: calc(var(--u) * 22); font-size: calc(var(--u) * 2.6); }
+}
+/* phones held upright: stage names readable (the size unit gets tiny here), no drop floating far from PAUSED */
+@media (orientation: portrait) and (max-width: 600px) {
+  .is-touchui .iw-ss__list .iw-ticket__num { left: 10px; width: 26px; height: 26px; font-size: 13px; }
+  .is-touchui .iw-ss__list .iw-ticket__name { left: 46px; right: 40px; font-size: 17px; }
+  .is-touchui .iw-ticket__time { right: 8px; top: 50%; translate: 0 -50%; width: 26px; height: 26px; }
+  .is-touchui .iw-pause__blob { display: none; }
+  .is-touchui .iw-pause__title { padding-left: 0; }
+}
+/* tablets held upright: the "turn your device" hint is the same small pill as on phones, not a bar over the header */
+@media (orientation: portrait) and (min-width: 601px) {
+  .iw-touch-rotate.is-armed { left: 50%; right: auto; top: calc(var(--u) * 10 + env(safe-area-inset-top)); translate: -50% 0; width: max-content; max-width: 92vw;
+    padding: 10px 18px; border-radius: 999px; background: rgba(26, 13, 46, .92); animation: iw-rot-out .5s 4s forwards; }
+  .iw-touch-rotate b { display: none; }
+  .iw-touch-rotate span { font: 700 16px/1.2 'Baloo 2', sans-serif; color: #fff; white-space: nowrap; }
+  .iw-touch-rotate i { font-size: 20px; }
+}
