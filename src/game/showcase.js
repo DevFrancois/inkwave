@@ -1020,34 +1020,46 @@ export class Showcase {
   _setColor(color) {
     this.color.copy(color);
     this.inkMat.color.copy(color);
+    if (this._sunM) this._sunM.rim.color.copy(color).lerp(this._c.setRGB(1, 0.62, 0.35), 0.35);
     this.inkMat.sheenColor.copy(color).lerp(this._c.setRGB(1, 1, 1), 0.55);
     this.confetti.setColor(color);
     this._tintLights();
   }
 
-  _buildLoadoutStage() {
+  _buildLoadoutStage() { return this._buildSunsetStage(); }
+
+  // the pedestal: a glossy plum drum with a warm light ring round its top (no ink coat)
+  _sunsetMats() {
+    if (!this._sunM) this._sunM = {
+      body: new THREE.MeshStandardMaterial({ color: '#2a1840', roughness: 0.25, metalness: 0.2 }),
+      top: new THREE.MeshStandardMaterial({ color: '#3a2458', roughness: 0.2, metalness: 0.3 }),
+      rim: new THREE.MeshBasicMaterial({ color: '#ff8a4d' }),
+    };
+    return this._sunM;
+  }
+  _sunsetDrum(R, shape) {
+    const M = this._sunsetMats();
+    const body = new THREE.Mesh(drumGeometry(R, shape, 144), M.body);
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.96, R * 0.96, 0.02, 64), M.top);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(R * 0.99, 0.022, 10, 96), M.rim);
+    rim.rotation.x = Math.PI / 2;
+    for (const m of [body, top]) m.receiveShadow = true;
+    return [body, top, rim];
+  }
+  _buildSunsetStage() {
     const group = new THREE.Group();
-    const body = new THREE.Mesh(drumGeometry(PED.R, PED, 144), this.bodyMat);
-    body.receiveShadow = true;
-    const drips = makeDrips(11, 14, { w0: 0.036, w1: 0.07, L0: 0.05, L1: 0.3, longChance: 0.3 });
-    const ink = new THREE.Mesh(inkCoatGeometry(PED.R, PED.bevel, drips, { T0: PED.ink, du: 0.02, duF: 0.0034, NB: 26, seed: 5, depth: 0.42 }), this.inkMat);
-    ink.receiveShadow = true;
-    group.add(body, ink);
+    const parts = this._sunsetDrum(PED.R, PED);
+    group.add(...parts);
     group.visible = false;
     this.scene.add(group);
-    return { group, parts: [body, ink] };
+    return { group, parts };
   }
 
   _buildResultsStage() {
     const group = new THREE.Group();
     const drums = SLOTS.map((S, i) => {
       const g = new THREE.Group();
-      const body = new THREE.Mesh(drumGeometry(S.R, DRUM, 112), this.bodyMat);
-      body.receiveShadow = true;
-      const drips = makeDrips(31 + i * 7, 8, { front: 1.35, w0: 0.034, w1: 0.064, L0: 0.05, L1: 0.26, longChance: 0.35 });
-      const ink = new THREE.Mesh(inkCoatGeometry(S.R, DRUM.bevel, drips, { T0: DRUM.ink, du: 0.024, duF: 0.0042, NB: 22, seed: 9 + i, depth: 0.36 }), this.inkMat);
-      ink.receiveShadow = true;
-      g.add(body, ink);
+      g.add(...this._sunsetDrum(S.R, DRUM));
       g.position.set(S.x, S.top, S.z);
       group.add(g);
       return g;

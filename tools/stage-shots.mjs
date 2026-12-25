@@ -56,6 +56,9 @@ const SHOTS = {
   halyard: { pos: [-41, 16, -43], look: [-0.55, 6.92, 0.38], fov: 58, t: 40, palette: 'tangerine-cobalt' },
   // Cargo Terminal — over the gate-side shoulder of the Alpha base looking up the turned berth: K7's portal over the
   // Landing, the stacks either side of the truck lane, CORAL MAXIMA's bow (the layout's own `art` camera, in world space)
+  // Lockgate Canals — from over the west yard looking east along the canal: the brick bridge mid-frame, the locks and
+  // the canal-side houses behind (the old default framing sat behind the mill).
+  lockgate: { pos: [-24, 14, -12], look: [8, 0, 4], fov: 64, t: 40, palette: 'tangerine-cobalt' },
   cargo: { pos: [11.3, 26, -64.07], look: [-0.98, 4, 5.57], fov: 60, t: 40, palette: 'tangerine-cobalt' },
 };
 // A stage missing from the table gets a generic 3/4 aerial from its layout bounds (computed in the page).
@@ -63,7 +66,7 @@ const FALLBACK = { pos: null, look: null, fov: 60, t: 40, palette: 'tangerine-co
 
 // ------------------------------------------------------------------------------------------------ options
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const SCRATCH = '/private/tmp/menus/stages';
+const SCRATCH = process.env.SCRATCH || '/private/tmp/menus/stages';
 const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 && args[i + 1] !== undefined && !args[i + 1].startsWith('--') ? args[i + 1] : d; };
 const flag = (k) => args.includes('--' + k);
@@ -195,7 +198,7 @@ const READY = "window.__inkwave && __inkwave.menus && __inkwave.menus.current ==
 // Boot one stage × time; a boot that fails (the shared dev server may be mid-edit) is retried after a minute.
 async function boot(id, time) {
   // (devstage: online-only stages — Cargo Terminal — only boot offline with the dev override)
-  const url = `${BASE}/?map=${encodeURIComponent(id)}&time=${time}&skipTitle&devstage`;
+  const url = `${BASE}/?map=${encodeURIComponent(id)}&time=${time}&skipTitle&devstage${opt('qs', '') ? '&' + opt('qs', '') : ''}`;
   for (let attempt = 1; attempt <= 3; attempt++) {
     const page = await browser.newPage();
     const logs = [];

@@ -17,6 +17,7 @@
 // contours of the stage props for piles / fenders / boats), waterline strips on the faces (reflected-sun caustics +
 // hull wet band), a planar reflection of the stage (Environment._renderReflection, quality-scaled) and a baked
 // far-reflection cube for the distant land. The other stages keep the original open-sea shader untouched.
+import { BEACH } from './beach.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PLAYER } from '../config.js';
@@ -2509,6 +2510,7 @@ export class Environment {
     const lhBase = rock.heightAt(lhx, lhz);
     this._buildLighthouse(staticParts, lhx, lhBase - 0.3, lhz);
 
+    if (!BEACH) {
     // --- port quay + cranes + containers (south-east) ---
     const [qx, qz] = polar(-52, 335);
     const qYaw = Math.atan2(-qx, -qz); // local +z faces the arena
@@ -2533,8 +2535,9 @@ export class Environment {
     // quay lamps
     for (let lx = -100; lx <= 100; lx += 25) { const [x, z] = toQ(lx, 38); staticParts.push(xf(cyl(0.25, 0.3, 9, 5, '#9aa4ad'), x, quayTop + 4.5, z)); staticParts.push(xf(sph(0.9, 6, 4, '#ffd9a0', 1), x, quayTop + 9.3, z)); }
 
+    }
     // --- bridge (north) between the two headlands ---
-    this._buildBridge(staticParts, polar(97, 960), polar(150, 890));
+    if (!BEACH) this._buildBridge(staticParts, polar(97, 960), polar(150, 890));
 
     // --- ferris wheel on the city waterfront ---
     let fwd = 470;
@@ -2542,6 +2545,7 @@ export class Environment {
     const [fwx, fwz] = polar(4, fwd + 30);
     this._buildFerris(staticParts, fwx, city.heightAt(fwx, fwz) - 0.3, fwz);
 
+    if (!BEACH) {
     // --- waterfront promenade lights along the city shore ---
     for (let a = -14; a <= 58; a += 1.3) {
       let d = 480;
@@ -2552,6 +2556,7 @@ export class Environment {
       staticParts.push(xf(sph(1.1, 6, 4, '#ffcf8f', 1), x, city.heightAt(x, z) + 7.4, z));
     }
 
+    }
     const terrainMat = patchScenery(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 }), U, { terrain: true, shore: true });
     this.terrain = new THREE.Mesh(mergeGeometries(terrainParts), terrainMat);
     this.terrain.name = 'Terrain';
@@ -2564,6 +2569,7 @@ export class Environment {
 
     // --- city buildings (instanced boxes + round towers, window shader) ---
     this._buildCity(city, rnd);
+    if (BEACH && this.city) this.city.visible = false;
 
     // --- trees on islands (instanced) ---
     const treeParts = [
@@ -2925,6 +2931,7 @@ export class Environment {
     this.ferris.rotation.set(0, this._ferrisPose.yaw, 0, 'YXZ');
     this.ferris.frustumCulled = false;
     this.root.add(this.ferris);
+    if (BEACH) this.ferris.visible = false;
 
     // sailboats (instanced)
     const sp = [hullGeo({ L: 7, B: 2.3, D: 0.7, F: 0.8, sheer: 0.3, hull: '#fbfaf6', stripe: '#6fa6cf', bottom: '#d0675c', deck: '#d8c7a4' })];

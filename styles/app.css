@@ -6,11 +6,11 @@
 .wr-app .wr-tab { flex: 1; min-height: 0; width: 72px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 2px; border: 2px solid transparent; border-radius: 12px; background: rgba(13, 24, 48, .86); color: #fff; }
 .wr-app .wr-tab .iw-btn__icon { width: 24px; height: 24px; flex: none; margin: 0; }
 .wr-app .wr-tab .iw-btn__icon svg { width: 100%; height: 100%; }
-.wr-app .wr-tab .iw-btn__label { font: 400 10px / 1 'Titan One', sans-serif; letter-spacing: .02em; color: inherit; }
+.wr-app .wr-tab .iw-btn__label { font: 400 10px / 1 'WR Display', sans-serif; letter-spacing: .02em; color: inherit; }
 .wr-app .wr-tab.is-on { background: #ffcc22; color: #201400; border-color: #fff; }
 .wr-me { position: absolute; left: max(10px, env(safe-area-inset-left)); top: 8px; width: 200px; display: flex; align-items: center; gap: 9px; padding: 6px 10px; border-radius: 14px; background: rgba(13, 24, 48, .86); }
-.wr-me em { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: #2fd9b4; border: 2px solid #fff; font: 400 15px 'Titan One', sans-serif; font-style: normal; }
-.wr-me div { flex: 1; min-width: 0; } .wr-me b { display: block; font: 400 14px 'Titan One', sans-serif; white-space: nowrap; overflow: hidden; }
+.wr-me em { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: #2fd9b4; border: 2px solid #fff; font: 400 15px 'WR Display', sans-serif; font-style: normal; }
+.wr-me div { flex: 1; min-width: 0; } .wr-me b { display: block; font: 400 14px 'WR Display', sans-serif; white-space: nowrap; overflow: hidden; }
 .wr-me span { display: block; height: 7px; margin-top: 3px; border-radius: 4px; background: #25314f; overflow: hidden; } .wr-me span i { display: block; height: 100%; background: #2fd9b4; }
 .wr-top { position: absolute; right: max(10px, env(safe-area-inset-right)); top: 8px; display: flex; gap: 8px; }
 .wr-app .wr-pill { min-height: 36px; height: 36px; width: auto; min-width: 0; display: inline-flex; align-items: center; gap: 6px; padding: 0 14px; border: 2px solid transparent; border-radius: 999px; background: rgba(13, 24, 48, .86); color: #fff; }
@@ -20,17 +20,17 @@
 .wr-logo { position: absolute; left: 96px; top: 58px; width: 170px; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .45)); pointer-events: none; }
 .wr-go { position: absolute; right: max(12px, env(safe-area-inset-right)); bottom: 10px; width: 210px; display: flex; flex-direction: column; gap: 8px; }
 .wr-mode { display: block; width: 100%; text-align: left; padding: 7px 12px; border: 0; border-radius: 12px; background: rgba(13, 24, 48, .88); color: #fff; }
-.wr-mode small { display: block; font: 800 9px 'Rubik', sans-serif; letter-spacing: .1em; color: #9fb3da; } .wr-mode b { display: block; margin-top: 2px; font: 400 14px 'Titan One', sans-serif; }
+.wr-mode small { display: block; font: 800 9px 'Rubik', sans-serif; letter-spacing: .1em; color: #9fb3da; } .wr-mode b { display: block; margin-top: 2px; font: 400 14px 'WR Display', sans-serif; }
 .wr-app .wr-play { width: 100%; height: 74px; display: flex; align-items: center; justify-content: center; border: 3px solid #fff; border-radius: 16px; background: #ffcc22; box-shadow: 0 5px 0 rgba(0, 0, 0, .35); color: #201400; }
-.wr-app .wr-play .iw-btn__text { align-items: center; } .wr-app .wr-play .iw-btn__label { font: 400 32px 'Titan One', sans-serif; color: #201400; }
+.wr-app .wr-play .iw-btn__text { align-items: center; } .wr-app .wr-play .iw-btn__label { font: 400 32px 'WR Display', sans-serif; color: #201400; }
 .wr-app .wr-play--wide { height: 56px; margin-top: auto; flex: none; } .wr-app .wr-play--wide .iw-btn__label { font-size: 19px; }
 .wr-sub { background: rgba(7, 16, 34, .74); pointer-events: auto; }
 .wr-card { position: absolute; left: 96px; right: max(12px, env(safe-area-inset-right)); top: 56px; bottom: 8px; display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border-radius: 16px; background: rgba(13, 24, 48, .92); }
-.wr-card h2 { margin: 0; font: 400 21px 'Titan One', sans-serif; font-weight: 400; } .wr-card p { margin: 0; font: 500 14px / 1.45 'Rubik', sans-serif; color: #c5d3f0; }
+.wr-card h2 { margin: 0; font: 400 21px 'WR Display', sans-serif; font-weight: 400; } .wr-card p { margin: 0; font: 500 14px / 1.45 'Rubik', sans-serif; color: #c5d3f0; }
 .wr-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; } .wr-chips { display: flex; gap: 6px; }
 .wr-list { flex: 1; min-height: 0; overflow-y: auto; touch-action: pan-y; display: flex; flex-direction: column; gap: 5px; }
 .wr-row { display: flex; align-items: center; gap: 10px; padding: 7px 12px; border-radius: 10px; background: rgba(255, 255, 255, .07); }
-.wr-row em { width: 28px; font: 400 15px 'Titan One', sans-serif; font-style: normal; } .wr-row b { flex: 1; font: 700 14px 'Rubik', sans-serif; } .wr-row span { font: 400 14px 'Titan One', sans-serif; color: #2fd9b4; }
+.wr-row em { width: 28px; font: 400 15px 'WR Display', sans-serif; font-style: normal; } .wr-row b { flex: 1; font: 700 14px 'Rubik', sans-serif; } .wr-row span { font: 400 14px 'WR Display', sans-serif; color: #2fd9b4; }
 .wr-row.is-me { background: #2a86ff; } .wr-row.is-me span { color: #fff; }
 .wr-privacy .wr-card { left: max(12px, env(safe-area-inset-left)); overflow-y: auto; touch-action: pan-y; }
 @media (orientation: portrait) {

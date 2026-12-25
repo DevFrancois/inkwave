@@ -2,6 +2,7 @@
 // Everything is a markup string (cheap to clone via innerHTML) using currentColor / CSS classes for team ink:
 //   .iw-fa = accent/team A ink, .iw-fb = accent/team B ink (see ui.css).
 import { esc, splatShape, blobPath } from './ui-util.js';
+import { LOGO, dropLogoSVG } from './logo-drop.js';
 
 const K = '#15121c';        // outline ink
 const DK = '#2b2735';       // dark plastic
@@ -578,6 +579,7 @@ export function richText(str) {
 // ------------------------------------------------------------------ logo
 /** The game's logo art. size: 'xl' | 'md' | 'sm' */
 export function logoMarkup(title = 'WATER RUMBLE', subtitle = '', size = 'xl') {
+  if (LOGO) return `<div class="iw-logo iw-logo--${size}"><div class="iw-logo__img">${dropLogoSVG(LOGO, title)}</div></div>`;
   return `<div class="iw-logo iw-logo--${size}"><img class="iw-logo__img" src="assets/brand/logo.webp" alt="${esc(title)}" draggable="false"></div>`;
 }
 

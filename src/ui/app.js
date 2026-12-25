@@ -1,6 +1,7 @@
 // Phone-app screens (held sideways): home with tabs, rooms, ranking and privacy. Mixed into Menus by menus.js.
 import { G } from '../core/ctx.js';
 import { gcBridge, gameCenterAvailable } from '../net/gamecenter.js';
+import { LOGO, dropLogoSVG } from './logo-drop.js';
 
 const ES = typeof navigator !== 'undefined' && /^es/i.test(navigator.language || '');
 const T = (en, es) => (ES ? es : en);
@@ -60,7 +61,7 @@ export function installApp(Menus, { h, GLYPHS, fmtInt }) {
         this._btn({ id: 'settings', label: T('Settings', 'Ajustes'), icon: GLYPHS.gear, cls: 'wr-pill', accept: () => this._go('settings') }),
         this._btn({ id: 'privacy', label: T('Privacy', 'Privacidad'), cls: 'wr-pill', accept: () => this._go('privacy') }),
         this._btn({ id: 'credits', label: T('Credits', 'Créditos'), cls: 'wr-pill', accept: () => this._go('credits') }));
-      const logo = h('img', { class: 'wr-logo', src: 'assets/brand/logo.webp', alt: 'Water Rumble' });
+      const logo = LOGO ? h('div', { class: 'wr-logo', html: dropLogoSVG(LOGO) }) : h('img', { class: 'wr-logo', src: 'assets/brand/logo.webp', alt: 'Water Rumble' });
       const el = h('div', { class: 'iw-screen iw-main wr-app' }, this._appShell('home', chip, top, logo, h('div', { class: 'wr-go' }, mode, play)));
       // your surfer stands on the stage behind the menu
       const sc = G.game?.showcase;

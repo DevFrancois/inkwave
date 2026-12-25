@@ -416,11 +416,14 @@ class Game {
     if (this.PropKit) {
       try {
         this.props = new this.PropKit(scene, { castShadow: true, quality: this.settings.quality });
+        const stand = [];
         for (const it of dressingFor(layoutId)) {
           if (!inMode(it, mode)) continue;
           const r = this.props.add(it.type, it);
-          if (r && r.colliders) colliders.push(...r.colliders);
+          if (r && r.colliders) { colliders.push(...r.colliders); if (it.ghost && it.stand !== false) stand.push(...r.colliders); }
         }
+        // beach remodel: every prop whose look was swapped keeps its colliders, drawn here as beach pieces
+        if (stand.length) this.props.add('beach_stand', { pos: [0, 0, 0], boxes: stand, noCol: true });
         this.props.build();
       } catch (e) { console.error('[inkwave] props failed', e); this.props = null; }
     }

@@ -17,6 +17,7 @@ import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { registerMarinaVessels } from './props-marina-vessels.js';
 import { registerMarinaDock } from './props-marina-dock.js';
 import { STAGES } from './stages/index.js';
+import { registerBeach } from './beachProps.js';
 
 const PI = Math.PI, TAU = PI * 2, HP = PI / 2;
 
@@ -3084,6 +3085,8 @@ for (const [id, st] of Object.entries(STAGES)) {
   try { st.register(D, PACK_HELPERS); } catch (e) { console.error(`[inkwave] stage prop pack ${id} failed`, e); for (const k of Object.keys(D)) if (!before.has(k)) delete D[k]; }
 }
 
+try { registerBeach(D, PACK_HELPERS); } catch (e) { console.error('[inkwave] beach pack failed', e); }
+
 export class PropKit {
   constructor(scene, opts = {}) {
     this.scene = scene;
@@ -3151,9 +3154,17 @@ export class PropKit {
     const B = this._B;
     B.begin(pos, rotY, scale, seed, def.mount !== 'wall' || type === 'pipes' || type === 'ladder' || type === 'container_door');
     B.tris = 0;
+    // ghost: collision only (the beach remodel swaps a prop's look but keeps its exact colliders); noCol: look only
+    const snap = o.ghost ? { b: new Map([...this._buckets].map(([k, a]) => [k, a.length])), s: this._spin.length, l: this._blink.length, f: this._flags.length, n: this._banners.length } : null;
     def.build(B, o);
+    if (snap) {
+      for (const [k, a] of this._buckets) a.length = snap.b.get(k) ?? 0;
+      this._spin.length = snap.s; this._blink.length = snap.l; this._flags.length = snap.f; this._banners.length = snap.n;
+      B.tris = 0;
+    }
     this.lastTris = B.tris;
     this.count++;
+    if (o.noCol) return { colliders: [] };
     return { colliders: this._xfCols(B.cols, pos, rotY, scale, !!o.oboxCols) };
   }
 

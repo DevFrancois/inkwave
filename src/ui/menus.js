@@ -28,6 +28,7 @@ import { WhatsNew } from './news.js';
 import { isTouchDevice } from '../core/touch.js';
 import { gameCenterAvailable, GC_MAX } from '../net/gamecenter.js';
 import { installApp, isAppLayout } from './app.js';
+import { installLoading } from './loading.js';
 
 const WEAPONS_NAME = (M, id) => M._weapons()[id]?.name || '';
 const SCREENS = ['loading', 'title', 'main', 'mode', 'loadout', 'setup', 'locker', 'settings', 'howto', 'credits', 'pause', 'results', 'online', 'lobby', 'versus', 'rooms', 'ranking', 'privacy'];
@@ -95,7 +96,7 @@ const modeOf = (m) => (m === 'zones' || m === 'boss' || m === 'tide' ? m : 'turf
 // the battle modes (Turf War / Zone Control) — the rules cards, the in-match strip and the results use these two
 const BATTLE_MODES = [MODE_INFO.turf, MODE_INFO.zones];
 const ZK = '#15121c';
-const zNum = (x, y, n, size = 16) => `<text x="${x}" y="${y}" text-anchor="middle" font-family="'Titan One', sans-serif" font-size="${size}" fill="#fff" stroke="${ZK}" stroke-width="3.2" paint-order="stroke" stroke-linejoin="round">${n}</text>`;
+const zNum = (x, y, n, size = 16) => `<text x="${x}" y="${y}" text-anchor="middle" font-family="'WR Display', sans-serif" font-size="${size}" fill="#fff" stroke="${ZK}" stroke-width="3.2" paint-order="stroke" stroke-linejoin="round">${n}</text>`;
 const zPill = (x, y, w, hgt, cls, n, size) => `<g transform="translate(${x} ${y})"><rect width="${w}" height="${hgt}" rx="${hgt / 2.6}" fill="${ZK}"/><rect x="2.5" y="2.5" width="${w - 5}" height="${hgt - 5}" rx="${hgt / 3.2}" class="${cls}"/>${zNum(w / 2, hgt * 0.72, n, size)}</g>`;
 const ZONE_FLOOR = `<path d="M10 60 L60 34 L110 60 L60 78 Z" fill="#f4ecdc" stroke="${ZK}" stroke-width="2.5" stroke-linejoin="round"/>`;
 const ZONE_EDGE = `<path d="M30 58 L60 43 L90 58 L60 71 Z" fill="none" stroke="#fff" stroke-width="2.4" stroke-dasharray="5 3" stroke-linejoin="round"/>`;
@@ -110,7 +111,7 @@ const ZONE_RULE_ART = {
     ${zPill(8, 10, 48, 30, 'iw-fa', '37', 17)}${zPill(64, 10, 48, 30, 'iw-fb', '100', 15)}
     <path d="M32 44 L32 60 M25 53 L32 61 L39 53" stroke="${ZK}" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
     <path d="M32 44 L32 60 M25 53 L32 61 L39 53" stroke="#fff" stroke-width="3.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-    <g transform="translate(46 56)"><rect width="46" height="20" rx="10" fill="#ffd54a" stroke="${ZK}" stroke-width="2.5"/><text x="23" y="14.5" text-anchor="middle" font-family="'Titan One', sans-serif" font-size="11" fill="${ZK}">0 = WIN</text></g>
+    <g transform="translate(46 56)"><rect width="46" height="20" rx="10" fill="#ffd54a" stroke="${ZK}" stroke-width="2.5"/><text x="23" y="14.5" text-anchor="middle" font-family="'WR Display', sans-serif" font-size="11" fill="${ZK}">0 = WIN</text></g>
   </svg>`,
   rotate: `<svg viewBox="0 0 120 80" aria-hidden="true">
     <rect x="18" y="6" width="84" height="68" rx="10" fill="#f4ecdc" stroke="${ZK}" stroke-width="2.5"/>
@@ -553,10 +554,10 @@ export class Menus {
   }
 
   /** mode: 'full' (organic ink pour; mid ≈ 380 ms, clear ≈ 1000 ms) · 'light' (quick swipe) · reduced motion → 'fade'. */
+  // screen changes: a short plum fade (no ink splash); the light swipe between menu pages is left out
   _runWipe(mid, mode, dir = 1) {
-    const [a, b] = this._accent();
-    const m = mode || (prefersReducedMotion() ? 'fade' : 'full');
-    this.wipe.run({ a, b, mode: m, dir, onMid: mid || null });
+    if (mode === 'light') return;
+    this.wipe.run({ a: '#1a0d2e', b: '#2a1840', mode: 'fade', dir, onMid: mid || null });
   }
 
   _go(name, opts = {}) { this.show(name, { ...opts, push: true }); }
@@ -839,41 +840,7 @@ export class Menus {
   _panel(cls, ...kids) { return h('div', { class: `iw-panel ${cls || ''}` }, ...kids); }
 
   // ================================================================ SCREEN: loading
-  _scr_loading() {
-    const fill = h('div', { class: 'iw-progress__fill' }, h('i', { class: 'iw-progress__wave' }), h('i', { class: 'iw-progress__edge' }));
-    const pctEl = h('span', { class: 'iw-progress__pct' }, '0%');
-    const label = h('div', { class: 'iw-loading__label' }, this._loading.label);
-    const tipText = h('div', { class: 'iw-tip__text' });
-    const tip = h('div', { class: 'iw-tip iw-in iw-in--up' }, h('span', { class: 'iw-tip__tag' }, 'TIP'), tipText);
-    const wave = (cls, d) => h('div', { class: `iw-wv ${cls}`, html: `<svg viewBox="0 0 1200 160" preserveAspectRatio="none"><path d="${d}"/></svg>` });
-    const bubbles = Array.from({ length: 16 }, (_, i) => h('i', { class: 'iw-bub', style: `left:${(i * 37 + 7) % 100}%;--s:${(0.5 + ((i * 53) % 10) / 9).toFixed(2)}em;--t:${(7 + (i * 5) % 7)}s;--dl:${-((i * 3) % 11)}s` }));
-    const blobs = h('div', { class: 'iw-loading__bg' }, h('i', { class: 'iw-sun' }), h('i', { class: 'iw-rays' }), ...bubbles,
-      wave('iw-wv--3', 'M0 70 C150 20 300 120 450 70 S750 20 900 70 S1100 110 1200 60 V160 H0Z'),
-      wave('iw-wv--2', 'M0 80 C150 130 300 30 450 80 S750 130 900 80 S1100 40 1200 90 V160 H0Z'),
-      wave('iw-wv--1', 'M0 90 C200 40 350 140 600 90 S1000 40 1200 100 V160 H0Z'));
-    const el = h('div', { class: 'iw-screen iw-loading' }, blobs,
-      h('div', { class: 'iw-loading__center' },
-        h('div', { class: 'iw-in iw-in--pop', html: logoMarkup(GAME_TITLE, GAME_SUBTITLE, 'md') }),
-        h('div', { class: 'iw-progress iw-in iw-in--up' }, h('div', { class: 'iw-progress__track' }, fill), pctEl),
-        h('div', { class: 'iw-in iw-in--up' }, label)),
-      tip,
-      h('div', { class: 'iw-corner iw-corner--br iw-in' }, `v${this._version()}`));
-    let tipIdx = Math.floor(Math.random() * TIPS.length), tipT = 0, lastPct = -1;
-    const setTip = () => { tipText.innerHTML = richText(TIPS[tipIdx % TIPS.length]); restartAnim(tipText, 'is-in'); };
-    setTip();
-    return {
-      el, noCursor: true,
-      setLabel: (t) => { if (label.textContent !== t) { label.textContent = t; restartAnim(label, 'is-in'); } },
-      tick: (dt) => {
-        const p = this._loading.shown;
-        fill.style.transform = `translateX(${(-100 + p * 100).toFixed(2)}%)`;
-        const pr = Math.round(p * 100);
-        if (pr !== lastPct) { pctEl.textContent = pr + '%'; lastPct = pr; }
-        tipT += dt;
-        if (tipT > 4.8) { tipT = 0; tipIdx++; setTip(); }
-      },
-    };
-  }
+  // (SCREEN: loading lives in loading.js)
 
   // ================================================================ SCREEN: title
   _scr_title() {
@@ -2343,7 +2310,7 @@ export class Menus {
       sec('Open source', 'Includes code by Jayden Davis, used under the MIT License.', h('p', { class: 'dim' }, 'Copyright (c) 2026 Jayden Davis'), h('p', { class: 'dim' }, 'Copyright (c) 2026 Jayden Davis'), h('p', { class: 'dim' }, 'Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:'), h('p', { class: 'dim' }, 'The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.'), h('p', { class: 'dim' }, 'THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.')),
       sec('Made with', 'Procedural everything — kids, weapons, stage, water, music and sound are all generated in code.'),
       sec('Rendering', 'three.js', h('p', { class: 'dim' }, 'by the three.js authors & contributors')),
-      sec('Typography', 'Titan One — Font Diner', 'Rubik — Hubert & Fischer', h('p', { class: 'dim' }, 'SIL Open Font License')),
+      sec('Typography', 'Baloo 2 — Ek Type', 'Titan One — Font Diner', 'Rubik — Hubert & Fischer', h('p', { class: 'dim' }, 'SIL Open Font License')),
       sec('Starring the kids', cast),
       sec('Special thanks', 'Everyone who ever made a splash', 'Every bot that got soaked in testing', 'And you, for playing'),
       h('div', { class: 'iw-cred__end' }, h('div', { class: 'iw-cred__endsplat', html: splatSVG({ seed: 77, cls: 'iw-fa' }) }), h('span', { class: 'iw-display' }, 'STAY FRESH!')));
@@ -4388,6 +4355,7 @@ export class Menus {
 }
 
 installApp(Menus, { h, GLYPHS, fmtInt });
+installLoading(Menus, { h, logoMarkup, richText, TIPS });
 // turning the phone swaps the home layout
 if (typeof window !== 'undefined') addEventListener('resize', () => {
   const m = G.menus;
