@@ -574,7 +574,8 @@ export class Character {
     };
 
     this._buildRig();
-    this.toon = buildToon(this, this.style.toon);
+    this.toon = buildToon(this, this.style.toon, this.style);
+    this._gunSkin = STYLE.GUN_SKINS?.[this.style.gun | 0] || null;   // vestidor water-gun skin (null = classic)
     this._buildTank();
     this._buildBomb();
     this._buildSquid();
@@ -848,7 +849,7 @@ export class Character {
       offL.position.copy(d.inHand.pos).sub(FIST_OFFSET); offL.position.x = -offL.position.x;
       offL.quaternion.set(d.inHand.quat.x, -d.inHand.quat.y, -d.inHand.quat.z, d.inHand.quat.w);
       const mir = new THREE.Group(); mir.scale.set(-1, 1, 1);
-      const bodyL = new THREE.Mesh(d.body, getPlasticMaterial()); bodyL.castShadow = true;
+      const bodyL = new THREE.Mesh(d.body, getPlasticMaterial(this._gunSkin)); bodyL.castShadow = true;
       const inkL = new THREE.Mesh(d.ink, getInkMaterial(this.color)); inkL.castShadow = true;
       mir.add(bodyL, inkL); offL.add(mir); pivotL.add(offL);
       w.pivotL = pivotL; w.inkL = inkL;
@@ -866,16 +867,16 @@ export class Character {
     pivot.add(off);
     // two LODs: near = static shell + animated parts (trigger, bolts, pump, gauge, lamps…); far = the complete weapon
     // merged at rest (2 draws, like before) — toggled by camera distance in _animWeapon
-    const body = new THREE.Mesh(d.bodyStatic || d.body, getPlasticMaterial()); body.castShadow = true;
+    const body = new THREE.Mesh(d.bodyStatic || d.body, getPlasticMaterial(this._gunSkin)); body.castShadow = true;
     const ink = new THREE.Mesh(d.inkStatic || d.ink, getInkMaterial(this.color)); ink.castShadow = true;
-    const bodyFar = new THREE.Mesh(d.body, getPlasticMaterial()); bodyFar.castShadow = true; bodyFar.visible = false;
+    const bodyFar = new THREE.Mesh(d.body, getPlasticMaterial(this._gunSkin)); bodyFar.castShadow = true; bodyFar.visible = false;
     const inkFar = new THREE.Mesh(d.ink, getInkMaterial(this.color)); inkFar.castShadow = true; inkFar.visible = false;
     off.add(body, ink, bodyFar, inkFar);
     const parts = {}, partList = [], lamps = [];
     for (const k in d.parts || {}) {
       const pd = d.parts[k];
       const g = new THREE.Group(); g.position.copy(pd.pivot);
-      const mat = pd.mat === 'ink' ? getInkMaterial(this.color) : pd.mat === 'lamp' ? makeLampMaterial(pd.lamp) : getPlasticMaterial();
+      const mat = pd.mat === 'ink' ? getInkMaterial(this.color) : pd.mat === 'lamp' ? makeLampMaterial(pd.lamp) : getPlasticMaterial(this._gunSkin);
       const m = new THREE.Mesh(pd.geo, mat); m.onBeforeRender = partGate;
       g.add(m); off.add(g);
       g.userData = { mesh: m, rest: pd.pivot, mat: pd.mat };
@@ -887,7 +888,7 @@ export class Character {
     if (d.drum) {
       drum = new THREE.Group(); drum.position.copy(d.drumAt);
       const dm = new THREE.Mesh(d.drum, getInkMaterial(this.color)); dm.castShadow = true;
-      const dc = new THREE.Mesh(d.drumCaps, getPlasticMaterial());
+      const dc = new THREE.Mesh(d.drumCaps, getPlasticMaterial(this._gunSkin));
       drum.add(dm, dc); off.add(drum); drum.userData.ink = dm;
     }
     let spin = null;
@@ -895,7 +896,7 @@ export class Character {
       // spinner / zooka: the barrel cluster turns about its own axis (weapon +Z through spinAt); geometry is authored in
       // weapon space. Driven by this character (_applyPose), not animateWeapon.
       spin = new THREE.Group(); spin.position.copy(d.spinAt);
-      const sm = new THREE.Mesh(d.spin, getPlasticMaterial()); sm.castShadow = true; sm.position.copy(d.spinAt).negate();
+      const sm = new THREE.Mesh(d.spin, getPlasticMaterial(this._gunSkin)); sm.castShadow = true; sm.position.copy(d.spinAt).negate();
       spin.add(sm); off.add(spin);
     }
     const muzzle = new THREE.Object3D(); muzzle.position.copy(d.muzzle); off.add(muzzle);

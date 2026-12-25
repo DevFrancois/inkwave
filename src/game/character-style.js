@@ -72,6 +72,37 @@ export const HAT_NAMES = ['None', 'Snapback', 'Beanie', 'Bucket Hat'];
 export const BROWS = ['classic', 'bold', 'arched', 'straight'];
 export const BROW_NAMES = ['Classic', 'Bold', 'Arched', 'Straight'];
 
+// ---- vestidor (locker OUTFIT / WATER GUN tabs) for the 12 surfer kids. The shorts always stay in the team colour
+// (that is how you read the sides); a top is worn over them from the waistband up to the chest. 0 = the kid's own look.
+// top: { a, b } = colour bands (b alternates with a as stripes when set), kind 'tank' (no sleeves) | 'tee' (short sleeves)
+export const TOPS = [
+  null,                                                        // 0 bare (shorts only, the original look)
+  { kind: 'tank', a: '#f6f4ee' },                               // 1 white tank
+  { kind: 'tee', a: '#f6f4ee', b: '#1f3a6b' },                  // 2 sailor stripes
+  { kind: 'tee', a: '#ffd23f' },                                // 3 yellow rash guard
+  { kind: 'tank', a: '#20263a' },                               // 4 black tank
+  { kind: 'tee', a: '#ff6f61', b: '#ffe1d6' },                  // 5 coral stripes
+  { kind: 'tee', a: '#3fae79' },                                // 6 palm green tee
+  { kind: 'tank', a: '#b9a2ff', b: '#ffffff' },                 // 7 lilac stripes tank
+];
+export const TOP_NAMES = ['Just Shorts', 'White Tank', 'Sailor Stripes', 'Sun Guard', 'Night Tank', 'Coral Stripes', 'Palm Tee', 'Lilac Tank'];
+// shoes: 0 = the kid's own colour
+export const SHOE_COLORS = [null, '#ffffff', '#20263a', '#ff3b30', '#ffd23f', '#35d6e8', '#ff4fa8', '#9bff3c'];
+export const SHOE_NAMES = ['Own', 'White', 'Black', 'Red', 'Yellow', 'Aqua', 'Pink', 'Lime'];
+// water gun skins: the light plastic shell (a) and the dark trim (b); rubber, metal, lenses and lights keep their look.
+// The tank of water itself always takes the team colour.
+export const GUN_SKINS = [
+  null,                                  // 0 classic (cream + charcoal, the original)
+  { a: '#ff8a73', b: '#3a1d2a' },        // 1 coral
+  { a: '#7fe8c4', b: '#173b38' },        // 2 mint
+  { a: '#b9a2ff', b: '#2b2347' },        // 3 lavender
+  { a: '#ffe45c', b: '#2a2622' },        // 4 lemon
+  { a: '#4a5060', b: '#15171c' },        // 5 midnight
+  { a: '#f2c14e', b: '#5a3d12' },        // 6 gold
+  { a: '#d8f1ff', b: '#2c4a66' },        // 7 ice
+];
+export const GUN_SKIN_NAMES = ['Classic', 'Coral', 'Mint', 'Lavender', 'Lemon', 'Midnight', 'Gold', 'Ice'];
+
 // ---- named full looks ("characters") the locker can offer one-click -----------------------------------------------
 export const PRESETS = [
   { id: 'kai', name: 'Kai', blurb: 'Spiky hair, first in the water.', style: { toon: 0, hair: 0, skin: 0, outfit: 0, eyes: 0, hat: 0, brows: 0 } },
@@ -99,7 +130,9 @@ export function resolveStyle(st = {}, seed = 0) {
   const brows = wrap(st.brows ?? 0, BROWS.length);
   const hairCol = wrap(st.hairCol ?? (st.hair != null ? hair * 3 + skin * 5 : seed >> 5), HAIR_COLORS.length);
   const toon = wrap(st.toon ?? (seed >> 7) % 12, 12);   // which of the 12 surfer kids (toonkid.js TOONS)
-  return { ...st, toon, hairCol, hair, skin, outfit, eyes, hat, brows };
+  // vestidor: older saved looks have none of these → 0 = the kid exactly as before
+  const top = wrap(st.top ?? 0, TOPS.length), shoe = wrap(st.shoe ?? 0, SHOE_COLORS.length), gun = wrap(st.gun ?? 0, GUN_SKINS.length);
+  return { ...st, toon, hairCol, hair, skin, outfit, eyes, hat, brows, top, shoe, gun };
 }
 
 /** A complete random look (bots, "shuffle" in the locker). rng() → [0, 1). About a third of rolls wear headgear. */
@@ -109,6 +142,8 @@ export function randomStyle(rng = Math.random) {
     toon: pick(12),
     hair: pick(HAIR_STYLES), skin: pick(SKIN_TONES.length), outfit: pick(OUTFITS.length), eyes: pick(IRIS.length),
     hairCol: pick(HAIR_COLORS.length), hat: rng() < 0.34 ? 1 + pick(HATS.length - 1) : 0, brows: pick(BROWS.length),
+    // about half the rolls wear a top / own shoes; gun skins are rarer so the classic look stays the common one
+    top: rng() < 0.5 ? pick(TOPS.length) : 0, shoe: rng() < 0.5 ? pick(SHOE_COLORS.length) : 0, gun: rng() < 0.35 ? pick(GUN_SKINS.length) : 0,
   };
 }
 

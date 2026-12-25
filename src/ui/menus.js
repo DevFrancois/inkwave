@@ -157,12 +157,16 @@ const KIND_LABEL = { shooter: 'Shooter', roller: 'Roller', charger: 'Charger', b
 const STAT_ICONS = { range: GLYPHS.target, damage: GLYPHS.bolt, rate: GLYPHS.clock, mobility: GLYPHS.feather, paint: GLYPHS.drop };
 const LOCKER_TABS = [
   { id: 'kids', label: 'SURFERS', icon: 'users', sections: ['_presets'] },
+  // vestidor: clothes and water gun for whichever surfer you picked (character-style.js TOPS / SHOE_COLORS / GUN_SKINS)
+  { id: 'tops', label: 'TOPS', icon: 'shirt', sections: ['top'] },
+  { id: 'shoes', label: 'SHOES', icon: 'hanger', sections: ['shoe'] },
+  { id: 'gun', label: 'GUN', icon: 'shooter', sections: ['gun'] },
 ];
 const MENU_DESC = {
   play: 'Soak War or Zone Control 4 v 4 — or team up with the bots against HULLBREAKER in a Boss Battle',
   online: 'Private rooms for up to 8 friends — create one or join with a room code',
   loadout: 'Choose your weapon, sub and special — or practice with it',
-  locker: 'Choose your surfer — 12 kids',
+  locker: 'Choose your surfer, clothes and water gun',
   settings: 'Controls, video, audio and gameplay options',
   howto: 'The rules in 30 seconds, plus every control',
   credits: 'The kids and code behind WATER RUMBLE',
@@ -1493,6 +1497,9 @@ export class Menus {
       brows: { key: 'brows', title: 'BROWS', count: n(L.BROWS), names: L.BROW_NAMES, art: 'portrait', kind: 'face', cause: 'eyes' },
       skin: { key: 'skin', title: 'SKIN TONE', count: n(L.SKIN_TONES), names: L.SKIN_NAMES, art: 'skin', cause: 'skin' },
       outfit: { key: 'outfit', title: 'OUTFIT', count: n(L.OUTFITS), names: L.OUTFIT_NAMES, art: 'portrait', kind: 'body', cause: 'outfit' },
+      top: { key: 'top', title: 'TOP', count: n(L.TOPS), names: L.TOP_NAMES, art: 'portrait', kind: 'body', cause: 'outfit' },
+      shoe: { key: 'shoe', title: 'SHOES', count: n(L.SHOE_COLORS), names: L.SHOE_NAMES, art: 'portrait', kind: 'body', cause: 'outfit' },
+      gun: { key: 'gun', title: 'WATER GUN', count: n(L.GUN_SKINS), names: L.GUN_SKIN_NAMES, art: 'portrait', kind: 'body', cause: 'outfit' },
     };
   }
 
@@ -1585,8 +1592,10 @@ export class Menus {
     let tiles = [];
     let gen = 0;
     const handles = [];
-    const tileStyle = (t) => (t._sec.key === '_presets' ? resolve(presets[t._i].style) : { ...style, [t._sec.key]: t._i });
-    const isOn = (t) => (t._sec.key === '_presets' ? same(resolve(presets[t._i].style), style) : style[t._sec.key] === t._i);
+    // picking a surfer keeps the clothes and water gun you chose (the vestidor fields ride along with every preset)
+    const dressed = (st) => ({ ...st, top: style.top | 0, shoe: style.shoe | 0, gun: style.gun | 0 });
+    const tileStyle = (t) => (t._sec.key === '_presets' ? resolve(dressed(presets[t._i].style)) : { ...style, [t._sec.key]: t._i });
+    const isOn = (t) => (t._sec.key === '_presets' ? same(resolve(dressed(presets[t._i].style)), style) : style[t._sec.key] === t._i);
     const optName = (sec, i) => (sec.key === '_presets' ? presets[i].name : (sec.names && sec.names[i]) || `${sec.title[0]}${sec.title.slice(1).toLowerCase()} ${i + 1}`);
     const fallbackArt = (sec, i) => {
       if (sec.art === 'hairc') return skinSwatch(LOOK.HAIR_COLORS[i]);
@@ -1661,7 +1670,7 @@ export class Menus {
     };
     // the current look as a sticker sheet (one chip per slot)
     const renderSheet = () => {
-      const rows = [['hair', 'HAIR'], ['hairCol', 'COLOUR'], ['hat', 'HAT'], ['eyes', 'EYES'], ['brows', 'BROWS'], ['skin', 'SKIN'], ['outfit', 'OUTFIT']].filter(([k]) => slots[k] && slots[k].count > 0);
+      const rows = [['top', 'TOP'], ['shoe', 'SHOES'], ['gun', 'GUN']].filter(([k]) => slots[k] && slots[k].count > 0);
       sheet.innerHTML = '';
       for (const [k, label] of rows) {
         const sec = slots[k], i = style[k] | 0;
@@ -1687,7 +1696,7 @@ export class Menus {
       return true;
     };
     const wear = (t) => {
-      if (t._sec.key === '_presets') apply(presets[t._i].style, 'preset', t);
+      if (t._sec.key === '_presets') apply(dressed(presets[t._i].style), 'preset', t);
       else apply({ ...style, [t._sec.key]: t._i }, t._sec.cause, t);
     };
     const randomise = () => {

@@ -1601,16 +1601,42 @@ export function makeSquidMaterial(u, ghost = false) {
 // 5 LED (emissive vertex colour) · 6 matte print
 // ================================================================================================
 let _plastic = null;
+const _skinned = new Map();
 export const WMAT = { satin: 0, gloss: 1, rubber: 2, metal: 3, lens: 4, led: 5, print: 6 };
-export function getPlasticMaterial() {
+/** Weapon plastic. skin (vestidor, character-style.js GUN_SKINS): { a, b } recolours the light shell to `a` and the dark
+ *  trim to `b` on satin / gloss / print surfaces (rubber, metal, lenses, LEDs and saturated decals keep their colour).
+ *  All skins share one shader program (only two uniforms differ); no skin = the original material, untouched. */
+export function getPlasticMaterial(skin = null) {
+  if (skin && skin.a) {
+    const key = skin.a + skin.b;
+    if (!_skinned.has(key)) {
+      const base = getPlasticMaterial();
+      const m = base.clone(); m.name = 'iw-plastic-skin';
+      const uA = { value: new THREE.Color(skin.a) }, uB = { value: new THREE.Color(skin.b) };
+      m.onBeforeCompile = (shader) => { shader.uniforms.uSkinA = uA; shader.uniforms.uSkinB = uB; base._iwCompile(shader, true); };
+      m.customProgramCacheKey = () => 'iw-plastic3-skin';
+      _skinned.set(key, m);
+    }
+    return _skinned.get(key);
+  }
   if (!_plastic) {
     const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.4, metalness: 0.0, clearcoat: 1, clearcoatRoughness: 0.1, name: 'iw-plastic' });
-    m.onBeforeCompile = (shader) => {
+    m._iwCompile = (shader, skinned) => {
       inject(shader, {
         vPars: 'attribute float aMat; varying float vMat; varying vec3 vWPos;',
         vBegin: 'vMat = aMat; vWPos = position;',
-        fPars: 'varying float vMat; varying vec3 vWPos;' + NOISE + BUMP,
-        fColor: /* glsl */`
+        fPars: 'varying float vMat; varying vec3 vWPos;' + (skinned ? 'uniform vec3 uSkinA; uniform vec3 uSkinB;' : '') + NOISE + BUMP,
+        fColor: (skinned ? /* glsl */`
+          {
+            float sm = floor(vMat + 0.5);
+            vec3 c0 = diffuseColor.rgb;
+            float sat = max(c0.r, max(c0.g, c0.b)) - min(c0.r, min(c0.g, c0.b));
+            if ((sm == 0.0 || sm == 1.0 || sm == 6.0) && sat < 0.25) {
+              float L = dot(c0, vec3(0.2126, 0.7152, 0.0722));
+              float k = smoothstep(0.06, 0.45, L);
+              diffuseColor.rgb = mix(uSkinB * clamp(L / 0.025, 0.7, 1.5), uSkinA * clamp(L / 0.78, 0.8, 1.08), k);
+            }
+          }` : '') + /* glsl */`
           float iwM = floor(vMat + 0.5); float iwH = 0.0; vec3 iwLed = vec3(0.0);
           if (iwM == 2.0) {                   // rubber: diamond knurl
             vec3 q = vWPos * 520.0;
@@ -1637,6 +1663,7 @@ export function getPlasticMaterial() {
         `,
       });
     };
+    m.onBeforeCompile = (shader) => m._iwCompile(shader, false);
     m.customProgramCacheKey = () => 'iw-plastic3';
     _plastic = m;
   }

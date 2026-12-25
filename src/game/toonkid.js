@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BONE_INDEX } from './character-geo.js';
+import { TOPS, SHOE_COLORS } from './character-style.js';
 
 // g: girl · hair: style below · top colour is always the team's (that is how you read the sides)
 export const TOONS = [
@@ -69,7 +70,8 @@ function faceTexture(t) {
   _faces.set(t.id, tx); return tx;
 }
 
-function build(t, rest) {
+function build(t, rest, look = {}) {
+  const TOP = TOPS[look.top | 0] || null, SHOE = SHOE_COLORS[look.shoe | 0] || t.shoe;
   const out = { body: [], team: [], face: [] };
   const col = new THREE.Color();
   // geo already in kid space → bucket, bound rigidly to one bone
@@ -117,6 +119,23 @@ function build(t, rest) {
   const sh = [[0, 0.488], ...[0.53, 0.66, (0.66 + top) / 2, top].map((y) => [rAt(y) + 0.014, y])];
   put(lathe(sh), '#ffffff', 'chest', 'team');
   put(place(tor(rAt(top) + 0.014, 0.012), V(0, top, 0), [1, 0.86, 1], [Math.PI / 2, 0, 0]), INK, 'chest');
+  // vestidor top: worn over the waistband, up to just under the mouth; stripes are bands of alternating colour.
+  // Tees get short sleeves at the shoulders (added with the arms below).
+  if (TOP) {
+    const ey0 = [1.3, 1.32, 1.23][kind], y0 = top - 0.06, y1 = ey0 - [0.245, 0.215, 0.235][kind];
+    const n = TOP.b ? 7 : 1;
+    for (let i = 0; i < n; i++) {
+      const a = y0 + (y1 - y0) * i / n, b = y0 + (y1 - y0) * (i + 1) / n;
+      const ys = [a, (a * 2 + b) / 3, (a + b * 2) / 3, b];
+      const band = new THREE.LatheGeometry(ys.map((y) => new THREE.Vector2(rAt(y) + 0.022, y)), 36);
+      band.scale(1, 1, 0.86);
+      band.computeVertexNormals();
+      put(band, i % 2 && TOP.b ? TOP.b : TOP.a, 'chest');
+    }
+    // neckline + hem rims so the top reads as cloth, not paint
+    put(place(tor(rAt(y1) + 0.022, 0.011), V(0, y1, 0), [1, 0.86, 1], [Math.PI / 2, 0, 0]), TOP.b || TOP.a, 'chest');
+    put(place(tor(rAt(y0) + 0.023, 0.011), V(0, y0, 0), [1, 0.86, 1], [Math.PI / 2, 0, 0]), INK, 'chest');
+  }
   // face, painted with solid shapes so it reads from far away
   const zf = (x, y) => Math.sqrt(Math.max(0.0004, rAt(y) ** 2 - x * x)) * 0.86;
   const eye = (x, y, r) => { const z = zf(x, y) + 0.004; ball(r * 1.16, INK, 'chest', x, y, z - 0.014, [1, 1.08, 0.42]); ball(r, '#ffffff', 'chest', x, y, z, [1, 1.08, 0.46]); ball(r * 0.42, INK, 'chest', x + 0.008, y - 0.006, z + r * 0.45, [1, 1, 0.4]); ball(r * 0.13, '#ffffff', 'chest', x + 0.022, y + 0.014, z + r * 0.66, [1, 1, 0.4]); };
@@ -142,6 +161,10 @@ function build(t, rest) {
     const a0 = shd.clone(); a0.x = s * (wide - 0.025);
     const e0 = el.clone(); e0.x += s * Math.max(0, wide - 0.14);
     limb(a0, e0, 0.034, t.skin, 'uArm' + S);
+    if (TOP && TOP.kind === 'tee') {   // short sleeve: a stubby capsule over the top of the upper arm
+      const sl = a0.clone().lerp(e0, 0.42);
+      limb(a0.clone().add(V(-s * 0.012, 0, 0)), sl, 0.05, TOP.a, 'uArm' + S);
+    }
     limb(e0, wr, 0.032, t.skin, 'fArm' + S);
     ball(0.055, t.skin, 'hand' + S, wr.x - s * 0.014, wr.y - 0.044, wr.z);
   }
@@ -150,7 +173,7 @@ function build(t, rest) {
     const hp = R('thigh' + S), kn = R('shin' + S), an = R('foot' + S);
     limb(hp, kn, 0.04, t.skin, 'thigh' + S);
     limb(kn, an.clone().add(V(0, 0.01, 0)), 0.037, t.skin, 'shin' + S);
-    ball(0.085, t.shoe, 'foot' + S, an.x, 0.05, an.z + 0.055, [1, 0.68, 1.5]);
+    ball(0.085, SHOE, 'foot' + S, an.x, 0.05, an.z + 0.055, [1, 0.68, 1.5]);
   }
   const geos = {};
   for (const k in out) { if (!out[k].length) continue; geos[k] = mergeGeometries(out[k].map((g) => (g.index ? g.toNonIndexed() : g)), false); out[k].forEach((g) => g.dispose()); }
@@ -158,10 +181,11 @@ function build(t, rest) {
 }
 
 /** Put kid `i` on `ch` (a Character): adds its skinned meshes to ch.kid. Returns { setColor, dispose }. */
-export function buildToon(ch, i) {
+export function buildToon(ch, i, look = {}) {
   const t = TOONS[((i % TOONS.length) + TOONS.length) % TOONS.length];
-  let G = _cache.get(t.id);
-  if (!G) { G = build(t, ch.rest); _cache.set(t.id, G); }
+  const key = `${t.id}|${look.top | 0}|${look.shoe | 0}`;   // one cached build per kid × top × shoes actually worn
+  let G = _cache.get(key);
+  if (!G) { G = build(t, ch.rest, look); _cache.set(key, G); }
   const mats = {
     body: new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: gm }),
     team: new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: gm }),
