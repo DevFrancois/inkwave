@@ -6,7 +6,13 @@ import { LOGO, dropLogoSVG } from './logo-drop.js';
 const ES = typeof navigator !== 'undefined' && /^es/i.test(navigator.language || '');
 const T = (en, es) => (ES ? es : en);
 export const BOARDS = { total: 'water_rumble_points', best: 'water_rumble_best' };
-export const isAppLayout = () => document.documentElement.classList.contains('is-touchui') && innerWidth > innerHeight && innerHeight <= 500;
+// A phone held sideways. Decided by the phone's own screen size, not by innerHeight: an in-app browser or a page the
+// browser zoomed out can report a taller window than the player sees, and then the phone got the tablet menus.
+export const isAppLayout = () => {
+  if (!document.documentElement.classList.contains('is-touchui') || innerWidth <= innerHeight) return false;
+  const shortSide = Math.min(screen.width || 9999, screen.height || 9999);
+  return innerHeight <= 500 || shortSide <= 500;
+};
 
 /** After a match: keep the career totals and send them to Game Center (iPhone app only). */
 export async function recordScore(profile, gained) {

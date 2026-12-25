@@ -129,12 +129,18 @@ class Game {
       if (!this.settings.gfxV1) { this.settings.gfxV1 = true; changed = true; }
       if (changed) saveJSON('inkwave.settings', this.settings);
     }
+    // Light graphics: set after the graphics chip gave up once on this device (a lost 3D context), or from the error
+    // box. Android Chrome blocks 3D for a whole site after a few graphics crashes in a row, so the next start has to be
+    // light enough not to crash again: no shadow pass, the smallest buffers, one pixel per screen pixel at most.
+    this.lite = false;
+    try { this.lite = params.has('lite') || localStorage.getItem('wr.lite') === '1'; } catch (e) { /* private mode */ }
+    if (this.lite) { this.settings.quality = 'low'; this.settings.shadows = false; this.settings.lite = true; }
     // Touch devices also halve the two largest GPU allocations. The tiers are sized for a desktop GPU; on a phone the
     // 2048² ink atlas and the procedural texture set are tens of megabytes of video memory before the world is even
     // built, and an Android GPU process that runs out of memory is killed outright — every WebGL context dies with it
     // and the browser reloads the tab, which the app only sees as a bare context loss with no error and no stack.
     document.documentElement.classList.toggle('is-touchui', this.touchMode);
-    this.memK = this.touchMode ? 0.5 : 1;   // read by _buildWorldNow too, hence an instance field
+    this.memK = this.touchMode || this.lite ? 0.5 : 1;   // read by _buildWorldNow too, hence an instance field
     // ?quality=low|medium|high|ultra — an explicit override for device testing. Beats localStorage, so a tier can be
     // pinned from the URL without clearing site data on a phone you cannot reach with a console.
     const qOverride = params.get('quality');
@@ -184,6 +190,11 @@ class Game {
     // black world. Poll the context, and reload once it is really gone — at most 3 times in 10 minutes.
     const recover = () => {
       if (this._recovering) return; this._recovering = true;
+      // the next start uses light graphics; if it was already light, stop reloading (each crash brings Chrome closer
+      // to blocking 3D for the site) and say so
+      const wasLite = this.lite;
+      try { localStorage.setItem('wr.lite', '1'); } catch (e) { /* private mode */ }
+      if (wasLite) { const el = document.getElementById('boot-error'); if (el) { el.textContent = 'The graphics chip stopped the game. Close the browser completely (swipe it away from your recent apps) and open the game again.'; el.style.display = 'block'; } return; }
       let n = []; try { n = JSON.parse(sessionStorage.getItem('guerrilla.gpu') || '[]').filter((t) => Date.now() - t < 600000); } catch (e) { /* private mode */ }
       if (n.length >= 3) return;
       n.push(Date.now()); try { sessionStorage.setItem('guerrilla.gpu', JSON.stringify(n)); } catch (e) { return; }
@@ -1725,10 +1736,15 @@ game.boot().catch((e) => {
     el.innerHTML = '';
     const p = (t) => { const d = document.createElement('div'); d.textContent = t; d.style.marginBottom = '0.6em'; el.appendChild(d); };
     p('Your browser could not start 3D graphics right now.');
-    p('Close the browser completely and open it again. If it still fails: turn on hardware acceleration in the browser settings, update the browser, or try Chrome.');
-    const b = document.createElement('button'); b.textContent = 'Try again';
+    p('Chrome stops 3D for a website after the graphics chip crashes. Close the browser completely (swipe it away from your recent apps, not just the tab) and open the game again: it will start with light graphics.');
+    p('If it still fails: turn on hardware acceleration in the browser settings or update the browser.');
+    const b = document.createElement('button'); b.textContent = 'Try with light graphics';
     b.style.cssText = 'margin-top:0.4em;padding:0.5em 1.4em;border:0;border-radius:0.6em;font:inherit;font-weight:700;background:#fff;color:#c4223a;cursor:pointer';
-    b.onclick = () => location.reload(); el.appendChild(b);
+    b.onclick = () => { try { localStorage.setItem('wr.lite', '1'); } catch (x) { /* private mode */ } location.reload(); }; el.appendChild(b);
+    const info = document.createElement('div');
+    info.textContent = (e?.glInfo || '') + ' · ' + navigator.userAgent.replace(/^Mozilla\/5\.0 /, '').slice(0, 120);
+    info.style.cssText = 'margin-top:0.9em;font-size:0.72em;opacity:0.8;line-height:1.3;word-break:break-word';
+    el.appendChild(info);
     el.style.display = 'block';
   } else if (el) { el.textContent = 'Something went wrong while loading: ' + e.message; el.style.display = 'block'; }
 });

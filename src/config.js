@@ -623,6 +623,7 @@ export const DEFAULT_SETTINGS = {
 // storage-related fields (paintAtlas, shadowSize, particles) stay exactly as the tier defines them.
 export function rendererQuality(settings, touch) {
   const q = QUALITY[settings?.quality] || QUALITY.high;
+  if (settings?.lite) return { ...q, pixelRatio: Math.min(q.pixelRatio, 1), shadowSize: 512, msaa: 0, bloom: false, ao: false, particles: 0.3 };
   if (!touch) return q;
   return { ...q, pixelRatio: Math.max(q.pixelRatio, TOUCH.minPixelRatio), msaa: Math.max(q.msaa, TOUCH.minMsaa) };
 }

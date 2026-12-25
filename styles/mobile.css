@@ -54,7 +54,7 @@
 
 /* mode cards: whole card is the button */
 .is-touchui .iw-modesel__row { top: 72px; bottom: 16px; gap: 16px; }
-.is-touchui .iw-modesel__row .iw-mode, .is-touchui .iw-modesel__row.is-three .iw-mode { width: 30vw; max-width: 270px; height: calc(100vh - 96px); }
+.is-touchui .iw-modesel__row .iw-mode, .is-touchui .iw-modesel__row.is-three .iw-mode { width: 30vw; max-width: 270px; height: calc(calc(100 * var(--vh, 1vh)) - 96px); }
 .is-touchui .iw-mode.is-focus { translate: 0 0; scale: 1.02; }
 .is-touchui .iw-mode__art { height: 58%; }
 .is-touchui .iw-mode__blurb { margin: 30px 14px 0; font-size: 12.5px; line-height: 1.32; }
@@ -66,7 +66,7 @@
 .is-touchui .iw-ss__list { flex: 1 1 auto; max-height: none; min-height: 0; overflow-y: auto; touch-action: pan-y; gap: 7px; }
 .is-touchui .iw-ticket { height: 44px; }
 .is-touchui .iw-ss__match { flex: none; }
-.is-touchui .iw-ss__hero { left: calc(236px + env(safe-area-inset-left)); top: 70px; height: calc(100vh - 160px); }
+.is-touchui .iw-ss__hero { left: calc(236px + env(safe-area-inset-left)); top: 70px; height: calc(calc(100 * var(--vh, 1vh)) - 160px); }
 
 /* loadout / locker tiles */
 .is-touchui .iw-ctl.is-touch .iw-ctl__row { min-height: 30px; }
@@ -81,7 +81,7 @@
 .is-touchui .iw-ticket.is-sel { translate: 4px 0; } .is-touchui .iw-ticket.is-sel::after { display: none; }
 .is-touchui .iw-ss__match .iw-setup__desc, .is-touchui .iw-pips { display: none; }
 .is-touchui .iw-ss__match .iw-seg__opt { padding: 9px 2px; font-size: 11.5px; letter-spacing: 0; }
-.is-touchui .iw-ss__hero { left: calc(240px + var(--sal, 0px)); height: calc(100vh - 156px); }
+.is-touchui .iw-ss__hero { left: calc(240px + var(--sal, 0px)); height: calc(calc(100 * var(--vh, 1vh)) - 156px); }
 .is-touchui .iw-ss__foot { left: calc(240px + var(--sal, 0px)); top: auto; bottom: calc(14px + var(--sab, 0px)); }
 .is-touchui .iw-ss__foot .iw-wchip { height: 54px; }
 .is-touchui .iw-ss__foot .iw-wchip__edit { display: none; }
@@ -107,11 +107,11 @@
 /* ---- Game Center quick match (all devices) ---- */
 .gu-vs { background: linear-gradient(180deg, rgba(10, 60, 150, .82), rgba(5, 22, 70, .94)); color: #fff; }
 .gu-vs__mid { position: absolute; left: 50%; top: 50%; translate: -50% -54%; width: 34%; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.gu-vs__drop { width: clamp(44px, 14vh, 96px); color: #58c4ff; animation: gu-bob 1.4s ease-in-out infinite; } .gu-vs__drop svg { width: 100%; height: auto; display: block; }
+.gu-vs__drop { width: clamp(44px, calc(14 * var(--vh, 1vh)), 96px); color: #58c4ff; animation: gu-bob 1.4s ease-in-out infinite; } .gu-vs__drop svg { width: 100%; height: auto; display: block; }
 @keyframes gu-bob { 50% { translate: 0 -10px; } }
-.gu-vs__title { font-size: clamp(20px, 6.6vh, 46px); line-height: 1.05; }
-.gu-vs__sub { font: 700 clamp(12px, 3.2vh, 18px) / 1.3 'Rubik', sans-serif; color: #bfe0ff; }
-.gu-vs__count { font-size: clamp(40px, 16vh, 110px); line-height: 1; color: #ffe27a; min-height: 1em; }
+.gu-vs__title { font-size: clamp(20px, calc(6.6 * var(--vh, 1vh)), 46px); line-height: 1.05; }
+.gu-vs__sub { font: 700 clamp(12px, calc(3.2 * var(--vh, 1vh)), 18px) / 1.3 'Rubik', sans-serif; color: #bfe0ff; }
+.gu-vs__count { font-size: clamp(40px, calc(16 * var(--vh, 1vh)), 110px); line-height: 1; color: #ffe27a; min-height: 1em; }
 .gu-vs[data-state="lobby"] .gu-vs__drop { display: none; }
 .gu-vs__team { position: absolute; top: 24%; width: 26%; display: flex; flex-direction: column; gap: 8px; }
 .gu-vs__team.is-a { left: calc(4% + env(safe-area-inset-left)); } .gu-vs__team.is-b { right: calc(4% + env(safe-area-inset-right)); }
@@ -157,7 +157,7 @@
   .is-touchui .iw-ss__match { padding: 5px 6px; margin: 0; gap: 3px; }
   .is-touchui .iw-ss__match .iw-setrow__label { font-size: 9px; }
   .is-touchui .iw-ss__match .iw-seg__opt { padding: 6px 2px; font-size: 10.5px; }
-  .is-touchui .iw-ss__hero { left: calc(218px + env(safe-area-inset-left)); right: calc(10px + env(safe-area-inset-right)); top: 46px; height: calc(100vh - 112px); }
+  .is-touchui .iw-ss__hero { left: calc(218px + env(safe-area-inset-left)); right: calc(10px + env(safe-area-inset-right)); top: 46px; height: calc(calc(100 * var(--vh, 1vh)) - 112px); }
   .is-touchui .iw-ss__blurb, .is-touchui .iw-ss__layout, .is-touchui .iw-ss__timetext, .is-touchui .iw-ss__splat, .is-touchui .iw-ss__drips { display: none; }
   .is-touchui .iw-ss__name { font-size: 24px; }
   .is-touchui .iw-ss__foot { left: calc(218px + env(safe-area-inset-left)); right: calc(10px + env(safe-area-inset-right)); bottom: calc(8px + env(safe-area-inset-bottom)); gap: 8px; }
@@ -191,7 +191,7 @@
   .is-touchui .iw-pause__title { font-size: 30px; padding: 0; }
   .is-touchui .iw-pause__menu { gap: 7px; }
   .is-touchui .iw-pause__menu .iw-btn { height: 44px; min-height: 0; font-size: 15px; margin: 0; }
-  .is-touchui .iw-pause .iw-pmatch { top: 8px; bottom: auto; right: calc(10px + env(safe-area-inset-right)); left: auto; transform: none; width: min(56vw, 430px); max-height: calc(100vh - 16px); overflow-y: auto; touch-action: pan-y; padding: 8px 10px; gap: 6px; }
+  .is-touchui .iw-pause .iw-pmatch { top: 8px; bottom: auto; right: calc(10px + env(safe-area-inset-right)); left: auto; transform: none; width: min(56vw, 430px); max-height: calc(calc(100 * var(--vh, 1vh)) - 16px); overflow-y: auto; touch-action: pan-y; padding: 8px 10px; gap: 6px; }
   .is-touchui .iw-pause .iw-pclock { zoom: .8; }
   .is-touchui .iw-pause .iw-rrow { min-height: 0; height: 24px; font-size: 12px; }
 }
@@ -215,7 +215,7 @@ html:not(.is-touchui) .iw-corner--bl { display: none; }
   .is-touchui .iw-hub__body { zoom: .82; top: 62px; }
   .is-touchui .iw-hub__steps { display: none; }
 
-  .is-touchui .iw-lob__side { top: 78px; left: calc(10px + env(safe-area-inset-left)); width: 196px; max-height: calc(100vh - 146px); overflow-y: auto; overflow-x: hidden; touch-action: pan-y; }
+  .is-touchui .iw-lob__side { top: 78px; left: calc(10px + env(safe-area-inset-left)); width: 196px; max-height: calc(calc(100 * var(--vh, 1vh)) - 146px); overflow-y: auto; overflow-x: hidden; touch-action: pan-y; }
   .is-touchui .iw-lob__side .iw-seg__opt { padding-inline: 2px; font-size: 9.5px; letter-spacing: 0; min-width: 0; }
   .is-touchui .iw-lob__side .iw-lset__pair { flex-direction: column; align-items: stretch; gap: 3px; }
   .is-touchui .iw-lob__emote, .is-touchui .iw-lob__barlbl, .is-touchui .iw-lob__lchip { display: none; }
@@ -243,7 +243,7 @@ html:not(.is-touchui) .iw-corner--bl { display: none; }
 @media (orientation: landscape) and (max-height: 500px) {
   .is-touchui .iw-lobby .iw-btn--ready .iw-btn__sub { display: none; }
 }
-.is-touchui .iw-main__logo .iw-logo__img { width: min(200px, 44vh); }
+.is-touchui .iw-main__logo .iw-logo__img { width: min(200px, calc(44 * var(--vh, 1vh))); }
 
 /* ================= PHONE, HELD UPRIGHT ================= */
 @media (orientation: portrait) and (max-width: 600px) {

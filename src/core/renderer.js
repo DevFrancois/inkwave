@@ -80,6 +80,27 @@ function isAppleGPU(gl) {
   return /Apple/i.test(name) && !/Intel|AMD|Radeon|NVIDIA/i.test(name);
 }
 
+// What the browser offers when the game cannot start 3D: shown in small print on the error box so a screenshot of it
+// says why (WebGL 2 off but WebGL 1 on = the GPU is blocklisted or hardware acceleration is off; neither = 3D disabled).
+export function probeWebGL() {
+  const out = [];
+  for (const kind of ['webgl2', 'webgl']) {
+    let msg = '';
+    try {
+      const c = document.createElement('canvas');
+      c.addEventListener('webglcontextcreationerror', (ev) => { msg = ev.statusMessage || msg; }, { once: true });
+      const gl = c.getContext(kind);
+      if (gl) {
+        const ext = gl.getExtension('WEBGL_debug_renderer_info');
+        const name = String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || '?');
+        out.push(`${kind}: yes (${name.slice(0, 60)})`);
+        gl.getExtension('WEBGL_lose_context')?.loseContext();
+      } else out.push(`${kind}: no${msg ? ' (' + msg.slice(0, 80) + ')' : ''}`);
+    } catch (err) { out.push(`${kind}: error ${String(err?.message || err).slice(0, 60)}`); }
+  }
+  return out.join(' · ');
+}
+
 export class Renderer {
   constructor(container, settings) {
     // Some browsers refuse the first request (a busy or blocklisted GPU, a GPU process that just restarted, the
@@ -87,13 +108,14 @@ export class Renderer {
     const tries = [
       { antialias: false, powerPreference: 'high-performance', stencil: false },
       { antialias: false, powerPreference: 'default', stencil: false, failIfMajorPerformanceCaveat: false },
+      { antialias: false, powerPreference: 'low-power', stencil: false, depth: true, failIfMajorPerformanceCaveat: false },
       {},
     ];
     let made = null, lastErr = null;
     for (const opt of tries) {
       try { made = new THREE.WebGLRenderer(opt); break; } catch (e) { lastErr = e; console.warn('[renderer] WebGL context refused with', JSON.stringify(opt), e?.message); }
     }
-    if (!made) { const e = new Error('WebGL context: ' + (lastErr?.message || 'unavailable')); e.noWebGL = true; throw e; }
+    if (!made) { const e = new Error('WebGL context: ' + (lastErr?.message || 'unavailable')); e.noWebGL = true; e.glInfo = probeWebGL(); throw e; }
     const r = (this.renderer = made);
     // Shader status checks make every compile synchronous (the main thread waits on the GPU process for the link
     // result): a mid-game compile then stalls input, netcode and all. Players run without them; ?shadercheck (the

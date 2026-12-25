@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#1a0d2e">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -13,6 +13,15 @@
 <link rel="preload" href="assets/fonts/WRDisplay-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/TitanOne-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/Rubik-latin.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+  /* --vh = 1% of the height the player can actually see. On iPhone Safari and in-app browsers CSS "vh" is the height
+     with the toolbars hidden, so anything sized in vh ran off the bottom while the toolbars showed (the PLAY cards). */
+  (function () {
+    var set = function () { var h = (window.visualViewport && visualViewport.height) || innerHeight; document.documentElement.style.setProperty('--vh', (Math.min(h, innerHeight) / 100) + 'px'); };
+    set(); addEventListener('resize', set); addEventListener('orientationchange', function () { setTimeout(set, 250); });
+    if (window.visualViewport) visualViewport.addEventListener('resize', set);
+  })();
+</script>
 <link rel="stylesheet" href="styles/ui.css">
 <link rel="stylesheet" href="styles/mobile.css">
 <link rel="stylesheet" href="styles/app.css">

@@ -4364,7 +4364,14 @@ export class Menus {
 installApp(Menus, { h, GLYPHS, fmtInt });
 installLoading(Menus, { h, logoMarkup, richText, TIPS });
 // turning the phone swaps the home layout
-if (typeof window !== 'undefined') addEventListener('resize', () => {
-  const m = G.menus;
-  if (m?.current === 'main' && !!m.el?.querySelector('.iw-main.wr-app') !== isAppLayout()) m.show('main', { force: true });
-});
+// iPhone fires resize while it is still turning, with the old width and height, so check again once it has settled.
+if (typeof window !== 'undefined') {
+  const relayout = () => {
+    const m = G.menus;
+    if (m?.current === 'main' && !!m.el?.querySelector('.iw-main.wr-app') !== isAppLayout()) m.show('main', { force: true });
+  };
+  const soon = () => { relayout(); setTimeout(relayout, 250); setTimeout(relayout, 700); };
+  addEventListener('resize', soon);
+  addEventListener('orientationchange', soon);
+  if (window.visualViewport) visualViewport.addEventListener('resize', soon);
+}
