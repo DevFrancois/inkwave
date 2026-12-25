@@ -7,6 +7,7 @@
 // keyed to; guests read it off the snapshots at their playback time.
 import * as THREE from 'three';
 import { G, emit, on, clamp } from '../core/ctx.js';
+import { PLAYER } from '../config.js';
 import { BossModel } from './bossModel.js';
 import { BossNav, FLOOR_BODY } from './bossNav.js';
 import { BossHazards, movePhaseAt, moveTimes, beamAngle, HZ } from './bossHazards.js';
@@ -33,7 +34,8 @@ export class Boss {
     this.name = BOSS.name;
     this.difficulty = difficulty;
     this.sim = sim;
-    this.dmgMul = BOSS.dmgDiff[difficulty] ?? 1;
+    // × PLAYER.hp / 100: the boss's hits were tuned for 100-hp kids, so a kid takes the same share of a bar as before
+    this.dmgMul = (BOSS.dmgDiff[difficulty] ?? 1) * PLAYER.hp / 100;
     this.nav = G.level._bossNav || (G.level._bossNav = new BossNav(G.level));
     // state (replicated)
     this.bt = 0;

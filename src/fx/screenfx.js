@@ -15,7 +15,7 @@
 import * as THREE from 'three';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { on, G as CTX, clamp, damp, lerp } from '../core/ctx.js';
-import { QUALITY } from '../config.js';
+import { QUALITY, PLAYER } from '../config.js';
 
 const TAU = Math.PI * 2;
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3();
@@ -941,7 +941,7 @@ export class ScreenFX {
     }
 
     // --- low HP heartbeat (lub-dub, faster when lower)
-    const hp = alive ? clamp(a.hp / 100, 0, 1) : 1;
+    const hp = alive ? clamp(a.hp / PLAYER.hp, 0, 1) : 1;
     const lowK = alive ? clamp((0.5 - hp) / 0.38, 0, 1) : 0;
     s.hurt = damp(s.hurt, lowK, 4, dt);
     if (lowK > 0) {

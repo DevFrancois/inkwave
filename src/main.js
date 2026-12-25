@@ -1419,7 +1419,7 @@ class Game {
     }
     // post uniforms (low-hp vignette)
     const g = this.R.grade.uniforms;
-    const hpK = loc && m && !m.attract && loc.alive ? clamp(1 - loc.hp / 55, 0, 1) : 0;
+    const hpK = loc && m && !m.attract && loc.alive ? clamp(1 - loc.hp / (PLAYER.hp * 0.55), 0, 1) : 0;
     g.uHurt.value = damp(g.uHurt.value, hpK * 0.8, 6, dt);
     if (loc) g.uHurtColor.value.copy(G.teamColors[loc.enemyTeam]);
     // shadows: every frame (half-rate updates made moving shadows — your own, right under the crosshair — judder);

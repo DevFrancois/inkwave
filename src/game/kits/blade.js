@@ -530,7 +530,7 @@ function botTactics(brain, ctx) {
   if ((brain.blockT || 0) > 0.15) {
     // an enemy canopy in the way: bots.js flanks round it (_shieldFight); keep a charge for the opening, no cuts into it
     it.fire = charging; brain._blHold = charging ? G.time : -1; it.squid = false;
-    if (it.jump && !(a.hp < 45 && !charging)) it.jump = false;
+    if (it.jump && !(a.hp < 0.45 * PLAYER.hp && !charging)) it.jump = false;
     return;
   }
   if (charging) {
@@ -546,7 +546,7 @@ function botTactics(brain, ctx) {
     } else if (full && kidOK && B.dove === 0 && B.diveOK && pd > cutR + 1.4 && dist < 10 && level && lane() && walkable(brain, a, nx, nz, Math.min(dist - 1, 4))) {
       B.dove = 1; B.dive = 0;                                                     // dive with the charge stored
     } else if (full && kidOK && sees && dist > cutR + 0.4 && dist < w.waveRange * 0.9
-      && ((exposed && dist > 4.2) || !level || (B.full > B.patience && eta > 0.5 && B.closeV < 1.5) || (a.hp < 40 && dist > 4))) {
+      && ((exposed && dist > 4.2) || !level || (B.full > B.patience && eta > 0.5 && B.closeV < 1.5) || (a.hp < 0.4 * PLAYER.hp && dist > 4))) {
       // poke with the wave (then rush the stripe it paints): square up first — the wave is narrow, the arc skews the aim
       B.square += dt;
       if (aimOff < Math.atan2(0.45, dist) || B.square > 0.45) { hold = false; B.rush = 1.5; B.square = 0; }
@@ -579,7 +579,7 @@ function botTactics(brain, ctx) {
     }
     const rad = clamp((dist - 1.45) * 1.3, -0.6, 0.9), amp = lerp(0.3, 0.55, sk);
     mv = [-nz * B.side * amp + nx * rad, nx * B.side * amp + nz * rad];
-  } else if (a.hp < 50 && t.hp > 40 && exposed && dist > 5 && sk >= 0.5 && brain._pickRetreat) {
+  } else if (a.hp < 0.5 * PLAYER.hp && t.hp > 0.4 * PLAYER.hp && exposed && dist > 5 && sk >= 0.5 && brain._pickRetreat) {
     // ================= hurt, and a ranged enemy has us spotted out of reach: fall back to heal in our ink (the core's
     // retreat: own ink away from it, out of its line; ctx.retreat runs it) instead of walking into its fire
     brain.mode = 'retreat'; brain.retreatT = 1.6 + Math.random() * 1.2; brain.repath = 0; brain._pickRetreat();
@@ -606,7 +606,7 @@ function botTactics(brain, ctx) {
   }
   if (!squid || !exposed) B.lurk = Math.max(0, B.lurk - dt * 0.4);
   // no dodge-hop on every hit: only when hurt and not about to cut
-  if (it.jump && !(a.hp < 45 && !charging && dist > 3.2)) it.jump = false;
+  if (it.jump && !(a.hp < 0.45 * PLAYER.hp && !charging && dist > 3.2)) it.jump = false;
   it.fire = fire || hold;
   brain._blHold = hold ? G.time : -1;
   it.squid = squid;
@@ -717,7 +717,7 @@ MAIN_KITS.blade = {
     // it loses — another enemy within ~4 m of it is taken first
     targetBias(brain, e, d) {
       const eb = e.bot, a = brain.a;
-      let b = e.hp <= 50 && d < 12 ? -2 : 0;                                          // a hurt one: finish it
+      let b = e.hp <= 0.5 * PLAYER.hp && d < 12 ? -2 : 0;                                          // a hurt one: finish it
       if (!eb) return b;
       if (eb.target && eb.target !== a && eb.target.team === a.team && eb.seeTimer > 0 && d < 14) b -= 4;
       else if (eb.target === a && eb.seeTimer > 0 && d > a.weapon.range && !MELEE[e.weapon.kind]) b += 4;
