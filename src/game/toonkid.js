@@ -23,6 +23,8 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const UP = V(0, 1, 0);
 const HS = 0.36, HC = V(0, 1.22, 0.004);      // head: design units → metres, centre in kid space
 const _cache = new Map(), _faces = new Map();
+// graphics A/B switch (?norim turns the rim light off for comparison shots)
+const RIM_ON = !(typeof location !== 'undefined' && new URLSearchParams(location.search).has('norim'));
 
 const gm = new THREE.DataTexture(new Uint8Array([135, 135, 135, 255, 195, 195, 195, 255, 255, 255, 255, 255]), 3, 1);
 gm.needsUpdate = true; gm.magFilter = gm.minFilter = THREE.NearestFilter;
@@ -165,13 +167,18 @@ export function buildToon(ch, i) {
     team: new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: gm }),
   };
   const teamColor = ch.color.clone();
+  // rim: team colour, lightened so it reads as light (not paint) on every palette
+  const rim = { value: new THREE.Vector4() };
+  const setRim = (c) => { const l = c.clone().lerp(new THREE.Color(1, 1, 1), 0.35); rim.value.set(l.r, l.g, l.b, RIM_ON ? 1 : 0); };
+  setRim(teamColor);
   mats.team.color.copy(teamColor);
   // soaked: the enemy's water clings to the body in wet patches and runs down (amount = uHurt, visual only)
   for (const k in mats) {
     mats[k].onBeforeCompile = (sh) => {
       sh.uniforms.uWet = ch.u.uHurt;
+      sh.uniforms.uRim = rim;
       sh.vertexShader = 'varying vec3 vWet;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vWet = position;');
-      sh.fragmentShader = `uniform vec4 uWet; varying vec3 vWet;
+      sh.fragmentShader = `uniform vec4 uWet; uniform vec4 uRim; varying vec3 vWet;
         float wh(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
         float wn(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
           return mix(mix(mix(wh(i), wh(i+vec3(1,0,0)), f.x), mix(wh(i+vec3(0,1,0)), wh(i+vec3(1,1,0)), f.x), f.y),
@@ -183,9 +190,15 @@ export function buildToon(ch, i) {
           wet = smoothstep(0.0, 0.03, n - (0.78 - 0.42 * uWet.a));
           glint = wet * smoothstep(0.66, 0.74, wn(vWet * vec3(30.0, 14.0, 30.0)));
           diffuseColor.rgb = mix(diffuseColor.rgb, uWet.rgb * 0.95 + diffuseColor.rgb * 0.3, wet * 0.7);
-        }`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vec3(glint * 0.55);');
+        }`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vec3(glint * 0.55);')
+        // Fresnel rim: a thin edge of light in the team colour on the silhouette. It lifts the kid off the background
+        // (sand and water are bright and busy) and tells the sides apart at a glance. Two dot products, no texture.
+        .replace('#include <opaque_fragment>', `float iwRim = 1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0);
+        iwRim = smoothstep(0.52, 0.9, iwRim) * uRim.a;
+        outgoingLight = mix(outgoingLight, uRim.rgb * 1.35 + outgoingLight * 0.25, iwRim * 0.75);
+        #include <opaque_fragment>`);
     };
-    mats[k].customProgramCacheKey = () => 'toon-wet';
+    mats[k].customProgramCacheKey = () => 'toon-wet-rim';
   }
   const meshes = [], lines = [];
   const add = (geo, mat, name, shadow) => {
@@ -205,7 +218,7 @@ export function buildToon(ch, i) {
     name: t.name,
     // the doodle bodies are thicker than the kid: the water tank sits this much further back (and higher)
     tank: [[-0.12, 0], [-0.05, 0], [-0.18, 0.07]][TOONS.indexOf(t) % 3],
-    setColor(c) { teamColor.copy(c); mats.team.color.copy(c); },
+    setColor(c) { teamColor.copy(c); mats.team.color.copy(c); setRim(c); },
     // outlines are a few pixels wide: past this distance they cost draws nobody can see
     detail(near) { let top = ch.root; while (top?.parent) top = top.parent; for (const m of lines) m.visible = near || !!top?.userData.toonLight; },
     dispose() { for (const k in mats) mats[k].dispose(); },

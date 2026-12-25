@@ -88,7 +88,7 @@ export class Renderer {
     // smoke test and dev tools) turns them back on so a broken shader still fails loudly.
     r.debug.checkShaderErrors = typeof location !== 'undefined' && new URLSearchParams(location.search).has('shadercheck');
     r.outputColorSpace = THREE.SRGBColorSpace;
-    r.toneMapping = THREE.NeutralToneMapping;
+    r.toneMapping = typeof location !== 'undefined' && new URLSearchParams(location.search).has('aces') ? THREE.ACESFilmicToneMapping : THREE.NeutralToneMapping;
     r.toneMappingExposure = 1.0;
     r.info.autoReset = false;
     r.shadowMap.enabled = true;

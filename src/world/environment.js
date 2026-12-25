@@ -759,6 +759,20 @@ void main() {
   body += uSeaCrest * smoothstep(0.55, 0.95, crest) * (0.3 + 0.7 * shadow) * 0.4 * mix(0.25, 1.0, detail);
   float NdL = max(dot(N, uSunDir), 0.0);
   vec3 lit = body * (uSeaAmbient + uSunLight * (0.4 + 0.6 * NdL) * shadow * 0.55);
+#ifndef NO_CAUSTICS
+  // caustics: the sun's moving light net on the shallow water next to the deck (the channels, the beach edge). Two
+  // ridged reads of the wave texture, near the camera only; deep water and shade keep the plain body colour.
+  float cauZ = smoothstep(9.0, 0.6, dEdge) * step(0.0, dEdge) * (1.0 - smoothstep(25.0, 110.0, dist)) * (1.0 - under);
+  if (cauZ > 0.001) {
+    vec2 cp = p * 0.36 + g * 0.35;
+    float c1 = texture2D(uWaveTex, cp + uTime * vec2(0.021, 0.013)).z;
+    float c2 = texture2D(uWaveTex, cp * 1.41 + vec2(0.31, 0.77) - uTime * vec2(0.016, 0.024)).z;
+    float r1 = 1.0 - abs(c1 * 2.0 - 1.0), r2 = 1.0 - abs(c2 * 2.0 - 1.0);
+    float cau = pow(r1, 7.0) * 0.6 + pow(r2, 7.0) * 0.6 + pow(r1 * r2, 5.0) * 1.6;
+    lit = mix(lit, lit * vec3(0.9, 1.08, 1.08) + uSeaShallow * 0.08, cauZ * 0.5);   // clearer, greener shallows
+    lit += (uSunLight * 0.55 + vec3(0.15)) * uSeaShallow * cau * cauZ * shadow * 0.9;
+  }
+#endif
 
   // reflection of the sky
   vec3 R = reflect(-V, N);
@@ -1794,6 +1808,7 @@ export class Environment {
     geo.setIndex(idx);
     const uniforms = { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), ...this.U };
     this.seaMat = new THREE.ShaderMaterial({ name: 'Sea', uniforms, vertexShader: SEA_VERT, fragmentShader: SEA_FRAG, lights: true, fog: false });
+    if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('nocaustics')) this.seaMat.defines.NO_CAUSTICS = '';   // A/B shots
     this.sea = new THREE.Mesh(geo, this.seaMat);
     this.sea.name = 'Sea';
     this.sea.position.y = WATER_Y;

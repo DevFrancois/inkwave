@@ -17,6 +17,10 @@ import { MAP_LAYOUTS } from './world/maps.js';
 import { PaintSystem } from './world/paint.js';
 import { createLevelMaterial, setLevelLamps } from './world/levelMaterial.js';
 import { SwimWake } from './fx/swimWake.js';
+import { ContactShadows } from './fx/contactShadows.js';
+// graphics A/B switches for comparison shots: ?nostaticsh, ?nocontact
+const _gfxQ = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams();
+const STATIC_SH_OFF = _gfxQ.has('nostaticsh'), CONTACT_OFF = _gfxQ.has('nocontact');
 import { Decor } from './world/decor.js';
 import { createMuralTexture } from './world/murals.js';
 import { layoutThumbSVG } from './world/mapThumb.js';
@@ -118,7 +122,11 @@ class Game {
       // shadows, and the phone that had ever opened the quality row would quietly be the slow one.
       let changed = false;
       if (storedRaw?.qualityChosen !== true && this.settings.quality !== 'low') { this.settings.quality = 'low'; changed = true; }
-      if (storedRaw?.shadowsChosen !== true && this.settings.shadows !== false) { this.settings.shadows = false; changed = true; }
+      // Shadows on phones come back in "static" form (main._frame): the sun's shadow map is drawn once per stage for
+      // the world alone, so a match pays only for reading it, never for redrawing it. Kids get contact shadows instead.
+      // Moved once (gfxV1) for phones that had the old "off" default stored; a player's own choice always stays.
+      if (storedRaw?.shadowsChosen !== true && !this.settings.gfxV1) { this.settings.shadows = true; changed = true; }
+      if (!this.settings.gfxV1) { this.settings.gfxV1 = true; changed = true; }
       if (changed) saveJSON('inkwave.settings', this.settings);
     }
     // Touch devices also halve the two largest GPU allocations. The tiers are sized for a desktop GPU; on a phone the
@@ -268,7 +276,8 @@ class Game {
       this.texlib = await createTextureLibrary(G.renderer, { size: (q.paintAtlas >= 4096 ? 512 : 256) * this.memK });
     } catch (e) { console.error('[inkwave] texture library failed — procedural fallback', e); this.texlib = null; }
     await this._buildWorld(map);
-    this.zoneMarks = new ZoneMarks(scene);   // Zone Control ground markings: build / clear themselves on 'match:state'
+    this.zoneMarks = new ZoneMarks(scene);
+    this.contactShadows = new ContactShadows(scene);   // Zone Control ground markings: build / clear themselves on 'match:state'
     await progress(0.4, 'Filling the harbor…');
     const B = G.level.bounds;
     G.env = new envMod.Environment(G.renderer, scene, { bounds: B, theme: this.theme, shadowSize: q.shadowSize, footprint: this._footprint(G.level), forceDeckField: this.touchMode });
@@ -440,6 +449,33 @@ class Game {
   }
 
   // Baked AO (tools/bake-ao.mjs). Applied only when the bake matches this exact layout.
+  // Static shadow mode: redraw the sun's shadow map (stage only) for a few frames after the stage, the light or the
+  // shadow setting change, and never otherwise. Kids never cast into it (castShadow off while the mode is on).
+  _bakeStaticShadow(sm, on, mainDrawn) {
+    for (const a of G.actors || []) {
+      const root = a.character?.root;
+      if (!root || !!root.userData.iwShOff === on) continue;
+      root.traverse((o) => { if (o.isMesh) { if (on) { o.userData.iwCast = o.castShadow; o.castShadow = false; } else if (o.userData.iwCast !== undefined) o.castShadow = o.userData.iwCast; } });
+      root.userData.iwShOff = on;
+    }
+    if (!on) { this._shKey = null; return; }
+    const env = G.env, sun = env?.sun;
+    if (!sun || !sm.enabled) { this._shKey = null; return; }
+    const d = env.U?.uSunDir?.value;
+    const key = `${this.worldKey}|${d ? d.x.toFixed(3) + d.y.toFixed(3) + d.z.toFixed(3) : ''}|${sun.shadow.mapSize.x}|${sun.shadow.camera.left.toFixed(1)}|${G.actors?.length || 0}`;
+    // a few frames after every change: the stage's props and lightmap can still be landing right after a rebuild
+    if (key !== this._shKey) { this._shKey = key; this._shFrames = 2; this._shSince = 0; }
+    // only frames that draw the match scene count (the lobby / intro set draws its own scene and would use the redraw up)
+    if (!mainDrawn) return;
+    // plus a quiet refresh every ~5 s, for anything on the stage that moves slowly (moored boats, swinging props)
+    this._shTick = (this._shTick || 0) + 1;
+    this._shSince = (this._shSince || 0) + 1;
+    // ... and again a few times over the first seconds: props and kits keep landing after the stage is swapped in
+    const again = this._shSince === 20 || this._shSince === 90 || this._shSince === 240;
+    if (this._shTick >= 300 || again) { this._shTick = 0; this._shFrames = Math.max(this._shFrames || 0, 1); }
+    if (this._shFrames > 0) { this._shFrames--; sm.needsUpdate = true; }
+  }
+
   async _loadLightmap(level, layoutId) {
     try {
       const meta = await (await fetch(`assets/lightmaps/${layoutId}.json`, { cache: 'no-cache' })).json();
@@ -1376,7 +1412,17 @@ class Game {
     const sm = G.renderer.shadowMap;
     sm.autoUpdate = false;
     this._frameN = (this._frameN || 0) + 1;
-    if (this.settings.quality !== 'low' || (this._frameN & 1)) sm.needsUpdate = true;
+    // Static shadow mode (phones on the low preset): the shadow map holds the stage only and is redrawn just when the
+    // stage or the sun changes, so the per-frame shadow pass (every caster drawn again) is gone. Kids, which move,
+    // are left out of it and get contact shadows (fx/contactShadows.js).
+    const staticSh = this.touchMode && this.settings.quality === 'low' && !STATIC_SH_OFF;
+    this._bakeStaticShadow(sm, staticSh, !setUp && !this._skipRender);
+    if (staticSh) { /* shadow map redrawn only on change (above) */ }
+    else if (this.settings.quality !== 'low' || (this._frameN & 1)) sm.needsUpdate = true;
+    if (this.contactShadows) {
+      this.contactShadows.enabled = !CONTACT_OFF && (staticSh || this.settings.shadows === false);
+      this.contactShadows.update();
+    }
     if (!this._skipRender) {
       if (!setUp) this.R.render();
       if (this.showcase.mode) sm.needsUpdate = true;
