@@ -12,8 +12,8 @@ export function installLoading(Menus, { h, logoMarkup, richText, TIPS }) {
       const tipText = h('div', { class: 'px-tip__text' });
       const pct = h('b', { class: 'px-pct' }, '0%');
       const svg = `<svg viewBox="0 0 100 126" overflow="visible"><defs><clipPath id="pxBal"><path d="${BALLOON}"/></clipPath></defs>
-        <path d="${BALLOON}" fill="rgba(150,220,255,.38)"/>
-        <g clip-path="url(#pxBal)"><g class="px-bal__lvl"><path class="px-bal__wv" d="M-100 6 Q-87.5 0 -75 6 T-50 6 T-25 6 T0 6 T25 6 T50 6 T75 6 T100 6 T125 6 T150 6 T175 6 T200 6 V200 H-100Z"/></g></g>
+        <path d="${BALLOON}" fill="rgba(225,244,255,.82)"/>
+        <g clip-path="url(#pxBal)"><g class="px-bal__lvl"><path class="px-bal__wv2" d="M-100 7 Q-87.5 13 -75 7 T-50 7 T-25 7 T0 7 T25 7 T50 7 T75 7 T100 7 T125 7 T150 7 T175 7 T200 7 V200 H-100Z"/><path class="px-bal__wv" d="M-100 8 Q-87.5 -1 -75 8 T-50 8 T-25 8 T0 8 T25 8 T50 8 T75 8 T100 8 T125 8 T150 8 T175 8 T200 8 V200 H-100Z"/>${[[30,3.2,0],[58,2.2,.7],[44,2.8,1.3],[70,1.8,.4],[38,1.6,1.8],[62,2.6,2.2]].map(([x,r,d])=>`<circle class="px-bal__bub" cx="${x}" cy="128" r="${r}" style="animation-delay:-${d}s"/>`).join('')}</g></g>
         <path d="${BALLOON}" fill="none" stroke="#1d2340" stroke-width="3.5" stroke-linejoin="round"/></svg>`;
       const bal = h('div', { class: 'px-bal' },
         h('div', { class: 'px-bal__shape', html: svg }),
@@ -26,8 +26,9 @@ export function installLoading(Menus, { h, logoMarkup, richText, TIPS }) {
         bal, h('div', { class: 'px-pop' }, ...drops), label,
         h('div', { class: 'px-tip px-tip--towel' }, h('span', { class: 'px-tip__tag' }, 'TIP'), tipText),
         h('div', { class: 'px-ver' }, `v${this._version()}`));
-      let lvl = null, tipIdx = Math.floor(Math.random() * TIPS.length), tipT = 0, last = -1;
-      const setTip = () => { tipText.innerHTML = richText(TIPS[tipIdx % TIPS.length]); };
+      let lvl = null, tipIdx = 0, tipT = 0, last = -1;
+      const order = TIPS.map((t) => [Math.random(), t]).sort((x, y) => x[0] - y[0]).map((x) => x[1]); // a new shuffled run each load
+      const setTip = () => { tipText.innerHTML = richText(order[tipIdx % order.length]); };
       setTip();
       return {
         el, noCursor: true,

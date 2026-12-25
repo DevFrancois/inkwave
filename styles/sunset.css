@@ -302,3 +302,38 @@
   .iw-touch-rotate span { font: 700 16px/1.2 'Baloo 2', sans-serif; color: #fff; white-space: nowrap; }
   .iw-touch-rotate i { font-size: 20px; }
 }
+/* loading balloon, big on every screen (Dec 25): one size variable drives the balloon, its tag and the burst */
+.px-load--balloon { --bw: min(56vmin, 40vh, 420px); }
+.px-load--balloon .px-bal { width: var(--bw); top: calc(44vh - var(--bw) * .72); }
+.px-load--balloon .px-bal__tag { left: calc(50% + var(--bw) * .1); font-size: calc(var(--bw) * .055); }
+.px-load--balloon .px-pct { font-size: calc(var(--bw) * .14); }
+.px-load--balloon .px-pop { top: calc(44vh - var(--bw) * .1); }
+.px-load--balloon .px-drop { width: calc(var(--bw) * .11); height: calc(var(--bw) * .14); margin: calc(var(--bw) * -.07) 0 0 calc(var(--bw) * -.055); border-width: calc(var(--bw) * .012); }
+.px-load--balloon .px-drop, .px-load--balloon .px-pop .px-drop { --reach: calc(var(--bw) * .95); }
+.px-pop .px-drop { transform: rotate(var(--a)) translateY(calc(var(--reach, 30vmin) * var(--d) * -1)); }
+@keyframes px-fly { from { translate: 0 0; } to { transform: rotate(var(--a)) translateY(calc(var(--reach, 30vmin) * var(--d) * -1)); } }
+.px-bal__wv2 { fill: #8fd3ff; animation: px-wavex 2.3s linear infinite reverse; }
+.px-bal__wv { fill: #2b9bff; }
+.px-bal__bub { fill: rgba(255, 255, 255, .7); animation: px-bub 2.6s ease-in infinite; }
+@keyframes px-bub { 0% { transform: translateY(0); opacity: 0; } 15% { opacity: .9; } 85% { opacity: .9; } 100% { transform: translateY(-112px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .px-bal__bub, .px-bal__wv2 { animation: none; } }
+/* loading: blue gradient sky (his ask, Dec 25); the balloon gets a white glow so the blue water still stands out */
+.px-load--balloon { background: radial-gradient(ellipse 80% 55% at 50% 40%, rgba(140, 215, 255, .55) 0%, rgba(140, 215, 255, 0) 70%), linear-gradient(180deg, #0a2463 0%, #1450c4 48%, #2f97ee 78%, #6cc8ff 100%); }
+.px-load--balloon .px-sunglow { background: repeating-conic-gradient(from 0deg, rgba(255, 255, 255, .14) 0 6deg, rgba(255, 255, 255, 0) 6deg 18deg); }
+.px-load--balloon .px-dots { background: radial-gradient(rgba(255, 255, 255, .13) 22%, transparent 24%) 0 0 / 5vmin 5vmin; }
+.px-load--balloon .px-bal__shape { filter: drop-shadow(0 0 calc(var(--bw) * .035) rgba(255, 255, 255, .95)) drop-shadow(0 calc(var(--bw) * .03) calc(var(--bw) * .06) rgba(5, 20, 60, .45)); }
+.px-load--balloon .px-label { color: #fff; }
+.px-load--balloon .px-ver { color: rgba(255, 255, 255, .7); }
+/* loading tips: a readable size on every screen, not tied to the 16:9 unit */
+.px-load--balloon .px-tip { width: min(92vw, 780px); bottom: max(2.4vh, 12px); font: 700 clamp(15px, calc(1.6vmin + 9px), 24px) / 1.3 'Baloo 2', 'Rubik', sans-serif; }
+.px-load--balloon .px-tip__tag { font-size: clamp(12px, calc(1.2vmin + 7px), 19px); }
+.px-load--balloon .px-tip--towel { padding: max(.7vmin, 4px); padding-left: max(1.2vmin, 7px); border-radius: max(1.2vmin, 8px); background: repeating-linear-gradient(90deg, #ff5f6d 0 max(3vmin, 16px), #fff max(3vmin, 16px) max(6vmin, 32px)); }
+.px-load--balloon .px-tip--towel .px-tip__text { border-radius: max(.8vmin, 6px); padding: .55em .9em; color: #1d2340; min-height: 2.6em; display: flex; align-items: center; }
+/* fit on short landscape screens, keep the tip tag clear of the towel text, label readable on the sand */
+.px-load--balloon { --bw: min(56vmin, 34vh, 420px); }
+.px-load--balloon .px-bal { top: calc(40vh - var(--bw) * .72); }
+.px-load--balloon .px-pop { top: calc(40vh - var(--bw) * .1); }
+.px-load--balloon .px-tip--towel .px-tip__text { margin-left: 0; }
+.px-load--balloon .px-tip--towel { gap: max(.8vmin, 6px); }
+.px-load--balloon .px-label { top: 82.5vh; color: #7a3e0e; font-size: clamp(12px, calc(1.1vmin + 7px), 18px); }
+@media (max-height: 500px) { .px-load--balloon { --bw: min(56vmin, 31vh, 420px); } .px-load--balloon .px-label { top: 75vh; color: #7a3e0e; } }
