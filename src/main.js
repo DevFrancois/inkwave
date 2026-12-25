@@ -1705,5 +1705,15 @@ game.boot().catch((e) => {
   try { progs = (game.R?.renderer?.info?.programs || []).map((p) => p.name || '?').join(' | ') || 'none'; } catch { /* renderer never built */ }
   window.__beacon?.('boot', `programs=[${progs}] :: ` + ((e && e.stack) || e));   // reaches the dev server's log
   const el = document.getElementById('boot-error');
-  if (el) { el.textContent = 'Something went wrong while loading: ' + e.message; el.style.display = 'block'; }
+  if (el && (e?.noWebGL || /WebGL context/i.test(String(e?.message)))) {
+    // the browser would not open 3D at all: say what helps instead of a bare engine error, and offer a retry
+    el.innerHTML = '';
+    const p = (t) => { const d = document.createElement('div'); d.textContent = t; d.style.marginBottom = '0.6em'; el.appendChild(d); };
+    p('Your browser could not start 3D graphics right now.');
+    p('Close the browser completely and open it again. If it still fails: turn on hardware acceleration in the browser settings, update the browser, or try Chrome.');
+    const b = document.createElement('button'); b.textContent = 'Try again';
+    b.style.cssText = 'margin-top:0.4em;padding:0.5em 1.4em;border:0;border-radius:0.6em;font:inherit;font-weight:700;background:#fff;color:#c4223a;cursor:pointer';
+    b.onclick = () => location.reload(); el.appendChild(b);
+    el.style.display = 'block';
+  } else if (el) { el.textContent = 'Something went wrong while loading: ' + e.message; el.style.display = 'block'; }
 });

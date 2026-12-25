@@ -82,7 +82,19 @@ function isAppleGPU(gl) {
 
 export class Renderer {
   constructor(container, settings) {
-    const r = (this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', stencil: false }));
+    // Some browsers refuse the first request (a busy or blocklisted GPU, a GPU process that just restarted, the
+    // high-performance hint on a few Android tablets): ask again with plainer settings before giving up.
+    const tries = [
+      { antialias: false, powerPreference: 'high-performance', stencil: false },
+      { antialias: false, powerPreference: 'default', stencil: false, failIfMajorPerformanceCaveat: false },
+      {},
+    ];
+    let made = null, lastErr = null;
+    for (const opt of tries) {
+      try { made = new THREE.WebGLRenderer(opt); break; } catch (e) { lastErr = e; console.warn('[renderer] WebGL context refused with', JSON.stringify(opt), e?.message); }
+    }
+    if (!made) { const e = new Error('WebGL context: ' + (lastErr?.message || 'unavailable')); e.noWebGL = true; throw e; }
+    const r = (this.renderer = made);
     // Shader status checks make every compile synchronous (the main thread waits on the GPU process for the link
     // result): a mid-game compile then stalls input, netcode and all. Players run without them; ?shadercheck (the
     // smoke test and dev tools) turns them back on so a broken shader still fails loudly.
