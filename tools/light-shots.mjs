@@ -3,7 +3,7 @@
 // probe per stage/time (GPU-synced frame time via debug.step + a 1-px readback, draw calls, triangles).
 //
 // usage: node tools/light-shots.mjs <outDir> [--only tidewater,halyard] [--time day|dusk] [--q high] [--cams hero,play]
-//                                   [--perf] [--w 1600 --h 900] [--base http://localhost:8490] [--extra '{"top":{pos,look,fov}}'] [--pre "js"] [--ab "js A" "js B"]
+//                                   [--qs 'weather=rain'] [--perf] [--w 1600 --h 900] [--base http://localhost:8490] [--extra '{"top":{pos,look,fov}}'] [--pre "js"] [--ab "js A" "js B"]
 // outputs: <outDir>/<stage>-<time>-<cam>.png, <outDir>/perf.json (with --perf)
 // One headless Chrome for the whole run; always closed (also on error / SIGINT).
 import puppeteer from 'puppeteer-core';
@@ -162,7 +162,7 @@ try {
       try { const k = 'inkwave.settings'; const s = JSON.parse(localStorage.getItem(k) || '{}') || {}; localStorage.setItem(k, JSON.stringify({ ...s, quality: q, fovMode: 'h', shadows: true, bloom: true })); } catch { /* */ }
     }, QUAL);
     const t0 = Date.now();
-    await page.goto(`${BASE}/?map=${m.id}&time=${time}&skipTitle&shadercheck`, { waitUntil: 'load', timeout: 180000 });
+    await page.goto(`${BASE}/?map=${m.id}&time=${time}&skipTitle&shadercheck${opt('qs', '') ? '&' + opt('qs', '') : ''}`, { waitUntil: 'load', timeout: 180000 });
     await page.waitForFunction("window.__inkwave && __inkwave.menus && __inkwave.menus.current === 'main' && window.__G && __G.level && __G.env && __G.actors && __G.actors.length", { timeout: 180000, polling: 250 });
     const C = { ...CAMS[m.id], ...EXTRA };
     C.kids = C.kids.map((k) => [...k]);

@@ -269,6 +269,7 @@ class Game {
     if (!mapOfflineOk(map.id) && !DEV_STAGE) { console.info(`[inkwave] ${map.name} is online only — booting ${OFFLINE_MAPS[0].name}`); map = OFFLINE_MAPS[0]; }
     this.time = params.get('time') === 'dusk' || params.get('map') === 'sunset' ? 'dusk' : (this.settings.timeOfDay === 'dusk' ? 'dusk' : 'day');
     this.theme = mapTheme(map, this.time);
+    this.weather = this._pickWeather();
     const q = QUALITY[this.settings.quality] || QUALITY.high;
     this.murals = await createMuralTexture();
     try {
@@ -280,7 +281,7 @@ class Game {
     this.contactShadows = new ContactShadows(scene);   // Zone Control ground markings: build / clear themselves on 'match:state'
     await progress(0.4, 'Filling the harbor…');
     const B = G.level.bounds;
-    G.env = new envMod.Environment(G.renderer, scene, { bounds: B, theme: this.theme, shadowSize: q.shadowSize, footprint: this._footprint(G.level), forceDeckField: this.touchMode });
+    G.env = new envMod.Environment(G.renderer, scene, { bounds: B, theme: this.theme, weather: this.weather, shadowSize: q.shadowSize, footprint: this._footprint(G.level), forceDeckField: this.touchMode });
     if (G.env.envMap) scene.environment = G.env.envMap;
     // sky-fill balance (scene.environmentIntensity, hemisphere) + per-theme exposure are the environment theme's job
     // (Environment.setTheme), so a stage/time looks the same booted into or switched to mid-session
@@ -858,6 +859,15 @@ class Game {
 
   // ---------------------------------------------------------------------------------------- match flow
   // lamps, signs, lit windows: follow the environment's night factor (0 day / golden … 1 dusk)
+  /** The weather for the next match: ?weather= (clear|cloudy|rain) wins, else settings.weather; 'random' rolls one
+   *  (mostly sunny, sometimes overcast, now and then rain). Cosmetic only, so online players may each see their own. */
+  _pickWeather() {
+    const w = new URLSearchParams(location.search).get('weather') || this.settings.weather || 'random';
+    if (w === 'clear' || w === 'cloudy' || w === 'rain') return w;
+    const r = Math.random();
+    return r < 0.6 ? 'clear' : r < 0.85 ? 'cloudy' : 'rain';
+  }
+
   _applyNight() {
     const k = G.env?.getSkyColors?.()?.night ?? 0;
     this.props?.setNight?.(k); this.decor?.setNight?.(k);
@@ -901,9 +911,10 @@ class Game {
     await this._buildWorld(map, opts.mode);   // no-op when this stage (+ mode variant) is already built
     const theme = mapTheme(map, opts.time);
     this.time = opts.time === 'dusk' ? 'dusk' : 'day';
-    if (theme !== this.theme) {
-      this.theme = theme;
-      G.env.setTheme?.(theme);
+    const weather = this._pickWeather();   // weather is rolled per match (settings.weather), visual only
+    if (theme !== this.theme || weather !== this.weather) {
+      this.theme = theme; this.weather = weather;
+      G.env.setTheme?.(theme, weather);
       if (G.env.envMap) G.scene.environment = G.env.envMap;
       G.fx.setLighting?.(G.env.getSkyColors?.());
     }
@@ -993,9 +1004,10 @@ class Game {
     await this._buildWorld(map, cfg.mode);   // no-op when this stage (+ mode variant) is already built
     const theme = mapTheme(map, cfg.time);
     this.time = cfg.time === 'dusk' ? 'dusk' : 'day';
-    if (theme !== this.theme) {
-      this.theme = theme;
-      G.env.setTheme?.(theme);
+    const weather = this._pickWeather();   // weather is rolled per match (settings.weather), visual only
+    if (theme !== this.theme || weather !== this.weather) {
+      this.theme = theme; this.weather = weather;
+      G.env.setTheme?.(theme, weather);
       if (G.env.envMap) G.scene.environment = G.env.envMap;
       G.fx.setLighting?.(G.env.getSkyColors?.());
     }

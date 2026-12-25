@@ -600,6 +600,7 @@ export const DEFAULT_SETTINGS = {
   fpsCap: 0,                // frame rate limit: 0 = match the display (120 on ProMotion Macs), else 60 / 30
   master: 0.8, music: 0.6, sfx: 0.85,
   colorblind: false,
+  weather: 'random',        // 'random' (rolled per match) | 'clear' | 'cloudy' | 'rain' — cosmetic only
   minimap: true,
   matchLength: 180,
   lastMode: 'turf',         // battle mode last picked on the stage select: 'turf' | 'zones'
