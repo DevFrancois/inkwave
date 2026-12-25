@@ -1,52 +1,48 @@
 #!/usr/bin/env python3
-"""Fail the Pages build if the generated site is incomplete or stale."""
+"""Fail the Pages build if the generated site is incomplete or stale.
+
+The site ships bundled (tools/bundle.mjs): all game code and three.js in one minified file at src/game/main.js,
+index.html pointing at it and no import map. Asset URLs in the sources are written relative to depth 2
+(new URL('../../assets/...', import.meta.url)), which is why the bundle sits at src/game/.
+"""
 import os
 import re
 import sys
 
 ROOT = "dist"
+BUNDLE = "src/game/main.js"
 required = [
     "index.html",
-    "src/main.js",
-    "src/ui/menus.js",
-    "src/ui/hud.js",
-    "src/game/character.js",
-    "src/world/paint.js",
-    "src/world/levelMaterial.js",
+    BUNDLE,
     "styles/ui.css",
     "styles/hud.css",
-    "vendor/three/build/three.module.js",
+    "assets/fonts/TitanOne-latin.woff2",
 ]
 missing = [p for p in required if not os.path.isfile(os.path.join(ROOT, p))]
 if missing:
     sys.exit("Missing generated files: " + ", ".join(missing))
 
 html = open(os.path.join(ROOT, "index.html"), encoding="utf-8").read()
-if './src/main.js' not in html or 'type="importmap"' not in html:
-    sys.exit("Generated index.html is missing the game entry point or Three.js import map")
+if './' + BUNDLE not in html:
+    sys.exit("Generated index.html does not load the bundled game (./" + BUNDLE + ")")
+if 'type="importmap"' in html:
+    sys.exit("Generated index.html still carries the import map (the bundle needs none)")
 
-# Check every relative JS import resolves in the published directory.
-unresolved = []
-for base, _, files in os.walk(os.path.join(ROOT, "src")):
-    for name in files:
-        if not name.endswith(".js"):
-            continue
-        path = os.path.join(base, name)
-        source = open(path, encoding="utf-8").read()
-        for spec in re.findall(r"""(?:from\s*|import\s*\()(['"])(\.{1,2}/[^'"]+)\1""", source):
-            rel = spec[1]
-            target = os.path.normpath(os.path.join(base, rel))
-            if not os.path.isfile(target):
-                unresolved.append(f"{path}: {rel}")
-if unresolved:
-    sys.exit("Unresolved relative imports:\n" + "\n".join(unresolved))
+bundle = open(os.path.join(ROOT, BUNDLE), encoding="utf-8").read()
+size = len(bundle.encode("utf-8"))
+if size < 1_000_000:
+    sys.exit(f"Bundle is suspiciously small ({size} bytes)")
+# One file: no bare 'three' import and no relative module imports left to fetch at run time.
+left = re.findall(r"""(?:from\s*|import\s*\()(['"])((?:\.{1,2}/|three)[^'"]*)\1""", bundle)
+if left:
+    sys.exit("Bundle still imports modules at run time: " + ", ".join(sorted({x[1] for x in left})[:10]))
+if os.path.isdir(os.path.join(ROOT, "vendor")):
+    sys.exit("dist/vendor should be gone after bundling")
 
-# Ensure the uploaded bundle is the exact source snapshot built by this job.
+# Ensure the uploaded styles are the exact snapshot built by this job.
 for rel in required:
-    if rel.startswith(("src/", "styles/")):
-        source_path = rel
-        built_path = os.path.join(ROOT, rel)
-        if open(source_path, "rb").read() != open(built_path, "rb").read():
+    if rel.startswith("styles/"):
+        if open(rel, "rb").read() != open(os.path.join(ROOT, rel), "rb").read():
             sys.exit(f"Stale or modified build output: {rel}")
 
-print(f"GUERRILLA bundle verified: {len(required)} required files; relative imports resolved.")
+print(f"GUERRILLA bundle verified: {BUNDLE} {size / 1048576:.2f} MB, {len(required)} required files.")

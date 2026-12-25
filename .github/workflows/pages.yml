@@ -33,6 +33,12 @@ jobs:
           python-version: "3.x"
       - name: Build static game
         run: python3 tools/build-dist.py
+      # Lighter loading: pack the ~190 game modules + three.js into one minified file (tools/bundle.mjs). A phone then
+      # makes about a dozen requests instead of ~180 chained ones, and downloads about a third less.
+      - name: Install bundler
+        run: npm install --no-save --no-package-lock esbuild@0.24
+      - name: Bundle game code into one file
+        run: node tools/bundle.mjs --out dist
       - name: Verify published bundle
         run: python3 tools/verify-build.py
       - name: Configure Pages
