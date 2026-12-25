@@ -250,3 +250,17 @@
 .iw-ui .iw-online .iw-wchip__edit, .iw-ui .iw-lobby .iw-wchip__edit { background: rgba(255, 255, 255, .12); color: #fff; box-shadow: none; }
 .iw-ui .iw-online .iw-wchip.is-focus, .iw-ui .iw-lobby .iw-wchip.is-focus { transform: translateY(-2px); animation: none; background-color: transparent; box-shadow: inset 0 0 0 2px #ffb03d; }
 .iw-ui .iw-online .iw-wchip.is-focus .iw-wchip__edit, .iw-ui .iw-lobby .iw-wchip.is-focus .iw-wchip__edit { background: var(--sun); color: #fff; }
+
+/* ---- water drops (splatSVG now draws a drop): keep them upright and still, the water inside does the moving */
+.iw-lu__vsplat, .iw-bb__embsplat, .iw-cred__endsplat, .iw-res__splat svg, .iw-hubcard__blob svg, .iw-lcd__splat, .iw-news__herosplat { animation: none !important; }
+.iw-pause__title { padding-left: calc(var(--u) * 6.6); }
+.iw-pause__blob { transform: translateY(-50%); left: calc(var(--u) * -.6); width: calc(var(--u) * 7); z-index: 0; }
+.iw-modal__splat { transform: translateX(-50%); }
+.iw-res__splat { transform: translateY(-50%); }
+.iw-kcard__splat, .iw-spl__splat { rotate: none; scale: 1; }
+.iw-ticket.is-sel .iw-ticket__ink, .iw-wcard.is-equipped .iw-wcard__blob, .iw-ltile.is-on .iw-ltile__blob { transform: translate(-50%, -50%) scale(1); }
+.iw-ticket.is-sel .iw-ticket__ink { transform: scale(1); }
+.iw-res__head { padding-left: calc(var(--u) * 6.4); }
+.iw-res__splat { left: calc(var(--u) * -.4); top: calc(var(--u) * 3.6); width: calc(var(--u) * 7); }
+.iw-res__title { text-shadow: 0 2px 14px rgba(26, 13, 46, .7); }
+.iw-res__head.is-lose .iw-res__title { rotate: none; }

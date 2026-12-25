@@ -170,12 +170,43 @@ export function splatShape(cx, cy, r, { arms = 9, seed = 7, armLen = 0.42, drops
   return { core: closedCurve(pts, 1), drops: ds };
 }
 /** SVG markup for a splat filled with `cls` (css class) or explicit fill. */
+// Old look: paint splats. Every caller now gets an animated water drop instead (same arguments, same box), so the
+// menus, pause screen and HUD banners show a drop that fills and sloshes. ?drops=off brings the splats back.
+const SPLATS = typeof location !== 'undefined' && new URLSearchParams(location.search).get('drops') === 'off';
+const DROP_D = 'M50 0 C50 0 8 52 8 84 A42 42 0 0 0 92 84 C92 52 50 0 50 0Z';
+let dropN = 0;
 export function splatSVG({ seed = 7, cls = 'iw-fa', fill = null, viewBox = 200, r = 58, arms = 9, drops = 7, extra = '' } = {}) {
   const c = viewBox / 2;
-  const s = splatShape(c, c, r, { seed, arms, drops });
   const fa = fill ? `fill="${fill}"` : `class="${cls}"`;
-  return `<svg viewBox="0 0 ${viewBox} ${viewBox}" aria-hidden="true" ${extra}><path ${fa} d="${s.core}"/>${s.drops
-    .map((d) => `<circle ${fa} cx="${d.x}" cy="${d.y}" r="${d.r}"/>`).join('')}</svg>`;
+  if (SPLATS) {
+    const s = splatShape(c, c, r, { seed, arms, drops });
+    return `<svg viewBox="0 0 ${viewBox} ${viewBox}" aria-hidden="true" ${extra}><path ${fa} d="${s.core}"/>${s.drops
+      .map((d) => `<circle ${fa} cx="${d.x}" cy="${d.y}" r="${d.r}"/>`).join('')}</svg>`;
+  }
+  return dropSVG({ seed, fa, viewBox, r, extra });
+}
+/** A water drop that fills up and sloshes (SVG + SMIL, no CSS needed). fa = fill attribute for the water colour. */
+export function dropSVG({ seed = 7, fa = 'class="iw-fa"', viewBox = 200, r = 58, extra = '' } = {}) {
+  const id = `wd${++dropN}`, c = viewBox / 2, k = (r * 1.55) / 100;
+  const x0 = c - 50 * k, y0 = c - 66 * k;
+  const R = (n) => { const v = Math.sin(seed * 12.9898 + n * 78.233) * 43758.5453; return v - Math.floor(v); };
+  const fillT = (5 + R(1) * 3).toFixed(2), waveT = (1.4 + R(2) * 0.8).toFixed(2), bobT = (2.6 + R(3) * 1.2).toFixed(2), d0 = (-R(4) * 6).toFixed(2);
+  const wave = 'M-120 0 Q-107.5 -7 -95 0 T-70 0 T-45 0 T-20 0 T5 0 T30 0 T55 0 T80 0 T105 0 T130 0 T155 0 T180 0 T205 0 T230 0 V200 H-120Z';
+  return `<svg viewBox="0 0 ${viewBox} ${viewBox}" aria-hidden="true" overflow="visible" ${extra}>
+  <defs><clipPath id="${id}"><path d="${DROP_D}"/></clipPath></defs>
+  <g transform="translate(${x0.toFixed(2)} ${y0.toFixed(2)}) scale(${k.toFixed(4)})">
+   <g><animateTransform attributeName="transform" type="translate" values="0 0;0 -4;0 0" dur="${bobT}s" begin="${d0}s" repeatCount="indefinite" calcMode="spline" keySplines=".45 0 .55 1;.45 0 .55 1"/>
+    <path d="${DROP_D}" ${fa} opacity=".28"/>
+    <g clip-path="url(#${id})"><g>
+      <animateTransform attributeName="transform" type="translate" values="0 104;0 40;0 52;0 40;0 104" keyTimes="0;.45;.6;.8;1" dur="${fillT}s" begin="${d0}s" repeatCount="indefinite" calcMode="spline" keySplines=".4 0 .3 1;.4 0 .6 1;.4 0 .6 1;.6 0 .8 1"/>
+      <g><animateTransform attributeName="transform" type="translate" values="0 0;50 0" dur="${waveT}s" repeatCount="indefinite"/>
+        <path d="${wave}" ${fa}/><path d="${wave.replace(/V200 H-120Z$/, '')}" fill="none" stroke="#fff" stroke-width="3" stroke-opacity=".75" stroke-linecap="round"/></g>
+    </g></g>
+    <ellipse cx="33" cy="62" rx="7.5" ry="14" transform="rotate(24 33 62)" fill="#fff" opacity=".75"/>
+    <circle cx="40" cy="38" r="3.4" fill="#fff" opacity=".65"/>
+    <path d="${DROP_D}" fill="none" stroke="#1a0d2e" stroke-width="5" stroke-linejoin="round" opacity=".85"/>
+   </g>
+  </g></svg>`;
 }
 
 // ---------------------------------------------------------------- text
