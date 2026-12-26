@@ -21,6 +21,7 @@ import { ContactShadows } from './fx/contactShadows.js';
 // graphics A/B switches for comparison shots: ?nostaticsh, ?nocontact
 const _gfxQ = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams();
 const LITE = typeof window !== 'undefined' && !!window.__wrLite;
+const NO3D = _gfxQ.has('no3d');
 const STATIC_SH_OFF = _gfxQ.has('nostaticsh') || LITE, CONTACT_OFF = _gfxQ.has('nocontact') || LITE;
 import { Decor } from './world/decor.js';
 import { createMuralTexture } from './world/murals.js';
@@ -173,6 +174,8 @@ class Game {
       const gl = this.R.renderer.getContext();
       const dbg = gl.getExtension('WEBGL_debug_renderer_info');
       const get = (k) => { const v = gl.getParameter(gl[k]); return Array.isArray(v) ? v.length : v; };
+      this._gpuName = String((dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)) || '?').slice(0, 60);
+      this._gpuCaps = `tex ${get('MAX_TEXTURE_SIZE')} · fu ${get('MAX_FRAGMENT_UNIFORM_VECTORS')} · vu ${get('MAX_VERTEX_UNIFORM_VECTORS')} · ft ${get('MAX_TEXTURE_IMAGE_UNITS')}`;
       window.__beacon?.('gpu', JSON.stringify({
         renderer: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER),
         webgl2: typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext,
@@ -195,7 +198,23 @@ class Game {
       // to blocking 3D for the site) and say so
       const wasLite = this.lite;
       try { localStorage.setItem('wr.lite', '1'); } catch (e) { /* private mode */ }
-      if (wasLite) { const el = document.getElementById('boot-error'); if (el) { el.textContent = 'The graphics chip stopped the game. Close the browser completely (swipe it away from your recent apps) and open the game again.'; el.style.display = 'block'; } return; }
+      // what was on screen when the chip gave up: a photo of this line is the only report we get from a player's device
+      let detail = '';
+      try {
+        const r = this.R.renderer, progs = (r.info.programs || []).map((p) => p.name || '?');
+        detail = [this._gpuName, this._gpuCaps, `lite ${this.lite ? 1 : 0}`, `screen ${G.menus?.current || '-'}`, `t ${Math.round(performance.now() / 1000)}s`,
+          `frames ${r.info.render.frame}`, `canvas ${r.domElement.width}x${r.domElement.height}`, `programs ${progs.length}: ${progs.slice(-4).join(', ')}`].join(' · ');
+        localStorage.setItem('wr.crash', detail.slice(0, 400));
+      } catch (e) { /* renderer gone */ }
+      if (wasLite) {
+        const el = document.getElementById('boot-error');
+        if (el) {
+          el.textContent = 'The graphics chip stopped the game. Close the browser completely (swipe it away from your recent apps) and open the game again.';
+          const d = document.createElement('div'); d.textContent = detail; d.style.cssText = 'margin-top:0.8em;font-size:0.72em;opacity:0.85;line-height:1.3;word-break:break-word'; el.appendChild(d);
+          el.style.display = 'block';
+        }
+        return;
+      }
       let n = []; try { n = JSON.parse(sessionStorage.getItem('guerrilla.gpu') || '[]').filter((t) => Date.now() - t < 600000); } catch (e) { /* private mode */ }
       if (n.length >= 3) return;
       n.push(Date.now()); try { sessionStorage.setItem('guerrilla.gpu', JSON.stringify(n)); } catch (e) { return; }
@@ -1465,7 +1484,9 @@ class Game {
       this.contactShadows.enabled = !CONTACT_OFF && (staticSh || this.settings.shadows === false);
       this.contactShadows.update();
     }
-    if (!this._skipRender) {
+    // tablet test page: ?no3d draws nothing 3D while a menu is up (finds whether the menu scene is what crashes a GPU)
+    const no3d = NO3D && G.mode !== 'match';
+    if (!this._skipRender && !no3d) {
       if (!setUp) this.R.render();
       if (this.showcase.mode) sm.needsUpdate = true;
       this.showcase.render();
