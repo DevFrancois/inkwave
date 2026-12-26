@@ -21,6 +21,8 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the tablet test pages are built from older commits (tools/test-pages.txt)
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -41,6 +43,19 @@ jobs:
         run: node tools/bundle.mjs --out dist
       - name: Verify published bundle
         run: python3 tools/verify-build.py
+      # Test pages next to the game, at prueba/<name>/: older builds and a test build, each with a big label, so a
+      # device that crashes can be checked against them. The main game above is not touched.
+      - name: Build test pages
+        run: |
+          grep -v '^#' tools/test-pages.txt | while IFS='|' read -r name ref label; do
+            [ -z "$name" ] && continue
+            d="/tmp/t-$name"
+            git worktree add --detach "$d" "$ref"
+            ln -s "$GITHUB_WORKSPACE/node_modules" "$d/node_modules"
+            (cd "$d" && python3 tools/build-dist.py && if [ -f tools/bundle.mjs ]; then node tools/bundle.mjs --out dist; fi)
+            mkdir -p dist/prueba && cp -r "$d/dist" "dist/prueba/$name"
+            python3 tools/label-test.py "dist/prueba/$name/index.html" "$label"
+          done
       - name: Configure Pages
         uses: actions/configure-pages@v5
         with:

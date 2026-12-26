@@ -1,0 +1,4 @@
+# Test pages published next to the game, under prueba/<name>/ (name|commit|label). Built by the Pages workflow.
+antes|fa8f371|PRUEBA 1 · versión del 24 de diciembre, antes de los gráficos nuevos
+graficos|3315e50|PRUEBA 2 · 25 de diciembre temprano, solo los gráficos nuevos
+hoy|a100171|PRUEBA 3 · versión de hoy en modo ultra ligero
