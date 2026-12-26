@@ -285,8 +285,9 @@ export class Actor {
     // ---- form: squid while the swim button is held. Swim + fire both held → the most recent press wins, so diving
     // mid-spray and popping out of the ink to shoot both work instantly (the pop-out shot is buffered, never lost).
     const fireWins = (intent.fire || this.fireBuffer > 0) && this._firePressT >= this._squidPressT;
-    // surf charge (dry ground only): ~4 s of surfing, then it cools off and recharges (~5 s) before the next ride
-    const sfOk = intent.squid && !this.surfLock && !this.climbing && !(spx && spx.noSquid) && !this.weaponRunner.lockT && !this.weaponRunner.rolling;
+    // propulsor charge (the right-hand tank; dry ground only): it lights only on a FULL tank, burns ~4 s, then refills
+    // (~5 s from empty) before the next boost. Letting go early keeps what is left, but the next light needs it full again.
+    const sfOk = intent.squid && (this.surfing || !this.surfLock) && !this.climbing && !(spx && spx.noSquid) && !this.weaponRunner.lockT && !this.weaponRunner.rolling;
     // start: on the ground, on anything but your own water (there you dive instead — unless you are shooting)
     const sfStart = this.grounded && this.form === 'kid' && (this.groundTeam !== 1 || fireWins);
     const surfing = sfOk && (this.surfing || sfStart) && !this._wetWallAhead();
@@ -296,7 +297,7 @@ export class Actor {
       if (surfing) G.fx?.burst(_v.copy(this.pos).setY(this.pos.y + 0.1), _v2.set(0, 1, 0), this.color, { count: 12, speed: 3.4, size: 0.08 });
     }
     if (surfing) this.surfE = Math.max(0, this.surfE - dt / P.surfTime); else this.surfE = Math.min(1, this.surfE + dt / P.surfRecharge);
-    if (this.surfE <= 0) this.surfLock = true; else if (this.surfE >= 0.45) this.surfLock = false;
+    this.surfLock = this.surfing ? this.surfE <= 0 : this.surfE < 1;
     // dive (the drop): own water, walls and the air — a drained board just drops you back to running
     const wantSquid = intent.squid && !surfing && !fireWins && !this.weaponRunner.busy() && !(spx && spx.noSquid)
       && (this.groundTeam === 1 || !this.grounded || this.climbing || this._wetWallAhead());
@@ -1027,7 +1028,7 @@ export class Actor {
     a.rolling = this.weaponRunner.rolling;
     a.subAim = !!this.weaponRunner.aimingSub || !!(this.specialActive && this.specialActive.raise);      // bomb cocked / orb held up
     a.form = !isSquid ? 'kid' : this.climbing ? 'climb' : this.submerged ? 'swim' : 'squid';
-    a.surf = this.remote ? (a.form === 'squid' || (a.form === 'kid' && hs > 7.8 && this.grounded)) : ((this.surfing || a.form === 'squid') && !this.superJumpState && !this.specialActive?.body);               // dry "squid" is shown as the kid surfing on a board (character.js)
+    a.surf = this.remote ? (a.form === 'squid' || (a.form === 'kid' && hs > 7.8 && this.grounded)) : ((this.surfing || a.form === 'squid') && !this.superJumpState && !this.specialActive?.body);               // dry "squid" is shown as the kid riding the twin-tank propulsors (character.js)
     a.surfE = this.surfE;
     if (a.surf) a.form = 'kid';
     if (this.specialActive && (this.specialActive.body || this.specialActive.noSquid)) a.form = 'kid';

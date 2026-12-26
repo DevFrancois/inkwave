@@ -404,12 +404,14 @@ function distToPoly(p, poly) {
   }
   return Math.sqrt(best);
 }
+// twin tanks: the back frame spans both (Water Rumble)
+const FRAME_W = 1.55;
 // the tank back plate footprint on the tee (tank-local rect ±0.074 × ±0.1, tilted like the tank)
 function plateMask(p) {
   const c = K.TANK.center, t = K.TANK.tilt;
   const dy = p.y - c.y, dz = p.z - c.z;
   const ly = dy * Math.cos(t) + dz * Math.sin(t);
-  const u = Math.abs(p.x) / 0.078, v = Math.abs(ly) / 0.104;
+  const u = Math.abs(p.x) / (0.078 * FRAME_W), v = Math.abs(ly) / 0.104;
   const e = Math.pow(Math.pow(u, 4) + Math.pow(v, 4), 0.25);
   return (1 - sstep(0.86, 1.02, e)) * sstep(-0.04, -0.07, p.z);
 }
@@ -1360,9 +1362,27 @@ export function tankGlass(level = 3) {
   return { glass: g, fill: f };
 }
 function addTank(B, lv) {
-  const T = TK_RES[lv], seg = T.seg;
   const TKN = K.TANK;
-  const M = new THREE.Matrix4().makeRotationX(TKN.tilt).setPosition(TKN.center);
+  const M0 = new THREE.Matrix4().makeRotationX(TKN.tilt).setPosition(TKN.center);
+  // twin tanks (Water Rumble): the same hardware twice, slimmer, side by side; one wider back frame behind both,
+  // a manifold bar joining the two valves and a propulsor nozzle under each tank
+  for (let ti = 0; ti < 2; ti++) {
+    const sx = Math.sign(K.TWIN_X[ti]);
+    const M = M0.clone().multiply(new THREE.Matrix4().makeTranslation(K.TWIN_X[ti], 0, 0)).multiply(new THREE.Matrix4().makeScale(K.TWIN_S, 1, K.TWIN_S));
+    addTankOne(B, lv, M, sx, ti);
+  }
+  const add = (g, ex, v3, extra = {}) => { g.applyMatrix4(M0); B.add(g, { ex, v3, bone: 'tank', uv: !!g.attributes.uv, ...extra }); };
+  // manifold: a metal bar across the two valve blocks
+  { const w = Math.abs(K.TWIN_X[0]) * 2; const bar = K.lathe([[0, -w / 2], [0.0062, -w / 2], [0.0062, w / 2], [0, w / 2]], lv >= 3 ? 12 : 6); bar.rotateZ(Math.PI / 2); bar.translate(0, 0.1345, 0); add(bar, CS.metal, cl(PART.none, MC.metal)); }
+  // propulsor nozzles: a gunmetal bell under each tank, pointing down and a little back (the jets come out here)
+  for (let ti = 0; ti < 2; ti++) {
+    const nz = K.lathe([[0, 0], [0.012, 0], [0.012, 0.012], [0.016, 0.02], [0.022, 0.034], [0.0185, 0.035], [0.012, 0.024], [0, 0.024]], lv >= 3 ? 14 : 8);
+    K.alongAxis(nz, new V3(K.TWIN_X[ti], -0.128, -0.004), new V3(0, -1, -0.3).normalize()); add(nz, CS.darkPlastic, cl(PART.none, MC.metal));
+  }
+  addTankFrame(B, lv, add);
+}
+function addTankOne(B, lv, M, sx, ti) {
+  const T = TK_RES[lv], seg = T.seg;
   const add = (g, ex, v3, extra = {}) => { g.applyMatrix4(M); B.add(g, { ex, v3, bone: 'tank', uv: !!g.attributes.uv, ...extra }); };
   const prof = (pts, n) => (T.prof >= 1 ? K.smoothProfile(pts, n) : pts);
   // ---- end caps: dark anodised body, chamfered rim, recessed groove, flat face
@@ -1387,8 +1407,8 @@ function addTank(B, lv) {
     b.translate(Math.sin(a) * 0.052, yy + (yy > 0 ? 0.0001 : -0.0001), Math.cos(a) * 0.052);
     add(b, CS.metal, cl(PART.none, MC.metal));
   }
-  // ---- side rails: bevelled bars with two lightening slots, bolted into the caps
-  for (const sx of [1, -1]) {
+  // ---- side rail on the outer side (the inner sides meet the other tank)
+  {
     const rail = K.superEllipsoid(0.0064, 0.1, 0.0112, 0.34, 0.42, lv >= 3 ? 10 : 6, lv >= 3 ? 14 : 8, (q) => { for (const yc of [-0.042, 0.042]) { const d = Math.max(0, 1 - Math.hypot(q.z / 0.0062, (q.y - yc) / 0.026)); q.x -= Math.sign(q.x) * 0.0032 * Math.min(1, d * 3); } });
     rail.translate(0.0748 * sx, 0, 0); add(rail, CS.darkPlastic, cl(PART.none, MC.plastic));
     if (lv >= 1) for (const y of [-0.0915, 0.0915]) {
@@ -1403,8 +1423,8 @@ function addTank(B, lv) {
     const nz = K.lathe([[0, -0.012], [0.0042, -0.012], [0.0042, -0.004], [0.0052, -0.003], [0.0052, 0.0], [0.0034, 0.001], [0.0034, 0.009], [0.0026, 0.0095], [0, 0.0095]], 8);
     K.alongAxis(nz, new V3(0.024, 0.132, 0.022), new V3(-0.55, -0.62, -0.56).normalize()); add(nz, CS.metal, cl(PART.none, MC.metal));
   }
-  // ---- pressure gauge on the back-top of the upper cap
-  if (lv >= 1) {
+  // ---- pressure gauge on the back-top of the upper cap (the jet tank only)
+  if (lv >= 1 && ti === 1) {
     const n = new V3(0, 0.62, -0.785).normalize();
     const at = new V3(0, 0.113, -0.056);
     const housing = K.lathe([[0, -0.006], [0.0142, -0.006], [0.0148, 0.0], [0.0142, 0.0035], [0, 0.0035]], lv >= 3 ? 18 : 10);
@@ -1421,12 +1441,14 @@ function addTank(B, lv) {
     K.placeBasis(needle, new V3(1, 0, 0), new V3().crossVectors(n, new V3(1, 0, 0)), at.clone().addScaledVector(n, 0.0046));
     add(needle, CS.white, cl(PART.none, MC.plastic), { color: new THREE.Color(0.9, 0.12, 0.08) });
   }
-  // ---- moulded back frame + padded mesh cushion (front face sits just behind the compressed tee)
+}
+function addTankFrame(B, lv, add) {
+  // ---- moulded back frame + padded mesh cushion behind both tanks (front face sits just behind the compressed tee)
   {
     const zF = 0.0775;   // tank-local z of the cushion's front face at the centre line
-    const frame = K.superEllipsoid(0.074, 0.101, 0.0078, 0.32, 0.42, lv >= 3 ? 18 : 10, lv >= 3 ? 16 : 8, (q) => { q.z += 0.0145 * (q.x / 0.074) ** 2; });
+    const FW = FRAME_W; const frame = K.superEllipsoid(0.074 * FW, 0.101, 0.0078, 0.32, 0.42, lv >= 3 ? 18 : 10, lv >= 3 ? 16 : 8, (q) => { q.z += 0.0145 * (q.x / (0.074 * FW)) ** 2; });
     frame.translate(0, 0, zF - 0.0118 - 0.0078); add(frame, CS.strap, cl(PART.none, MC.plastic, 1), { color: new THREE.Color(0.62, 0.62, 0.64) });
-    const pad = K.superEllipsoid(0.066, 0.092, 0.0068, 0.5, 0.6, lv >= 3 ? 18 : 10, lv >= 3 ? 16 : 8, (q) => { q.z += 0.0135 * (q.x / 0.066) ** 2; });
+    const pad = K.superEllipsoid(0.066 * FW, 0.092, 0.0068, 0.5, 0.6, lv >= 3 ? 18 : 10, lv >= 3 ? 16 : 8, (q) => { q.z += 0.0135 * (q.x / (0.066 * FW)) ** 2; });
     const P = pad.attributes.position; const uv = new Float32Array(P.count * 2);
     for (let i = 0; i < P.count; i++) { uv[i * 2] = P.getX(i); uv[i * 2 + 1] = P.getY(i); }
     pad.setAttribute('uv', new THREE.BufferAttribute(uv, 2));

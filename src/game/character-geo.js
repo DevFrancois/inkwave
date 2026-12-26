@@ -608,6 +608,9 @@ function buildEyes(lod = 'hero') {
 // Kid: cloth — built by character-outfit.js (tee, shorts, socks, sneakers, tank + harness), one skinned mesh
 // ------------------------------------------------------------------------------------------------
 export const TANK = { center: new V3(0, 0.848, -0.176), tilt: -0.1, r: 0.066, h: 0.19, bone: 'tank' };
+// twin tanks side by side (Water Rumble): each one the single Inkwave tank at TWIN_S across (full height), its axis
+// TWIN_X either side of the back centre. +X = the kid's left: [0] = left tank (water to shoot), [1] = right tank (jet charge).
+export const TWIN_X = [0.062, -0.062], TWIN_S = 0.75;
 // body probes for accessories (the garments themselves live in character-outfit.js)
 const ARM_RADIUS = (t) => armRadiusAt(t);
 const ARM_FLAT = (t) => armFlatAt(t);
@@ -1580,8 +1583,42 @@ function buildTankParts(lod = 'hero') {
   const { glass, fill } = tankGlass(bodyLevel(lod));
   return {
     glass, fill, offset: T.center.clone().sub(chest), center: T.center.clone(), offsetTank: T.center.clone().sub(REST_BODY.tank),
-    tilt: T.tilt, fillBottom: -0.09, fillHeight: 0.18,
+    tilt: T.tilt, fillBottom: -0.09, fillHeight: 0.18, twinX: TWIN_X, twinS: TWIN_S, jet: jetGeo(),
   };
+}
+// propulsor jet: a plume of white water vapour from the nozzle (y=0) down to y=-1: a short bright core, then soft
+// puffs that grow and thin out as the steam spreads; vertex alpha does the fading. Shared by every kid; built once.
+let _jetGeo = null;
+function jetGeo() {
+  if (_jetGeo) return _jetGeo;
+  const pos = [], col = [], nrm = [], idx = []; let base = 0;
+  const put = (g, alphaAt, cx = null, cy = 0, cz = 0) => {
+    const P = g.attributes.position;
+    for (let i = 0; i < P.count; i++) {
+      const x = P.getX(i), y = P.getY(i), z = P.getZ(i); pos.push(x, y, z); const [a, c] = alphaAt(x, y, z); col.push(c, c, 1, a);
+      // soft-edge normals: radial from the puff centre (core: from the axis)
+      const nx = x - (cx ?? 0), ny = cx == null ? 0 : y - cy, nz = z - cz, l = Math.hypot(nx, ny, nz) || 1; nrm.push(nx / l, ny / l, nz / l);
+    }
+    for (const i of g.index.array) idx.push(i + base); base += P.count; g.dispose();
+  };
+  // core: a narrow cone of dense vapour right out of the nozzle
+  { const g = new THREE.CylinderGeometry(0.012, 0.045, 0.28, 10, 3, true); g.translate(0, -0.14, 0);
+    put(g, (x, y) => { const t = -y / 0.28; return [0.9 * Math.max(0, 1 - t) ** 1.3, 1]; }); }
+  // puffs: a billowing column (deterministic jitter so every kid's plume matches)
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const N = 12;
+  for (let k = 0; k < N; k++) {
+    const t = (k + 0.5) / N, r = 0.04 + 0.14 * t ** 0.9;
+    const g = mergeVertices(new THREE.IcosahedronGeometry(r, 2).deleteAttribute('normal').deleteAttribute('uv'));
+    const ox = (rnd() - 0.5) * 0.06 * t, oz = (rnd() - 0.5) * 0.06 * t, oy = -0.12 - t * 0.86;
+    g.scale(1, 0.8, 1); g.translate(ox, oy, oz);
+    const a0 = 0.95 * (1 - t) ** 1.0 + 0.08;
+    put(g, (x, y, z) => { const u = Math.sin(x * 61 + z * 47 + y * 33) * 0.5 + 0.5; return [a0 * (0.6 + 0.4 * u), 0.93 + 0.07 * u]; }, ox, oy, oz);
+  }
+  _jetGeo = new THREE.BufferGeometry();
+  _jetGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); _jetGeo.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+  _jetGeo.setAttribute('vcol', new THREE.Float32BufferAttribute(col, 4)); _jetGeo.setIndex(idx);
+  return _jetGeo;
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -1746,3 +1783,14 @@ export function countTriangles(obj) {
 }
 export const REST = REST_BODY;
 export { sstep, clamp, lerp, finalize, torus, mirrorX, gridGeo, revolve, placeBasis, densitySamples };
+
+// propulsor splash: a soft ring of white water on the ground under a hovering kid (vertex alpha, shared, built once)
+let _splashGeo = null;
+export function jetSplashGeo() {
+  if (_splashGeo) return _splashGeo;
+  const g = new THREE.RingGeometry(0.0, 0.5, 28, 4); g.rotateX(-Math.PI / 2);
+  const P = g.attributes.position, col = new Float32Array(P.count * 4);
+  for (let i = 0; i < P.count; i++) { const r = Math.hypot(P.getX(i), P.getZ(i)) / 0.5; const a = Math.max(0, 1 - r) ** 1.2 * 0.8 * (0.8 + 0.2 * Math.cos(Math.atan2(P.getZ(i), P.getX(i)) * 5)); col.set([1, 1, 1, Math.max(0, a)], i * 4); }
+  g.setAttribute('vcol', new THREE.BufferAttribute(col, 4)); g.deleteAttribute('uv');   // keeps its up-facing normals
+  return (_splashGeo = g);
+}

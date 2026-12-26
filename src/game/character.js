@@ -24,6 +24,7 @@ import { G, on } from '../core/ctx.js';
 import {
   BONE_NAMES, BONE_PARENT, BONE_INDEX, HAIR_MAX, HAIR_SEGS, REST,
   getKidShared, getHairStyle, getRestPositions, getBoneInverses, getClothGeo,
+  jetSplashGeo,
 } from './character-geo.js';
 import {
   makeCharUniforms, makeSkinMaterial, makeClothMaterial, makeHairMaterial, getDarkMaterial, makeEyeMaterial,
@@ -515,18 +516,16 @@ const FINGER_SPREAD = [-0.1, -0.03, 0.04, 0.11]; // index … pinky, about local
 // ------------------------------------------------------------------------------------------------
 // Character
 // ------------------------------------------------------------------------------------------------
-let _board = null;
-function boardShared() {
-  if (_board) return _board;
-  const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(-0.22, -1.1); sh.quadraticCurveTo(0, -0.85, 0.22, -1.1); sh.lineTo(0, 0);
-  _board = {
-    hull: new THREE.SphereGeometry(1, 28, 14), stripe: new THREE.CapsuleGeometry(0.008, 0.62, 4, 8),
-    fin: new THREE.ConeGeometry(0.06, 0.13, 3), finS: new THREE.ConeGeometry(0.03, 0.07, 3), wake: new THREE.ShapeGeometry(sh),
-    deckM: new THREE.MeshStandardMaterial({ color: 0xf4fbff, roughness: 0.3, metalness: 0.05 }),
-    railM: new THREE.MeshStandardMaterial({ color: 0x1f8bff, roughness: 0.3, metalness: 0.1 }),
-    stripeM: new THREE.MeshStandardMaterial({ color: 0x22d3ee, roughness: 0.35 }),
-  };
-  return _board;
+// jet tank fill: clear pressurised water (shared by every kid) · jet: additive white/aqua cone, per kid (opacity follows its boost)
+let _jetFill = null;
+function jetFillMat() { return _jetFill || (_jetFill = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xaeeaff, emissiveIntensity: 0.45, roughness: 0.1, transparent: true, opacity: 0.8 })); }
+// vapour shader: vertex colour × a soft edge (faces seen edge-on fade out), so each puff reads as a cloud, not a ball
+const JET_VS = 'attribute vec4 vcol; varying vec4 vC; varying float vF; void main(){ vC = vcol; vec4 mv = modelViewMatrix * vec4(position, 1.0); vec3 n = normalize(normalMatrix * normal); vF = abs(dot(n, normalize(-mv.xyz))); gl_Position = projectionMatrix * mv; }';
+const JET_FS = 'uniform float opacity; varying vec4 vC; varying float vF; void main(){ float a = vC.a * opacity * pow(vF, 1.2); if (a < 0.004) discard; gl_FragColor = vec4(vC.rgb, a); }';
+function makeJetMat(own) {
+  const m = new THREE.ShaderMaterial({ vertexShader: JET_VS, fragmentShader: JET_FS, uniforms: { opacity: { value: 0 } }, transparent: true, depthWrite: false, side: THREE.FrontSide, toneMapped: false });
+  Object.defineProperty(m, 'opacity', { get() { return this.uniforms.opacity.value; }, set(v) { if (this.uniforms) this.uniforms.opacity.value = v; } });
+  own.push(m); return m;
 }
 
 export class Character {
@@ -816,33 +815,28 @@ export class Character {
     (this.xb.tank || this.bones.chest).add(g);
     if (this.xb.tank) g.position.sub(this.xb.tank.position);
     if (this.toon?.tank) { g.position.z += this.toon.tank[0]; g.position.y += this.toon.tank[1]; }
-    const glass = new THREE.Mesh(T.glass, getGlassMaterial()); glass.renderOrder = 2;
-    const fill = new THREE.Mesh(T.fill, this.mats.fill); fill.position.y = T.fillBottom; fill.castShadow = false;
-    g.add(fill); g.add(glass);
-    this.tank = { group: g, glass, fill, h: T.fillHeight, bottom: T.fillBottom, tilt: T.tilt };
+    // twin tanks: [0] the kid's left = water to shoot (team colour), [1] right = propulsor charge (clear aqua)
+    const glasses = [], fills = [], jets = [];
+    for (let i = 0; i < 2; i++) {
+      const sub = new THREE.Group(); sub.position.x = T.twinX[i]; sub.scale.set(T.twinS, 1, T.twinS); g.add(sub);
+      const glass = new THREE.Mesh(T.glass, getGlassMaterial()); glass.renderOrder = 2;
+      const fill = new THREE.Mesh(T.fill, i === 0 ? this.mats.fill : jetFillMat()); fill.position.y = T.fillBottom; fill.castShadow = false;
+      sub.add(fill); sub.add(glass); glasses.push(glass); fills.push(fill);
+      // propulsor jet out of the nozzle under this tank (hidden until the kid boosts)
+      const jet = new THREE.Mesh(T.jet, this._jetMat || (this._jetMat = makeJetMat(this._ownMats)));
+      jet.position.set(T.twinX[i], -0.15, -0.012); jet.rotation.x = 0.3; jet.renderOrder = 3; jet.visible = false; jet.castShadow = false; jet.frustumCulled = false;
+      g.add(jet); jets.push(jet);
+    }
+    this.tank = { group: g, glass: glasses[0], fill: fills[0], glasses, fills, jets, h: T.fillHeight, bottom: T.fillBottom, tilt: T.tilt };
+    this.jetS = 1; this.jetW = 0;
+    // white-water splash on the ground under the jets (on the root, so it stays on the floor while the kid hovers)
+    const spl = new THREE.Mesh(jetSplashGeo(), this._jetMat); spl.position.set(0, 0.025, -0.3); spl.renderOrder = 2; spl.visible = false; spl.frustumCulled = false;
+    this.root.add(spl); this.tank.splash = spl;
   }
 
   _buildBoard() {
-    // water skateboard under the kid's feet (shown while skating)
-    {
-      const board = new THREE.Group(); board.name = 'kidBoard';
-      // One board (geometry + paint) shared by every kid, built once. Each kid used to build its own and nothing freed
-      // them, so every match left 7 pieces and 3 materials per kid on the graphics chip and a phone filled up.
-      const B = boardShared(), deckM = B.deckM, railM = B.railM, stripeM = B.stripeM;
-      const mk = (g, m, f) => { const o = new THREE.Mesh(g, m); o.castShadow = true; f(o); board.add(o); return o; };
-      // surfboard: a long pointed ellipsoid, blue rail under a white deck, aqua stripes, a tail fin
-      mk(B.hull, railM, (o) => { o.scale.set(0.2, 0.034, 0.62); });
-      mk(B.hull, deckM, (o) => { o.scale.set(0.185, 0.03, 0.6); o.position.y = 0.012; });
-      for (const x of [-0.05, 0.05]) mk(B.stripe, stripeM, (o) => { o.rotation.x = Math.PI / 2; o.position.set(x, 0.041, 0.02); o.scale.set(1, 1, 0.3); });
-      mk(B.fin, railM, (o) => { o.rotation.x = -Math.PI / 2 + 0.2; o.scale.set(0.25, 1, 1); o.position.set(0, -0.06, -0.42); });
-      mk(B.finS, railM, (o) => { o.scale.set(0.3, 1, 1); o.position.set(0.08, -0.05, -0.36); });
-      mk(B.finS, railM, (o) => { o.scale.set(0.3, 1, 1); o.position.set(-0.08, -0.05, -0.36); });
-      // foam wake: a V of white water trailing behind the board, stronger with speed
-      const wakeM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.0, depthWrite: false });   // per kid: follows its speed
-      this._ownMats.push(wakeM);
-      const wake = new THREE.Mesh(B.wake, wakeM); wake.rotation.x = -Math.PI / 2; wake.position.set(0, -0.045, -0.36); wake.renderOrder = 2; board.add(wake); this.boardWake = wake;
-      board.visible = false; this.root.add(board); this.board = board; this.skate = false; this.skateW = 0; this.boardRoll = 0;
-    }
+    // (Water Rumble: no surfboard under the feet any more; the twin-tank propulsors carry the kid instead)
+    this.skate = false; this.skateW = 0; this.boardRoll = 0;
   }
 
   _buildSquid() {
@@ -1041,8 +1035,8 @@ export class Character {
       if (sq.dark) this.squid.dark.geometry = sq.dark;
       if (sq.eyes) this.squid.eyes.geometry = sq.eyes;
     }
-    if (T && T.glass && T.fill) { this.tank.glass.geometry = T.glass; this.tank.fill.geometry = T.fill; }
-    this.tank.glass.visible = t !== T_FAR;   // a 14 %-opaque shell on a 60 px kid: the ink fill alone reads the same
+    if (T && T.glass && T.fill) for (let i = 0; i < 2; i++) { this.tank.glasses[i].geometry = T.glass; this.tank.fills[i].geometry = T.fill; }
+    for (const gl of this.tank.glasses) gl.visible = t !== T_FAR;   // a 14 %-opaque shell on a 60 px kid: the ink fill alone reads the same
   }
 
   /** Projected screen height (CSS px) of the kid for the camera it is seen through (game camera in a match, else the
@@ -1517,6 +1511,7 @@ export class Character {
     this.wGlow = damp(this.wGlow, (s.special ?? 0) >= 0.999 ? 1 : 0, 6, dt);
     this.wLow = damp(this.wLow, s.lowInk ? 1 : 0, 8, dt);
     this.inkS = damp(this.inkS, clamp(s.ink ?? 1, 0, 1), 8, dt);
+    this.jetS = damp(this.jetS, clamp(s.surfE ?? 1, 0, 1), 10, dt);
     let hp = s.hp; if (hp !== undefined && hp > 1.001) hp /= PLAYER.hp;
     this.wTired = damp(this.wTired, hp !== undefined ? sstep(0.45, 0.12, hp) : sstep(0.55, 0.9, this.hurt) * 0.6, 3, dt);
     this.wGoo = damp(this.wGoo, s.inEnemyInk && this.grounded && kid ? 1 : 0, 6, dt);
@@ -1706,18 +1701,16 @@ export class Character {
       const on = globalThis.__SKATE !== false && this.kidForm && (this.grounded || this.skate) && !this.dance && (this.skate || this.tr[T_LEAP] > 1.9) && this.tr[T_SLAM] > 1.4 && !!s.surf;
       if (on !== this.skate) { this.skate = on; this.replant = true; if (!on) this.feetValid = false; }
       this.skateW = damp(this.skateW, on ? 1 : 0, on ? 12 : 9, dt);
-      const bd = this.board; bd.visible = this.skateW > 0.03;
-      if (bd.visible) {
-        this.boardRoll = damp(this.boardRoll, clamp(-this.yawRate * 0.1, -0.3, 0.3), 8, dt);
-        const rk = Math.min(1, this.gv / 4); bd.position.set(0, 0.06 + 0.012 * Math.sin(this.t * 2.6) * rk, 0); bd.rotation.set(0.04 * Math.sin(this.t * 2.1) * rk, 0, this.boardRoll + 0.05 * Math.sin(this.t * 1.7) * rk); bd.scale.setScalar(this.skateW); this.boardWake.material.opacity = 0.55 * rk * this.skateW; this.boardWake.scale.set(1 + 0.15 * Math.sin(this.t * 7), 0.8 + 0.5 * rk + 0.08 * Math.sin(this.t * 5), 1);
-      }
-      this.model.position.y = 0.062 * this.skateW;
+      // propulsors: the kid hovers on the two water jets, feet hanging side by side, a slow float bob
+      if (this.skateW > 0.03) this.boardRoll = damp(this.boardRoll, clamp(-this.yawRate * 0.1, -0.3, 0.3), 8, dt);
+      const rk = Math.min(1, this.gv / 4), hov = (0.26 + 0.02 * Math.sin(this.t * 3.1) * (1 - 0.5 * rk)) * this.skateW;
+      this.model.position.y = hov;
       if (on) {
         const c = Math.cos(this.yaw), sn = Math.sin(this.yaw);
-        const sp = [[0.03, 0.2, 0.5], [-0.03, -0.19, 0.4]];
+        const sp = [[0.085, -0.02 - 0.05 * rk, 0.12], [-0.085, 0.03 - 0.03 * rk, -0.12]];
         for (let i = 0; i < 2; i++) {
           const f = F[i], [kx, kz, fy] = sp[i];
-          f.pw.set(R.x + kx * c + kz * sn, R.y + 0.062, R.z - kx * sn + kz * c); f.n.set(0, 1, 0);
+          f.pw.set(R.x + kx * c + kz * sn, R.y + 0.035 * this.skateW, R.z - kx * sn + kz * c); f.n.set(0, 1, 0);   // (kid space: legs hang, knees soft)
           f.yaw = this.yaw + fy; f.planted = true; f.sw = false; f.inSt = true; f.stU = 0.5; f.pitch = 0;
         }
         this.moving = false; this.feetValid = true; this.replant = false; this.plantW = damp(this.plantW, 1, 14, dt);
@@ -1881,14 +1874,14 @@ export class Character {
     const ft = this.footTwist * (1 - gw);
     P[HIPS + 1] += ft * 0.55; P[SPINE + 1] -= ft * 0.3; P[CHEST + 1] -= ft * 0.25;
 
-    // ---------------- skating crouch: knees bent, leaning into the ride, arms out for balance, banking with the turn
+    // ---------------- propulsor glide: leaning into the boost, knees soft, arms out and back for balance, banking
     const sk = this.skateW;
     if (sk > 0.001) {
-      const bank = clamp(-this.yawRate * 0.1, -0.3, 0.3);
-      P[HIPS_P + 1] -= 0.085 * sk; P[HIPS] += 0.14 * sk; P[SPINE] += 0.1 * sk; P[CHEST] += 0.05 * sk;
+      const bank = clamp(-this.yawRate * 0.1, -0.3, 0.3), rk = Math.min(1, this.gv / 6);
+      P[HIPS_P + 1] -= 0.03 * sk; P[HIPS] += (0.1 + 0.08 * rk) * sk; P[SPINE] += (0.08 + 0.06 * rk) * sk; P[CHEST] += 0.04 * sk;
       P[HIPS + 2] += bank * 0.5 * sk; P[SPINE + 2] += bank * 0.4 * sk; P[CHEST + 2] += bank * 0.3 * sk;
       const ao = sk * (1 - this.wAim);   // arms out for balance — until you aim: then the gun leads
-      P[UARML + 2] += 0.55 * ao; P[UARMR + 2] -= 0.55 * ao; P[FARML] += 0.12 * ao; P[FARMR] += 0.12 * ao;
+      P[UARML + 2] += 0.6 * ao; P[UARMR + 2] -= 0.6 * ao; P[UARML] -= 0.25 * ao; P[UARMR] -= 0.25 * ao; P[FARML] += 0.12 * ao; P[FARMR] += 0.12 * ao;
     }
 
     // ---------------- locomotion
@@ -3849,11 +3842,28 @@ export class Character {
     const tz = spr(sp, S_TANKZ, clamp(-this.kaz * 0.004, -0.1, 0.1), 1.6, 0.14, dt);
     const tl = spr(sp, S_TANKL, 0, 2.4, 0.18, dt);
     this.slosh = Math.hypot(tx, tz);
-    const f = T.fill;
-    f.rotation.set(clamp(tz, -0.06, 0.06), 0, clamp(tx, -0.06, 0.06));
-    const lvl = Math.max(0.004, this.inkS * (1 + clamp(tl * 0.06, -0.08, 0.08)));
-    f.scale.set(1 - this.slosh * 0.03, lvl * T.h, 1 - this.slosh * 0.03);
-    f.visible = this.inkS > 0.005;
+    const wob = 1 + clamp(tl * 0.06, -0.08, 0.08);
+    for (let i = 0; i < 2; i++) {
+      const f = T.fills[i], v = i === 0 ? this.inkS : this.jetS;
+      f.rotation.set(clamp(tz, -0.06, 0.06), 0, clamp(tx, -0.06, 0.06));
+      // a full jet tank hums: a faint pressure pulse says "ready"
+      const ready = i === 1 && v > 0.985 && this.skateW < 0.05 ? 0.025 * (0.5 + 0.5 * Math.sin(this.t * 7)) : 0;
+      f.scale.set(1 - this.slosh * 0.03 + ready, Math.max(0.004, v * wob) * T.h, 1 - this.slosh * 0.03 + ready);
+      f.visible = v > 0.005;
+    }
+    // propulsor jets: on while the kid boosts, longer with speed, flickering like a water jet
+    const jw = this.skateW, on = jw > 0.03 && T.group.visible;
+    for (let i = 0; i < 2; i++) {
+      const j = T.jets[i]; j.visible = on;
+      if (!on) continue;
+      const rk = Math.min(1, this.gv / 6), fl = Math.sin(this.t * 41 + i * 2.1) * 0.06 + Math.sin(this.t * 23 + i) * 0.04;
+      // vapour: the plume swirls round its own axis, breathes and stretches with speed
+      const L = (0.6 + 0.2 * rk) * jw * (1 + fl * 0.6), w = (0.85 + 0.25 * jw) * (1 + 0.08 * Math.sin(this.t * 9 + i * 1.7));
+      j.scale.set(w + fl, L, w - fl); j.rotation.y = this.t * 2.4 + i * 1.9;
+    }
+    if (this._jetMat) this._jetMat.opacity = Math.min(1, jw * 1.2);
+    const spl = T.splash; spl.visible = on && this.grounded !== false;
+    if (spl.visible) { const k = jw * (0.9 + 0.1 * Math.sin(this.t * 17)); spl.scale.set(k, 1, k * (1 + 0.25 * Math.min(1, this.gv / 6))); }
   }
 
   /** kid-space transform of a bone (walks up to this.kid; ignores bone scale). */
@@ -4161,7 +4171,7 @@ export class Character {
     u.uGlow.value.copy(this.color).multiplyScalar(gl);
     const blink = this.wLow * (0.5 + 0.5 * Math.sin(t * TAU * 3.2));
     this.mats.fill.emissive.copy(this.color).multiplyScalar(0.12 + 0.9 * blink + 0.3 * this.wGlow * pul);
-    if (!this.kid.visible) { const f = this.tank.fill; f.scale.y = Math.max(0.004, this.inkS) * this.tank.h; f.visible = this.inkS > 0.005; }
+    if (!this.kid.visible) { const f = this.tank.fill; f.scale.y = Math.max(0.004, this.inkS) * this.tank.h; f.visible = this.inkS > 0.005; for (const j of this.tank.jets) j.visible = false; this.tank.splash.visible = false; }
     const ch = this.animKind === 'charger' ? this.charge : 0;
     const full = ch >= 0.995 ? 0.5 + 0.5 * Math.sin(t * TAU * 8) : 0;
     this.mats.glow.emissiveIntensity = 0.15 + 2.6 * ch * ch + 1.5 * full + 3 * this.chargeFlash;

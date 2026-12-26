@@ -44,6 +44,15 @@ export function blobWobble(ang, seed) {
   return 1 + 0.1 * Math.sin(2 * ang + seed * 6.2831) + 0.09 * Math.sin(3 * ang + seed * 17.0) + 0.035 * Math.sin(5 * ang + seed * 41.0);
 }
 const WOB_MAX = 1.5;   // upper bound of blobWobble (reach of the CPU cell loop)
+// ground water dries twice as fast as Inkwave's (80 steps of 1/255 a second); ?dry=slow brings back the old 40 to compare
+const DRY_RATE = (typeof location !== 'undefined' && /[?&]dry=slow/.test(location.search)) ? 40 : 80;
+// evaporation (Water Rumble): ground water lasts EVAP_LIFE s from its last top-up, the last EVAP_FADE s of it thinning
+// away in EVAP_STEPS steps until the cell is dry again (turf, swim and climb follow the grid). Zone floods never dry.
+// ?evap=off keeps the water for good (Inkwave); ?evap=<seconds> sets the life.
+const EVAP_Q = (() => { try { return new URLSearchParams(location.search).get('evap'); } catch (e) { return null; } })();
+const EVAP_ON = EVAP_Q !== 'off' && EVAP_Q !== '0';
+const EVAP_LIFE = EVAP_Q && +EVAP_Q > 2 ? +EVAP_Q : 30, EVAP_FADE = Math.min(4, EVAP_LIFE * 0.4), EVAP_STEPS = 4;
+const ERASE_MAX = 4000;
 // roller band segment (face space, along = roll direction): half length / half width / corner rounding, × radius
 const BAND_L = 0.55, BAND_W = 0.62, BAND_R = 0.1;
 
@@ -328,6 +337,10 @@ export class PaintSystem {
     }
     this.grid = new Uint8Array(total);      // 0 none, 1 team0, 2 team1
     this.dead = new Uint8Array(total);      // cells buried inside other geometry
+    this.stamp = new Float32Array(total);   // paint clock of the cell's last top-up (evaporation)
+    this.evapS = new Uint8Array(total);     // evaporation steps already drawn for the cell
+    this.vis = new Uint8Array(total);       // 1: an empty cell that still shows water (a splat's fringe, a speck) — dries the same way
+    this._evapI = 0;
     this.turfTotal = 0;
     this.turfArea = 0;
     this.counts = [0, 0];                   // live turf cells per team
@@ -403,6 +416,33 @@ export class PaintSystem {
     this.scene.add(this.dryMesh);
     this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     this.quads = 0;
+    // evaporation eraser: soft round blots that scale every channel of the atlas down (dst × (1 − a)); a ragged,
+    // noisy edge so the water recedes like a drying puddle instead of in 25 cm squares
+    {
+      const eg = new THREE.BufferGeometry();
+      this.ePos = new Float32Array(ERASE_MAX * 4 * 2); this.eLoc = new Float32Array(ERASE_MAX * 4 * 4);
+      const eidx = new Uint32Array(ERASE_MAX * 6);
+      for (let i = 0; i < ERASE_MAX; i++) eidx.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3], i * 6);
+      eg.setAttribute('aPos', mk(this.ePos, 2)); eg.setAttribute('aLoc', mk(this.eLoc, 4));
+      eg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(ERASE_MAX * 4 * 3), 3));
+      eg.setIndex(new THREE.BufferAttribute(eidx, 1)); eg.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e9);
+      this.eGeo = eg;
+      this.eMesh = new THREE.Mesh(eg, new THREE.ShaderMaterial({
+        vertexShader: 'attribute vec2 aPos; attribute vec4 aLoc; varying vec4 vL; void main(){ vL = aLoc; gl_Position = vec4(aPos, 0.0, 1.0); }',
+        // each step dries the pixels whose (atlas-space, so seamless across cells) noise sits under the step's level:
+        // the puddle breaks into shrinking patches; re-drawing a step is harmless (same pixels), the last one clears all
+        fragmentShader: 'precision highp float; varying vec4 vL; float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }' +
+          'float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }' +
+          'void main(){ float d = max(abs(vL.x), abs(vL.y)); if (d > 1.0) discard; vec2 q = gl_FragCoord.xy; float nn = 0.62 * n(q / 9.0) + 0.38 * n(q / 3.2 + 7.3);' +
+          ' float a = vL.z >= 0.999 ? 1.0 : 1.0 - smoothstep(vL.z - 0.03, vL.z + 0.03, nn); if (a <= 0.002) discard; gl_FragColor = vec4(0.0, 0.0, 0.0, a); }',
+        transparent: true, depthTest: false, depthWrite: false, toneMapped: false,
+        blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendEquationAlpha: THREE.AddEquation,
+        blendSrc: THREE.ZeroFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
+      }));
+      this.eMesh.frustumCulled = false; this.eMesh.visible = false; this.eMesh.renderOrder = 1;
+      this.scene.add(this.eMesh);
+      this.erases = 0;
+    }
     // region floods: one mesh, its geometry / material swapped per flood. Ink blends like a splat (RGB over, A max);
     // a wipe writes bare floor straight into the atlas.
     const fu = {
@@ -433,6 +473,7 @@ export class PaintSystem {
     r.setRenderTarget(prev);
     r.setClearColor(cc, ca);
     this.grid.fill(0);
+    this.stamp.fill(0); this.evapS.fill(0); this.vis.fill(0); this._evapI = 0; this.erases = 0;
     this.counts[0] = this.counts[1] = 0;
     this.quads = 0;
     if (this.growing) this.growing.length = 0;
@@ -604,7 +645,7 @@ export class PaintSystem {
   }
 
   _cpuSplat(f, lu, lv, r, team, seed, sdu, sdv, sa, kind) {
-    if (r <= 0.02) return 0;
+    if (r <= 0.02) { if (EVAP_ON) this._wetOnly(f, Math.floor(lu / f.cu), Math.floor(lv / f.cv)); return 0; }
     const val = team + 1;
     const roll = kind === K_ROLL;
     const ext = roll ? r * (Math.hypot(BAND_L, BAND_W) + BAND_R + 0.05) : r * (1 + sa) * WOB_MAX;
@@ -619,7 +660,7 @@ export class PaintSystem {
         if (roll) {
           const qa = Math.abs(px * sdu + py * sdv) - r * BAND_L, qb = Math.abs(-px * sdv + py * sdu) - r * BAND_W;
           const sd = Math.hypot(Math.max(qa, 0), Math.max(qb, 0)) + Math.min(Math.max(qa, qb), 0) - r * BAND_R;
-          if (sd > -0.03 * r) continue;
+          if (sd > -0.03 * r) { if (EVAP_ON && sd < r * 0.4) this._wetOnly(f, i, j); continue; }
         } else {
           if (sa > 0) {
             const a = px * sdu + py * sdv;
@@ -628,11 +669,12 @@ export class PaintSystem {
             px = qx + sdu * (a / s); py = qy + sdv * (a / s);
           }
           const d = Math.hypot(px, py);
-          if (d > r * WOB_MAX) continue;
-          if (d / (r * blobWobble(Math.atan2(py, px), seed)) > 0.97) continue;
+          if (d > r * WOB_MAX * 1.15) continue;
+          if (d > r * WOB_MAX || d / (r * blobWobble(Math.atan2(py, px), seed)) > 0.97) { if (EVAP_ON) this._wetOnly(f, i, j); continue; }
         }
         const k = f.grid + j * f.nu + i;
         const prev = this.grid[k];
+        this.stamp[k] = this.clock; this.evapS[k] = 0; this.vis[k] = 0;   // fresh water: the evaporation clock starts again
         if (prev === val) continue;
         this.grid[k] = val;
         claimed += cellA;
@@ -686,15 +728,17 @@ export class PaintSystem {
       }
       this._emitGrowth(g, Math.min(tn, 3), dT, bodyDone);
     }
-    // drying: 1/255 of wetness every 1/40 s (≈ 6.4 s from landing to dry), applied in steps of ≥ 2
+    // drying: 1/255 of wetness every 1/80 s (≈ 3.2 s from landing to dry — twice as fast as Inkwave's 6.4 s), applied
+    // in steps of ≥ 2
     this._dryAcc += dt;
-    const n = Math.floor(this._dryAcc * 40);
+    const n = Math.floor(this._dryAcc * DRY_RATE);
     if (n >= 2) {
-      const k = Math.min(n, 12);
-      this._dryAcc -= k / 40;
+      const k = Math.min(n, 24);
+      this._dryAcc -= k / DRY_RATE;
       this._dryU.uDry.value = k / 255;
       this.dryMesh.visible = true;
     }
+    if (EVAP_ON) this._evaporate(dt);
     const floods = this._floods.length > 0;
     if (floods) { this._floodSettle(); this.texture.generateMipmaps = false; }   // (one mip rebuild: after the floods)
     this._drawQuads();
@@ -814,6 +858,7 @@ export class PaintSystem {
       const val = J.team + 1;
       while (J.i < P.n && P.dist[J.i] <= rad) {
         const c = P.order[J.i++], was = this.grid[c];
+        this.stamp[c] = 1e9; this.evapS[c] = 0;   // zone water never dries
         if (was === val) continue;
         this.grid[c] = val;
         if (was) this.counts[was - 1]--;
@@ -837,8 +882,69 @@ export class PaintSystem {
     if (changed) this.version++;
   }
 
+  // ------------------------------------------------------------ evaporation
+  /** Sweep a slice of the grid each frame (the whole grid about 4× a second): water older than EVAP_LIFE − EVAP_FADE
+   *  starts thinning (one eraser blot per step), and at EVAP_LIFE the cell is dry again for turf, swim and climb. */
+  _evaporate(dt) {
+    const G = this.grid, N = G.length; if (!N) return;
+    const n = Math.min(N, Math.ceil(N * dt * 4) + 1), t0 = EVAP_LIFE - EVAP_FADE, now = this.clock;
+    let i = this._evapI, changed = false;
+    for (let c = 0; c < n; c++, i++) {
+      if (i >= N) i = 0;
+      const v = G[i]; if (!v && !this.vis[i]) continue;
+      const age = now - this.stamp[i]; if (age < t0) continue;
+      const step = Math.min(EVAP_STEPS, 1 + Math.floor((age - t0) / EVAP_FADE * EVAP_STEPS));
+      const had = this.evapS[i]; if (step <= had) continue;
+      if (this.erases >= ERASE_MAX) break;
+      this.evapS[i] = step;
+      // dry level of this step: patches under it dry out, the last step clears the cell
+      this._pushErase(i, step >= EVAP_STEPS ? 1 : step / EVAP_STEPS);
+      if (step >= EVAP_STEPS) {
+        this.vis[i] = 0;
+        if (v) {
+          G[i] = 0; changed = true;
+          const f = this._faceOf(i);
+          if (f && f.turf && !this.dead[i]) this.counts[v - 1]--;
+        }
+      }
+    }
+    this._evapI = i;
+    if (changed) this.version++;
+  }
+  _wetOnly(f, i, j) {
+    if (i < 0 || j < 0 || i >= f.nu || j >= f.nv) return;
+    const k = f.grid + j * f.nu + i;
+    if (this.grid[k]) return;
+    this.vis[k] = 1; this.stamp[k] = this.clock; this.evapS[k] = 0;
+  }
+  _faceOf(k) {
+    // paint faces are laid out in grid order: binary search the face whose block holds cell k
+    const F = this.paintFaces; let lo = 0, hi = F.length - 1;
+    while (lo < hi) { const m = (lo + hi + 1) >> 1; if (F[m].grid <= k) lo = m; else hi = m - 1; }
+    return F[lo];
+  }
+  _pushErase(k, a) {
+    const f = this._faceOf(k); if (!f || !f.atlas) return;
+    const off = k - f.grid, i = off % f.nu, j = (off / f.nu) | 0;
+    const A = f.atlas, S = this.size, Ru = f.cu * 0.5 + 0.6 / A.ppm, Rv = f.cv * 0.5 + 0.6 / A.ppm;
+    const lu = (i + 0.5) * f.cu, lv = (j + 0.5) * f.cv, q = this.erases++;
+    for (let c = 0; c < 4; c++) {
+      const du = c === 1 || c === 2 ? 1 : -1, dv = c >= 2 ? 1 : -1, vi = q * 4 + c;
+      // edge cells stretch into the face's padding so no wet rim survives there
+      const eu = (i === 0 && du < 0) || (i === f.nu - 1 && du > 0) ? (A.pad - 0.5) / A.ppm : 0, ev = (j === 0 && dv < 0) || (j === f.nv - 1 && dv > 0) ? (A.pad - 0.5) / A.ppm : 0;
+      const cu = lu + du * (Ru + eu), cv = lv + dv * (Rv + ev);
+      this.ePos[vi * 2] = ((A.x + A.pad + cu * A.ppm) / S) * 2 - 1; this.ePos[vi * 2 + 1] = ((A.y + A.pad + cv * A.ppm) / S) * 2 - 1;
+      this.eLoc[vi * 4] = 0; this.eLoc[vi * 4 + 1] = 0; this.eLoc[vi * 4 + 2] = a; this.eLoc[vi * 4 + 3] = (k * 0.6180339) % 1;
+    }
+  }
+
   _drawQuads() {
-    if (!this.quads && !this.dryMesh.visible) return;
+    if (!this.quads && !this.dryMesh.visible && !this.erases) return;
+    {
+      const ne = this.erases * 4, eg = this.eGeo;
+      if (ne) for (const name of ['aPos', 'aLoc']) { const at = eg.attributes[name]; at.clearUpdateRanges(); at.addUpdateRange(0, ne * at.itemSize); at.needsUpdate = true; }
+      eg.setDrawRange(0, this.erases * 6); this.eMesh.visible = this.erases > 0;
+    }
     const g = this.geo, n = this.quads * 4;
     if (n) {
       for (const name of ['aPos', 'aLocal', 'aSplat', 'aStretch', 'aGrow']) {
@@ -856,7 +962,7 @@ export class PaintSystem {
     r.render(this.scene, this.cam);
     r.setRenderTarget(prev);
     r.autoClear = ac;
-    this.quads = 0;
+    this.quads = 0; this.erases = 0; this.eMesh.visible = false;
     this.dryMesh.visible = false;
   }
 
@@ -940,7 +1046,7 @@ export class PaintSystem {
   }
 
   dispose() {
-    this.rt.dispose(); this.geo.dispose(); this.mat.dispose(); this.dryMesh.geometry.dispose(); this.dryMesh.material.dispose();
+    this.rt.dispose(); this.geo.dispose(); this.mat.dispose(); this.eGeo.dispose(); this.eMesh.material.dispose(); this.dryMesh.geometry.dispose(); this.dryMesh.material.dispose();
     for (const p of this._floodPrep.values()) p.geo.dispose();
     this._floodPrep.clear(); this._floods.length = 0;
     this._floodInk.dispose(); this._floodWipe.dispose();

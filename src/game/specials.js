@@ -1527,8 +1527,9 @@ const IMPL = {
         s.tankKids = tank.children.filter((c) => c.visible);
         for (const c of s.tankKids) c.visible = false;
         s.pack = d ? propMesh(d, a.team, this.glowMat(a.team)) : new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.36, 0.16).translate(0, 0.1, -0.05), getInkMaterial(a.color));
+        s.pack.scale.x = 1.35;   // wide enough to cover both of the twin tanks
         tank.add(s.pack);
-        s.nozzles = d && d.nozzles ? d.nozzles.map((n) => n.clone()) : [new THREE.Vector3(-0.08, -0.12, -0.05), new THREE.Vector3(0.08, -0.12, -0.05)];
+        s.nozzles = (d && d.nozzles ? d.nozzles.map((n) => n.clone()) : [new THREE.Vector3(-0.08, -0.12, -0.05), new THREE.Vector3(0.08, -0.12, -0.05)]).map((n) => { n.x *= 1.35; return n; });
       }
       s.loop = hearable(a) ? loop('jet_loop', { pos: a.isLocal ? undefined : a.pos, volume: a.isLocal ? 0.55 : 0.4 }) : null;
     },
