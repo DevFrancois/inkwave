@@ -860,6 +860,29 @@ export class PaintSystem {
     this.dryMesh.visible = false;
   }
 
+  /** Redraw the atlas from the CPU grid. After the browser hands back a lost 3D context every render target comes back
+   *  empty, but the grid (who owns each 25 cm cell) is intact: one round splat per owned cell, overlapping, so the
+   *  ground looks painted again (a little blobbier than the original splats) and the match carries on. */
+  repaint() {
+    if (!this.rt) return;
+    const r = this.renderer, prev = r.getRenderTarget(), cc = r.getClearColor(new THREE.Color()), ca = r.getClearAlpha();
+    r.setRenderTarget(this.rt); r.setClearColor(0x000000, 0); r.clear(true, false, false); r.setRenderTarget(prev); r.setClearColor(cc, ca);
+    this.quads = 0;
+    if (this.growing) this.growing.length = 0;
+    for (const f of this.paintFaces) {
+      if (!f.atlas) continue;
+      const R = Math.max(f.cu, f.cv) * 0.95;
+      for (let j = 0; j < f.nv; j++) for (let i = 0; i < f.nu; i++) {
+        const k = f.grid + j * f.nu + i, v = this.grid[k];
+        if (!v) continue;
+        const lu = (i + 0.5) * f.cu, lv = (j + 0.5) * f.cv;
+        this._pushQuad(f, lu - R, lu + R, lv - R, lv + R, lu, lv, 0, R, v - 1, ((k * 0.6180339) % 1), 0, 0, 0, 0, 1, 1, 0);
+      }
+    }
+    this._drawQuads();
+    this.version++;
+  }
+
   // ------------------------------------------------------------ queries
   // Team at face-local (u,v): 0 none, 1 = team0, 2 = team1
   sample(faceId, u, v) {

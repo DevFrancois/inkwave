@@ -197,7 +197,11 @@ class Game {
       // the next start uses light graphics; if it was already light, stop reloading (each crash brings Chrome closer
       // to blocking 3D for the site) and say so
       const wasLite = this.lite;
-      try { localStorage.setItem('wr.lite', '1'); } catch (e) { /* private mode */ }
+      // one loss can be bad luck (iOS reclaims the chip when another app needs it): switch to light graphics only when
+      // the chip was already lost once in the last 10 minutes
+      let recent = []; try { recent = JSON.parse(localStorage.getItem('wr.lost') || '[]').filter((t) => Date.now() - t < 600000); } catch (e) { /* private mode */ }
+      recent.push(Date.now());
+      try { localStorage.setItem('wr.lost', JSON.stringify(recent)); if (recent.length >= 2) localStorage.setItem('wr.lite', '1'); } catch (e) { /* private mode */ }
       // what was on screen when the chip gave up: a photo of this line is the only report we get from a player's device
       let detail = '';
       try {
@@ -221,8 +225,28 @@ class Game {
       setTimeout(() => location.reload(), 400);
     };
     if (this.touchMode) {
-      this.R.renderer.domElement.addEventListener('webglcontextlost', recover, false);
-      setInterval(() => { if (!document.hidden && this.R.renderer.getContext().isContextLost()) recover(); }, 2000);
+      // A lost context is first given back to the browser (three.js asks for it to be restored): when it comes back the
+      // game re-bakes what lived only on the chip and carries on where it was. Only if nothing comes back within 5 s
+      // does the page reload — that reload used to happen at once, dropping a player mid-match onto the loading screen.
+      const cv = this.R.renderer.domElement;
+      let lostSince = 0;
+      const lost = () => { if (!lostSince) lostSince = performance.now(); };
+      cv.addEventListener('webglcontextlost', lost, false);
+      cv.addEventListener('webglcontextrestored', () => {
+        lostSince = 0;
+        window.__beacon?.('context-restored', '');
+        // after three.js has re-initialised its state (its own restored handler runs first)
+        setTimeout(() => {
+          try { G.env?.rebakeAfterRestore?.(); if (G.env?.envMap && G.scene) G.scene.environment = G.env.envMap; } catch (e) { console.warn('[inkwave] rebake', e); }
+          try { G.paint?.repaint?.(); } catch (e) { console.warn('[inkwave] repaint', e); }
+          try { this.showcase?.lob?.set?._rebakeEnv?.(); } catch (e) { /* lobby set not loaded */ }
+        }, 0);
+      }, false);
+      setInterval(() => {
+        if (document.hidden) { if (lostSince) lostSince = performance.now(); return; }   // iOS restores once the tab is back
+        if (this.R.renderer.getContext().isContextLost()) { lost(); if (performance.now() - lostSince > 5000) recover(); }
+        else lostSince = 0;
+      }, 1000);
     }
     // ?proglog records every shader program in creation order. Attached here — the moment the renderer exists and
     // before anything renders — so the list is complete; a device that dies partway through compilation can then be

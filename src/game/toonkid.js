@@ -53,6 +53,20 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const UP = V(0, 1, 0);
 const HS = 0.36, HC = V(0, 1.22, 0.004);      // head: design units → metres, centre in kid space
 const _cache = new Map(), _faces = new Map();
+// Body builds are shared by every kid wearing the same look. Every match deals the bots new tops and shoes, so the cache
+// used to grow without end and the phone's graphics memory filled up match after match until iOS reloaded the page.
+// Now each build counts its users; when the last one goes it waits in a short idle list (a quick rematch reuses it)
+// and the oldest idle builds are freed.
+const USERS = Symbol('users'), _idle = new Set(), IDLE_MAX = 6;
+function release(key) {
+  const G = _cache.get(key); if (!G || --G[USERS] > 0) return;
+  _idle.delete(key); _idle.add(key);
+  while (_idle.size > IDLE_MAX) {
+    const old = _idle.values().next().value; _idle.delete(old);
+    const g = _cache.get(old); _cache.delete(old);
+    if (g) for (const k in g) g[k].dispose();
+  }
+}
 // graphics A/B switch (?norim turns the rim light off for comparison shots)
 const LITE = typeof window !== 'undefined' && !!window.__wrLite;
 const RIM_ON = !LITE && !(typeof location !== 'undefined' && new URLSearchParams(location.search).has('norim'));
@@ -420,7 +434,11 @@ function build(t, rest, look = {}) {
     ball(0.085, SHOE, 'foot' + S, an.x, 0.05, an.z + 0.055, [1, 0.68, 1.5]);
   }
   const geos = {};
-  for (const k in out) { if (!out[k].length) continue; geos[k] = mergeGeometries(out[k].map((g) => (g.index ? g.toNonIndexed() : g)), false); out[k].forEach((g) => g.dispose()); }
+  // Merged INDEXED: shared vertices stay shared. The old merge unrolled every triangle (toNonIndexed), which made a snack's
+  // body 5-6x bigger on the graphics chip (15 MB for one character) with no visible difference; on older phones and
+  // tablets that alone was enough to run the chip out of memory. Pieces built without an index get a 0..n-1 one.
+  const indexed = (g) => { if (!g.index) { const n = g.attributes.position.count, a = n > 65535 ? new Uint32Array(n) : new Uint16Array(n); for (let i = 0; i < n; i++) a[i] = i; g.setIndex(new THREE.BufferAttribute(a, 1)); } return g; };
+  for (const k in out) { if (!out[k].length) continue; geos[k] = mergeGeometries(out[k].map(indexed), false); out[k].forEach((g) => g.dispose()); }
   return geos;
 }
 
@@ -429,7 +447,8 @@ export function buildToon(ch, i, look = {}) {
   const t = TOONS[((i % TOONS.length) + TOONS.length) % TOONS.length];
   const key = `${t.id}|${look.top | 0}|${look.shoe | 0}`;   // one cached build per kid × top × shoes actually worn
   let G = _cache.get(key);
-  if (!G) { G = build(t, ch.rest, look); _cache.set(key, G); }
+  if (!G) { G = build(t, ch.rest, look); G[USERS] = 0; _cache.set(key, G); }
+  G[USERS]++; _idle.delete(key);
   // snacks are taller / shorter than the kids: tell portrait framing where the top and the eyes are (kid space)
   if (SNACK[t.id]) { let top = 0; for (const k in G) { G[k].computeBoundingBox(); top = Math.max(top, G[k].boundingBox.max.y); } ch.toonTop = top; ch.toonEyes = KINDS[t.k].ey; }
   else { ch.toonTop = 0; ch.toonEyes = 0; }
@@ -493,6 +512,6 @@ export function buildToon(ch, i, look = {}) {
     setColor(c) { teamColor.copy(c); mats.team.color.copy(c); setRim(c); },
     // outlines are a few pixels wide: past this distance they cost draws nobody can see
     detail(near) { let top = ch.root; while (top?.parent) top = top.parent; for (const m of lines) m.visible = near || !!top?.userData.toonLight; },
-    dispose() { for (const k in mats) mats[k].dispose(); },
+    dispose() { for (const k in mats) mats[k].dispose(); release(key); },
   };
 }

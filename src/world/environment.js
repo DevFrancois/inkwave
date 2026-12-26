@@ -3085,6 +3085,14 @@ export class Environment {
     this._syncDeckShading();
   }
 
+  /** The browser handed back a lost 3D context: every baked target (clouds, sky light, deck field, far reflection)
+   *  came back empty. Bake them again for the current theme. */
+  rebakeAfterRestore() {
+    this._fieldKey = null;
+    try { this._syncDeckShading(); } catch (e) { /* no decks on this stage */ }
+    if (this.theme) this.setTheme(this.theme, this.weather);
+  }
+
   setTheme(name, weather = 'clear') {
     this.weather = WEATHERS.includes(weather) ? weather : 'clear';
     const T = weatherTheme(name, this.weather);

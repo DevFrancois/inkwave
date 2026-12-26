@@ -512,6 +512,20 @@ const FINGER_SPREAD = [-0.1, -0.03, 0.04, 0.11]; // index … pinky, about local
 // ------------------------------------------------------------------------------------------------
 // Character
 // ------------------------------------------------------------------------------------------------
+let _board = null;
+function boardShared() {
+  if (_board) return _board;
+  const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(-0.22, -1.1); sh.quadraticCurveTo(0, -0.85, 0.22, -1.1); sh.lineTo(0, 0);
+  _board = {
+    hull: new THREE.SphereGeometry(1, 28, 14), stripe: new THREE.CapsuleGeometry(0.008, 0.62, 4, 8),
+    fin: new THREE.ConeGeometry(0.06, 0.13, 3), finS: new THREE.ConeGeometry(0.03, 0.07, 3), wake: new THREE.ShapeGeometry(sh),
+    deckM: new THREE.MeshStandardMaterial({ color: 0xf4fbff, roughness: 0.3, metalness: 0.05 }),
+    railM: new THREE.MeshStandardMaterial({ color: 0x1f8bff, roughness: 0.3, metalness: 0.1 }),
+    stripeM: new THREE.MeshStandardMaterial({ color: 0x22d3ee, roughness: 0.35 }),
+  };
+  return _board;
+}
+
 export class Character {
   /**
    * @param {{color?: THREE.Color|string, weapon?: string, style?: {hair?: number, skin?: number, outfit?: number, eyes?: number}, name?: string, isLocal?: boolean}} opts
@@ -804,21 +818,21 @@ export class Character {
     // water skateboard under the kid's feet (shown while skating)
     {
       const board = new THREE.Group(); board.name = 'kidBoard';
-      const deckM = new THREE.MeshStandardMaterial({ color: 0xf4fbff, roughness: 0.3, metalness: 0.05 });
-      const railM = new THREE.MeshStandardMaterial({ color: 0x1f8bff, roughness: 0.3, metalness: 0.1 });
-      const stripeM = new THREE.MeshStandardMaterial({ color: 0x22d3ee, roughness: 0.35 });
+      // One board (geometry + paint) shared by every kid, built once. Each kid used to build its own and nothing freed
+      // them, so every match left 7 pieces and 3 materials per kid on the graphics chip and a phone filled up.
+      const B = boardShared(), deckM = B.deckM, railM = B.railM, stripeM = B.stripeM;
       const mk = (g, m, f) => { const o = new THREE.Mesh(g, m); o.castShadow = true; f(o); board.add(o); return o; };
       // surfboard: a long pointed ellipsoid, blue rail under a white deck, aqua stripes, a tail fin
-      mk(new THREE.SphereGeometry(1, 28, 14), railM, (o) => { o.scale.set(0.2, 0.034, 0.62); });
-      mk(new THREE.SphereGeometry(1, 28, 14), deckM, (o) => { o.scale.set(0.185, 0.03, 0.6); o.position.y = 0.012; });
-      for (const x of [-0.05, 0.05]) mk(new THREE.CapsuleGeometry(0.008, 0.62, 4, 8), stripeM, (o) => { o.rotation.x = Math.PI / 2; o.position.set(x, 0.041, 0.02); o.scale.set(1, 1, 0.3); });
-      mk(new THREE.ConeGeometry(0.06, 0.13, 3), railM, (o) => { o.rotation.x = -Math.PI / 2 + 0.2; o.scale.set(0.25, 1, 1); o.position.set(0, -0.06, -0.42); });
-      mk(new THREE.ConeGeometry(0.03, 0.07, 3), railM, (o) => { o.scale.set(0.3, 1, 1); o.position.set(0.08, -0.05, -0.36); });
-      mk(new THREE.ConeGeometry(0.03, 0.07, 3), railM, (o) => { o.scale.set(0.3, 1, 1); o.position.set(-0.08, -0.05, -0.36); });
+      mk(B.hull, railM, (o) => { o.scale.set(0.2, 0.034, 0.62); });
+      mk(B.hull, deckM, (o) => { o.scale.set(0.185, 0.03, 0.6); o.position.y = 0.012; });
+      for (const x of [-0.05, 0.05]) mk(B.stripe, stripeM, (o) => { o.rotation.x = Math.PI / 2; o.position.set(x, 0.041, 0.02); o.scale.set(1, 1, 0.3); });
+      mk(B.fin, railM, (o) => { o.rotation.x = -Math.PI / 2 + 0.2; o.scale.set(0.25, 1, 1); o.position.set(0, -0.06, -0.42); });
+      mk(B.finS, railM, (o) => { o.scale.set(0.3, 1, 1); o.position.set(0.08, -0.05, -0.36); });
+      mk(B.finS, railM, (o) => { o.scale.set(0.3, 1, 1); o.position.set(-0.08, -0.05, -0.36); });
       // foam wake: a V of white water trailing behind the board, stronger with speed
-      const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(-0.22, -1.1); sh.quadraticCurveTo(0, -0.85, 0.22, -1.1); sh.lineTo(0, 0);
-      const wakeM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.0, depthWrite: false });
-      const wake = new THREE.Mesh(new THREE.ShapeGeometry(sh), wakeM); wake.rotation.x = -Math.PI / 2; wake.position.set(0, -0.045, -0.36); wake.renderOrder = 2; board.add(wake); this.boardWake = wake;
+      const wakeM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.0, depthWrite: false });   // per kid: follows its speed
+      this._ownMats.push(wakeM);
+      const wake = new THREE.Mesh(B.wake, wakeM); wake.rotation.x = -Math.PI / 2; wake.position.set(0, -0.045, -0.36); wake.renderOrder = 2; board.add(wake); this.boardWake = wake;
       board.visible = false; this.root.add(board); this.board = board; this.skate = false; this.skateW = 0; this.boardRoll = 0;
     }
   }
