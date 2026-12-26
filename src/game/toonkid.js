@@ -54,7 +54,8 @@ const UP = V(0, 1, 0);
 const HS = 0.36, HC = V(0, 1.22, 0.004);      // head: design units → metres, centre in kid space
 const _cache = new Map(), _faces = new Map();
 // graphics A/B switch (?norim turns the rim light off for comparison shots)
-const RIM_ON = !(typeof location !== 'undefined' && new URLSearchParams(location.search).has('norim'));
+const LITE = typeof window !== 'undefined' && !!window.__wrLite;
+const RIM_ON = !LITE && !(typeof location !== 'undefined' && new URLSearchParams(location.search).has('norim'));
 
 const gm = new THREE.DataTexture(new Uint8Array([135, 135, 135, 255, 195, 195, 195, 255, 255, 255, 255, 255]), 3, 1);
 gm.needsUpdate = true; gm.magFilter = gm.minFilter = THREE.NearestFilter;
@@ -464,12 +465,12 @@ export function buildToon(ch, i, look = {}) {
         }`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += vec3(glint * 0.55);')
         // Fresnel rim: a thin edge of light in the team colour on the silhouette. It lifts the kid off the background
         // (sand and water are bright and busy) and tells the sides apart at a glance. Two dot products, no texture.
-        .replace('#include <opaque_fragment>', `float iwRim = 1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0);
+        .replace('#include <opaque_fragment>', !RIM_ON ? '#include <opaque_fragment>' : `float iwRim = 1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0);
         iwRim = smoothstep(0.52, 0.9, iwRim) * uRim.a;
         outgoingLight = mix(outgoingLight, uRim.rgb * 1.35 + outgoingLight * 0.25, iwRim * 0.75);
         #include <opaque_fragment>`);
     };
-    mats[k].customProgramCacheKey = () => 'toon-wet-rim';
+    mats[k].customProgramCacheKey = () => (RIM_ON ? 'toon-wet-rim' : 'toon-wet');
   }
   const meshes = [], lines = [];
   const add = (geo, mat, name, shadow) => {

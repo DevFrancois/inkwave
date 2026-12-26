@@ -20,7 +20,8 @@ import { SwimWake } from './fx/swimWake.js';
 import { ContactShadows } from './fx/contactShadows.js';
 // graphics A/B switches for comparison shots: ?nostaticsh, ?nocontact
 const _gfxQ = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams();
-const STATIC_SH_OFF = _gfxQ.has('nostaticsh'), CONTACT_OFF = _gfxQ.has('nocontact');
+const LITE = typeof window !== 'undefined' && !!window.__wrLite;
+const STATIC_SH_OFF = _gfxQ.has('nostaticsh') || LITE, CONTACT_OFF = _gfxQ.has('nocontact') || LITE;
 import { Decor } from './world/decor.js';
 import { createMuralTexture } from './world/murals.js';
 import { layoutThumbSVG } from './world/mapThumb.js';
@@ -133,7 +134,7 @@ class Game {
     // box. Android Chrome blocks 3D for a whole site after a few graphics crashes in a row, so the next start has to be
     // light enough not to crash again: no shadow pass, the smallest buffers, one pixel per screen pixel at most.
     this.lite = false;
-    try { this.lite = params.has('lite') || localStorage.getItem('wr.lite') === '1'; } catch (e) { /* private mode */ }
+    this.lite = !!window.__wrLite;
     if (this.lite) { this.settings.quality = 'low'; this.settings.shadows = false; this.settings.lite = true; }
     // Touch devices also halve the two largest GPU allocations. The tiers are sized for a desktop GPU; on a phone the
     // 2048² ink atlas and the procedural texture set are tens of megabytes of video memory before the world is even

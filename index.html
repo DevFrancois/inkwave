@@ -14,6 +14,17 @@
 <link rel="preload" href="assets/fonts/TitanOne-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/fonts/Rubik-latin.woff2" as="font" type="font/woff2" crossorigin>
 <script>
+  /* Light graphics, decided before the game loads so every module can read it: asked for (?lite), set after the
+     graphics chip gave up once on this device (wr.lite), or an older Android, whose drivers are the ones that crash.
+     wr.lite = "0" (the settings switch) turns it off again. */
+  (function () {
+    var q = location.search, v = null; try { v = localStorage.getItem('wr.lite'); } catch (e) {}
+    var m = /Android (\d+)/.exec(navigator.userAgent), oldAndroid = !!m && +m[1] <= 10;
+    window.__wrLite = /[?&]lite\b/.test(q) || v === '1' || (oldAndroid && v !== '0');
+    if (window.__wrLite) document.documentElement.classList.add('is-lite');
+  })();
+</script>
+<script>
   /* --vh = 1% of the height the player can actually see. On iPhone Safari and in-app browsers CSS "vh" is the height
      with the toolbars hidden, so anything sized in vh ran off the bottom while the toolbars showed (the PLAY cards). */
   (function () {

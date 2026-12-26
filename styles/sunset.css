@@ -337,3 +337,6 @@
 .px-load--balloon .px-tip--towel { gap: max(.8vmin, 6px); }
 .px-load--balloon .px-label { top: calc(82.5 * var(--vh, 1vh)); color: #7a3e0e; font-size: clamp(12px, calc(1.1vmin + 7px), 18px); }
 @media (max-height: 500px) { .px-load--balloon { --bw: min(56vmin, calc(31 * var(--vh, 1vh)), 420px); } .px-load--balloon .px-label { top: calc(75 * var(--vh, 1vh)); color: #7a3e0e; } }
+/* light graphics: no frosted-glass blur. The blur is drawn by the same graphics chip as the game, and on older
+   Android tablets a full-screen blur on top of the 3D scene is enough to run it out of memory. */
+.is-lite *, .is-lite *::before, .is-lite *::after { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }

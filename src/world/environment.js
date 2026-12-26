@@ -1863,7 +1863,7 @@ export class Environment {
     geo.setIndex(idx);
     const uniforms = { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), ...this.U };
     this.seaMat = new THREE.ShaderMaterial({ name: 'Sea', uniforms, vertexShader: SEA_VERT, fragmentShader: SEA_FRAG, lights: true, fog: false });
-    if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('nocaustics')) this.seaMat.defines.NO_CAUSTICS = '';   // A/B shots
+    if ((typeof window !== 'undefined' && window.__wrLite) || (typeof location !== 'undefined' && new URLSearchParams(location.search).has('nocaustics'))) this.seaMat.defines.NO_CAUSTICS = '';   // A/B shots
     this.sea = new THREE.Mesh(geo, this.seaMat);
     this.sea.name = 'Sea';
     this.sea.position.y = WATER_Y;
