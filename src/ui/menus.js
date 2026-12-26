@@ -165,9 +165,9 @@ const KIND_LABEL = { shooter: 'Shooter', roller: 'Roller', charger: 'Charger', b
 const STAT_ICONS = { range: GLYPHS.target, damage: GLYPHS.bolt, rate: GLYPHS.clock, mobility: GLYPHS.feather, paint: GLYPHS.drop };
 const LOCKER_TABS = [
   { id: 'kids', label: 'SURFERS', icon: 'users', sections: ['_presets'] },
-  // vestidor: clothes and water gun for whichever surfer you picked (character-style.js TOPS / SHOE_COLORS / GUN_SKINS)
-  { id: 'tops', label: 'TOPS', icon: 'shirt', sections: ['top'] },
-  { id: 'shoes', label: 'SHOES', icon: 'hanger', sections: ['shoe'] },
+  // vestidor: outfit, hair and water gun for whichever surfer you picked (character-style.js OUTFITS / HAIR_* / GUN_SKINS)
+  { id: 'outfit', label: 'OUTFIT', icon: 'shirt', sections: ['outfit'] },
+  { id: 'hair', label: 'HAIR', icon: 'hanger', sections: ['hair', 'hairCol'] },
   { id: 'gun', label: 'GUN', icon: 'shooter', sections: ['gun'] },
 ];
 const MENU_DESC = {

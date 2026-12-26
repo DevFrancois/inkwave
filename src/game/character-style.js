@@ -105,25 +105,28 @@ export const GUN_SKIN_NAMES = ['Classic', 'Coral', 'Mint', 'Lavender', 'Lemon', 
 
 // ---- named full looks ("characters") the locker can offer one-click -----------------------------------------------
 export const PRESETS = [
-  { id: 'kai', name: 'Kai', blurb: 'Spiky hair, first in the water.', style: { toon: 0, hair: 0, skin: 0, outfit: 0, eyes: 0, hat: 0, brows: 0 } },
-  { id: 'luna', name: 'Luna', blurb: 'White buns and a pink streak.', style: { toon: 1, hair: 0, skin: 0, outfit: 0, eyes: 0, hat: 0, brows: 0 } },
-  { id: 'rio', name: 'Rio', blurb: 'Cap on, red hair out.', style: { toon: 2, hair: 0, skin: 0, outfit: 0, eyes: 0, hat: 0, brows: 0 } },
-  { id: 'maya', name: 'Maya', blurb: 'Two big puffs, big smile.', style: { toon: 3, hair: 0, skin: 0, outfit: 0, eyes: 0, hat: 0, brows: 0 } },
-  { id: 'teo', name: 'Teo', blurb: 'Curls full of salt.', style: { toon: 4, hair: 0, skin: 0, outfit: 0, eyes: 0, hat: 0, brows: 0 } },
-  { id: 'sol', name: 'Sol', blurb: 'Golden ponytail.', style: { toon: 5, hair: 0, skin: 0, outfit: 0, eyes: 0, hat: 0, brows: 0 } },
-  { id: 'max', name: 'Max', blurb: 'Green mohawk, goggles up.', style: { toon: 6, hair: 0, skin: 0, outfit: 0, eyes: 0, hat: 0, brows: 0 } },
-  { id: 'zoe', name: 'Zoe', blurb: 'Violet bob.', style: { toon: 7, hair: 0, skin: 0, outfit: 0, eyes: 0, hat: 0, brows: 0 } },
-  { id: 'nico', name: 'Nico', blurb: 'Never without the bucket hat.', style: { toon: 8, hair: 0, skin: 0, outfit: 0, eyes: 0, hat: 0, brows: 0 } },
-  { id: 'coral', name: 'Coral', blurb: 'Long coral braids.', style: { toon: 9, hair: 0, skin: 0, outfit: 0, eyes: 0, hat: 0, brows: 0 } },
-  { id: 'leo', name: 'Leo', blurb: 'Headphones, white sweep.', style: { toon: 10, hair: 0, skin: 0, outfit: 0, eyes: 0, hat: 0, brows: 0 } },
-  { id: 'ivy', name: 'Ivy', blurb: 'Long hair and a flower.', style: { toon: 11, hair: 0, skin: 0, outfit: 0, eyes: 0, hat: 0, brows: 0 } },
+  { id: 'kai', name: 'Kai', blurb: 'Shark hood, first in the water.', style: { toon: 0, hair: 1, hairCol: 2, hat: 0, skin: 1, outfit: 0, eyes: 1, brows: 1 } },
+  { id: 'luna', name: 'Luna', blurb: 'Starfish hood, always shining.', style: { toon: 1, hair: 2, hairCol: 6, hat: 0, skin: 2, outfit: 4, eyes: 4, brows: 2 } },
+  { id: 'rio', name: 'Rio', blurb: 'Crab hood, side-steps every shot.', style: { toon: 2, hair: 0, hairCol: 3, hat: 1, skin: 4, outfit: 1, eyes: 1, brows: 0 } },
+  { id: 'maya', name: 'Maya', blurb: 'Strawberry hood, big smile.', style: { toon: 3, hair: 6, hairCol: 1, hat: 0, skin: 3, outfit: 5, eyes: 5, brows: 2 } },
+  { id: 'teo', name: 'Teo', blurb: 'Sea-turtle hood, slow and sure.', style: { toon: 4, hair: 7, hairCol: 7, hat: 0, skin: 2, outfit: 3, eyes: 3, brows: 0 } },
+  { id: 'sol', name: 'Sol', blurb: 'Orange hood, full of sunshine.', style: { toon: 5, hair: 4, hairCol: 0, hat: 0, skin: 0, outfit: 6, eyes: 0, brows: 2 } },
+  { id: 'max', name: 'Max', blurb: 'Kiwi hood, fuzzy and fast.', style: { toon: 6, hair: 5, hairCol: 4, hat: 0, skin: 4, outfit: 7, eyes: 3, brows: 1 } },
+  { id: 'zoe', name: 'Zoe', blurb: 'Grape hood, sharp aim.', style: { toon: 7, hair: 3, hairCol: 5, hat: 0, skin: 0, outfit: 9, eyes: 2, brows: 3 } },
+  { id: 'nico', name: 'Nico', blurb: 'Avocado hood, calm under fire.', style: { toon: 8, hair: 0, hairCol: 2, hat: 3, skin: 5, outfit: 2, eyes: 6, brows: 0 } },
+  { id: 'coral', name: 'Coral', blurb: 'Seashell hood, hears every wave.', style: { toon: 9, hair: 2, hairCol: 3, hat: 0, skin: 1, outfit: 8, eyes: 7, brows: 2 } },
+  { id: 'leo', name: 'Leo', blurb: 'Doughnut hood, sweet but sneaky.', style: { toon: 10, hair: 7, hairCol: 6, hat: 2, skin: 3, outfit: 2, eyes: 6, brows: 3 } },
+  { id: 'ivy', name: 'Ivy', blurb: 'Mango hood, calm aim.', style: { toon: 11, hair: 0, hairCol: 1, hat: 0, skin: 0, outfit: 5, eyes: 3, brows: 2 } },
   // beach snacks
   ...[['sandia', 'Sandía', 'Fresh slice, seeds and all.'], ['pina', 'Piña', 'Spiky crown, sweet inside.'], ['coco', 'Coco', 'Straw in, umbrella up.'],
     ['helado', 'Helado', 'Strawberry sauce and sprinkles.'], ['solecito', 'Solecito', 'Shades on, always sunny.'], ['nube', 'Nube', 'Soft, puffy, never dry.'],
     ['paleta', 'Paleta', 'Three flavours, one bite missing.'], ['limon', 'Limón', 'A little sour, very fresh.']]
-    .map(([id, name, blurb], i) => ({ id, name, blurb, style: { toon: 28 + i, hair: 0, skin: 0, outfit: 0, eyes: 0, hat: 0, brows: 0 } })),
+    // snack kids wear a costume hood over the Inkwave-grade body: each gets its own skin, outfit and eyes [skin, outfit, eyes]
+    .map(([id, name, blurb], i) => { const [skin, outfit, eyes] = [[0, 7, 3], [1, 3, 5], [5, 9, 1], [4, 4, 4], [0, 6, 0], [4, 8, 6], [1, 1, 2], [0, 2, 3]][i]; return { id, name, blurb, style: { toon: 28 + i, hair: 0, skin, outfit, eyes, hat: 0, brows: 0 } }; }),
 ];
 
+/** a surfer's own look (the locker preset for that roster index), for bots and anyone who never opened the locker */
+export const presetStyle = (toon) => { const p = PRESETS.find((x) => x.style.toon === toon); return p ? { ...p.style } : null; };
 export const TOON_COUNT = 36;   // keep in step with toonkid.js TOONS.length
 /** the kids that play: the 12 doodle kids + the 8 beach snacks (toonkid.js TOON_SETS.playa). The other sets stay drawable in the lab only. */
 export const ACTIVE_TOONS = [...Array(12).keys(), 28, 29, 30, 31, 32, 33, 34, 35];
@@ -137,7 +140,7 @@ export function resolveStyle(st = {}, seed = 0) {
   const hat = wrap(st.hat ?? ((seed >> 2) % 3 === 0 ? 0 : 1 + ((seed >> 4) % 3)), HATS.length);   // surfers: sun hats / caps / beanies, some bare-headed
   const brows = wrap(st.brows ?? 0, BROWS.length);
   const hairCol = wrap(st.hairCol ?? (st.hair != null ? hair * 3 + skin * 5 : seed >> 5), HAIR_COLORS.length);
-  const toon = wrap(st.toon ?? ACTIVE_TOONS[(seed >> 7) % ACTIVE_TOONS.length], TOON_COUNT);   // which doodle kid (toonkid.js TOONS)
+  const toon = wrap(st.toon ?? ACTIVE_TOONS[(seed >>> 7) % ACTIVE_TOONS.length], TOON_COUNT);   // which doodle kid (toonkid.js TOONS)
   // vestidor: older saved looks have none of these → 0 = the kid exactly as before
   const top = wrap(st.top ?? 0, TOPS.length), shoe = wrap(st.shoe ?? 0, SHOE_COLORS.length), gun = wrap(st.gun ?? 0, GUN_SKINS.length);
   return { ...st, toon, hairCol, hair, skin, outfit, eyes, hat, brows, top, shoe, gun };

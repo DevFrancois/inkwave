@@ -182,6 +182,24 @@ const RES = [
 // depth under the (recessed) skin · yaw: eye axis turned outward · rest: iris rest yaw (converges the gaze) · iris/pupil radii
 export const EYEB = { rx: 0.0415, ry: 0.0525, rz: 0.03, xh: 0.5, hu: 0.6, hl: 0.57, l0: 0.0, close: 0.22, over: 0.035,
   lidU: 1.075, lidL: 1.05, k: 0.07, dip: 0.055, apex: 0.0008, yaw: 0.29, rest: -0.06, iris: 0.37, cornea: 0.045 };
+// Water Rumble eye look (?eyes=a|b|c while he picks): a = the shipped eye · b = cartoon: near-black iris, big pupil, two
+// painted highlights · c = bright: bigger colour iris, bigger pupil, painted highlights; b and c add rosy cheeks
+// Water Rumble face drafts (?face=a|b|c while he picks): a new head shape + smaller eyes, so the face is its own drawing
+export const FACE_LOOK = (() => { try { const q = new URLSearchParams(location.search).get('face'); return q === 'b' || q === 'c' ? q : q === '0' ? '' : 'a'; } catch (e) { return 'a'; } })();   // he picked the round face (a); ?face=0 = old face
+const FACE_DRAFTS = {
+  a: { hv: { t: 0.45, sx: 0.98, sy: 1.0 }, eye: { az: 0.34, el: 0.04, tilt: 0.0 }, rx: 0.029, ry: 0.032, iris: 0.97 },   // round head, dark bead eyes set low
+  b: { hv: { t: 0.3, sx: 0.84, sy: 1.22 }, eye: { az: 0.25, el: 0.12, tilt: 0.0 }, rx: 0.02, ry: 0.033, iris: 0.97 },    // tall egg, tiny upright eyes close together
+  c: { hv: { t: 0.75, sx: 1.07, sy: 0.95 }, eye: { az: 0.41, el: 0.02, tilt: -0.04 }, rx: 0.035, ry: 0.027, iris: 0.6 },  // wide mochi, small wide-set oval colour eyes
+};
+if (FACE_LOOK) {
+  const f = FACE_DRAFTS[FACE_LOOK];
+  Object.assign(HV, f.hv); Object.assign(EYE, f.eye);
+  Object.assign(EYEB, { rx: f.rx, ry: f.ry, rz: 0.03 * f.rx / 0.0415 + 0.006, dip: 0.02 });
+}
+export const EYE_LOOK = (() => { try { const q = new URLSearchParams(location.search).get('eyes'); return q === 'b' || q === 'c' ? q : (q === 'a' || !FACE_LOOK ? 'a' : FACE_LOOK === 'c' ? 'c' : 'b'); } catch (e) { return 'a'; } })();
+if (EYE_LOOK === 'b') Object.assign(EYEB, { iris: 0.45 });
+if (EYE_LOOK === 'c') Object.assign(EYEB, { iris: 0.46 });
+if (FACE_LOOK) EYEB.iris = FACE_DRAFTS[FACE_LOOK].iris;
 const lamU = (x) => { const u = x / EYEB.xh, q = 1 - u * u; return q <= 0 ? EYEB.l0 : EYEB.l0 + EYEB.hu * Math.sqrt(q); };
 const lamL = (x) => { const u = x / EYEB.xh, q = 1 - u * u; return q <= 0 ? EYEB.l0 : EYEB.l0 - EYEB.hl * Math.sqrt(q); };
 const lamClose = (x) => lamL(x) + EYEB.close * (lamU(x) - lamL(x));

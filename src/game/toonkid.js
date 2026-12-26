@@ -71,8 +71,16 @@ function release(key) {
 const LITE = typeof window !== 'undefined' && !!window.__wrLite;
 const RIM_ON = !LITE && !(typeof location !== 'undefined' && new URLSearchParams(location.search).has('norim'));
 
-const gm = new THREE.DataTexture(new Uint8Array([135, 135, 135, 255, 195, 195, 195, 255, 255, 255, 255, 255]), 3, 1);
-gm.needsUpdate = true; gm.magFilter = gm.minFilter = THREE.NearestFilter;
+// FINISH (proposal, ?finish=1|2): 0 = flat 3-step doodle shading; 1 = soft studio shading like the Inkwave kids (smooth
+// ramp, soft highlight, thinner line); 2 = 1 + Inkwave-grade gear (sneakers with laces and socks, shorts trim and
+// drawstring, tank harness). Same draw calls and materials as 0, so it costs phones nothing extra.
+export const FINISH = (() => { try { const q = new URLSearchParams(location.search).get('finish'); return q == null ? 0 : Math.max(0, Math.min(2, +q | 0)); } catch (e) { return 0; } })();
+const gm = (() => {
+  if (!FINISH) { const g = new THREE.DataTexture(new Uint8Array([135, 135, 135, 255, 195, 195, 195, 255, 255, 255, 255, 255]), 3, 1); g.needsUpdate = true; g.magFilter = g.minFilter = THREE.NearestFilter; return g; }
+  const N = 32, d = new Uint8Array(N * 4);   // soft S-curve from shade to light, with a short warm toe (no hard bands)
+  for (let i = 0; i < N; i++) { const x = i / (N - 1), s = x * x * (3 - 2 * x), v = 0.5 + 0.5 * Math.pow(s, 0.8); d.set([Math.round(255 * v), Math.round(255 * v * 0.985), Math.round(255 * v * 0.97), 255], i * 4); }
+  const g = new THREE.DataTexture(d, N, 1); g.needsUpdate = true; g.magFilter = g.minFilter = THREE.LinearFilter; return g;
+})();
 let _outline;
 function outlineMaterial() {
   if (_outline) return _outline;
@@ -84,9 +92,9 @@ function outlineMaterial() {
         iwN = vec4(bindMatrixInverse * (boneMatX * skinWeight.x + boneMatY * skinWeight.y) * bindMatrix * vec4(normal, 0.0)).xyz;
       #endif
       vec3 nn = normalize(normalMatrix * iwN);
-      gl_Position.xy += normalize(nn.xy + 1e-5) * 0.008 * vec2(projectionMatrix[0][0], projectionMatrix[1][1]);`);
+      gl_Position.xy += normalize(nn.xy + 1e-5) * ${FINISH ? '0.0052' : '0.008'} * vec2(projectionMatrix[0][0], projectionMatrix[1][1]);`);
   };
-  m.customProgramCacheKey = () => 'toon-outline';
+  m.customProgramCacheKey = () => 'toon-outline' + FINISH;
   return (_outline = m);
 }
 
@@ -191,7 +199,7 @@ function extras(t, F, K, h) {
   const B = 'chest';
   const shell = (y0, col, d = 0.016, front = 0, paint = null) => {   // hair / cap hugging the top of the body from y0 up
     const pts = []; for (let i = 0; i <= 10; i++) { const y = y0 + (hy - y0) * i / 10; pts.push([rAt(Math.min(y, hy - 0.001)) + d, y]); } pts.push([0.0, hy + d]);
-    const g = new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), paint ? 96 : 36); g.scale(1, 1, 0.86); g.computeVertexNormals(); put(sq(g), col, B, 'body', paint);
+    const g = new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), paint ? 56 : 36); g.scale(1, 1, 0.86); g.computeVertexNormals(); put(sq(g), col, B, 'body', paint);
   };
   const cone = (r, len, col, pos, rot, sc) => put(place(new THREE.ConeGeometry(r, len, 12), pos, sc, rot), col, B);
   const surfPt = (az, y, out = 0) => { const r = rAt(y) + out; return V(Math.sin(az) * r, y, Math.cos(az) * r * 0.86); };
@@ -330,7 +338,7 @@ function build(t, rest, look = {}) {
   const tor = (r, q, arc = Math.PI * 2) => new THREE.TorusGeometry(r, q, 8, 24, arc);
   const limb = (a, b, r, color, bone, bucket, paint) => {
     const d = b.clone().sub(a), len = d.length();
-    const g = new THREE.CapsuleGeometry(r, len, 8, 20);
+    const g = new THREE.CapsuleGeometry(r, len, 5, 14);
     g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, d.normalize()));
     g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
     put(g, color, bone, bucket || 'body', paint || null);
@@ -341,9 +349,9 @@ function build(t, rest, look = {}) {
   const kind = t.k ?? TOONS.indexOf(t) % 3, INK = '#101a33', K = KINDS[kind], F = new Set(t.f || []);
   const sqk = (a) => K.square ? 1 / Math.pow(Math.abs(Math.cos(a)) ** 4 + Math.abs(Math.sin(a)) ** 4, 0.25) : 1;
   const sq = (g) => { if (!K.square) return g; const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), k = sqk(Math.atan2(z, x)); p.setXYZ(i, x * k, p.getY(i), z * k); } g.computeVertexNormals(); return g; };
-  const lathe = (pts, dz = 0.86, hi = false) => { const g = new THREE.LatheGeometry(new THREE.SplineCurve(pts.map(([x, y]) => new THREE.Vector2(x, y))).getPoints(hi ? 140 : 48), hi ? 110 : 36); g.scale(1, 1, dz); g.computeVertexNormals(); return g; };
+  const lathe = (pts, dz = 0.86, hi = false) => { const g = new THREE.LatheGeometry(new THREE.SplineCurve(pts.map(([x, y]) => new THREE.Vector2(x, y))).getPoints(hi ? 72 : 48), hi ? 60 : 36); g.scale(1, 1, dz); g.computeVertexNormals(); return g; };
   const FINE = !!SNACK[t.id];
-  const ball = (r, color, bone, x, y, z, sc, bucket) => put(place(FINE ? sph(r, 32, 22) : sph(r, 20, 14), V(x, y, z), sc), color, bone, bucket);
+  const ball = (r, color, bone, x, y, z, sc, bucket) => put(place(FINE ? sph(r, 24, 16) : sph(r, 20, 14), V(x, y, z), sc), color, bone, bucket);
   const prof = K.prof;
   const rAt = (y) => { for (let i = 1; i < prof.length; i++) if (y <= prof[i][1]) { const [r0, y0] = prof[i - 1], [r1, y1] = prof[i]; return r0 + (r1 - r0) * (y - y0) / (y1 - y0); } return 0.05; };
   const SN = SNACK[t.id], BP = SN && SN.body;
@@ -425,13 +433,35 @@ function build(t, rest, look = {}) {
       const cf = e0.clone().lerp(wr, 0.9), d = wr.clone().sub(e0).normalize(), g = tor(0.04, 0.016); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), d)); g.translate(cf.x, cf.y, cf.z); put(g, '#ffffff', 'hand' + S);
     } else ball(0.055, t.skin, 'hand' + S, wr.x - s * 0.014, wr.y - 0.044, wr.z);
   }
+  // Inkwave-grade sneaker: white rubber sole with a toe bumper, padded upper in the shoe colour, contrast side stripe,
+  // three laces, a heel tab and a ribbed sock cuff (all rigid on the foot bone, built once per kid)
+  const sneaker = (an, S, s) => {
+    const B = 'foot' + S, x = an.x, z = an.z + 0.05;
+    const sole = new THREE.CapsuleGeometry(0.05, 0.1, 6, 16); sole.rotateX(Math.PI / 2); put(place(sole, V(x, 0.028, z), [1.2, 0.42, 1.08]), '#f4f2ee', B);
+    put(place(new THREE.CapsuleGeometry(0.05, 0.1, 6, 16).rotateX(Math.PI / 2), V(x, 0.017, z), [1.24, 0.16, 1.11]), '#c9cdd6', B);   // tread edge
+    const up = new THREE.SphereGeometry(0.075, 28, 18); put(place(up, V(x, 0.06, z - 0.005), [0.92, 0.62, 1.45]), SHOE, B);
+    put(place(new THREE.SphereGeometry(0.05, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), V(x, 0.045, z + 0.085), [1.05, 0.7, 0.9], [Math.PI * 0.42, 0, 0]), '#f4f2ee', B);   // toe cap
+    for (const k of [-1, 1]) put(place(new THREE.CapsuleGeometry(0.008, 0.07, 3, 8).rotateX(Math.PI / 2), V(x + k * 0.066, 0.058, z - 0.01), [1, 1, 1], [0.15, 0, 0]), '#ffffff', B);   // side stripes
+    for (let i = 0; i < 3; i++) put(place(new THREE.CapsuleGeometry(0.0055, 0.04, 3, 8).rotateZ(Math.PI / 2), V(x, 0.096 - i * 0.007, z + 0.02 + i * 0.022), [1, 1, 1], [-0.5, 0, 0]), '#ffffff', B);   // laces
+    put(place(new THREE.BoxGeometry(0.03, 0.035, 0.012), V(x, 0.1, z - 0.1)), '#f4f2ee', B);   // heel tab
+    const cuff = new THREE.CylinderGeometry(0.045, 0.043, 0.05, 20, 1, true); put(place(cuff, V(x, 0.125, z - 0.04)), '#ffffff', B);
+    put(place(tor(0.045, 0.006), V(x, 0.136, z - 0.04), undefined, [Math.PI / 2, 0, 0]), '#ffffff', B, 'team');   // team stripe on the sock
+  };
   // noodle legs and big round shoes
   for (const [S, s] of [['L', 1], ['R', -1]]) {
     const hp = R('thigh' + S), kn = R('shin' + S), an = R('foot' + S);
     limb(hp, kn, 0.04, LC, 'thigh' + S, 'body', LP);
     limb(kn, an.clone().add(V(0, 0.01, 0)), 0.037, LC, 'shin' + S, 'body', LP);
-    if (FINE) put(place(tor(0.046, 0.016), V(an.x, an.y + 0.075, an.z + 0.01), undefined, [Math.PI / 2, 0, 0]), '#ffffff', 'shin' + S);   // sock cuff
-    ball(0.085, SHOE, 'foot' + S, an.x, 0.05, an.z + 0.055, [1, 0.68, 1.5]);
+    if (FINE && FINISH < 2) put(place(tor(0.046, 0.016), V(an.x, an.y + 0.075, an.z + 0.01), undefined, [Math.PI / 2, 0, 0]), '#ffffff', 'shin' + S);   // sock cuff
+    if (FINISH >= 2) sneaker(an, S, s);
+    else ball(0.085, SHOE, 'foot' + S, an.x, 0.05, an.z + 0.055, [1, 0.68, 1.5]);
+  }
+  if (FINISH >= 2) {
+    // shorts: white drawstring with aglets at the front of the waistband, and a contrast cuff round each leg opening
+    const wz = zf(0, top) + 0.02;
+    for (const k of [-1, 1]) { tube([V(k * 0.02, top - 0.005, wz), V(k * 0.03, top - 0.05, wz + 0.006), V(k * 0.026, top - 0.09, wz + 0.004)], 0.0055, '#ffffff'); ball(0.009, '#d9dde6', 'chest', k * 0.026, top - 0.095, wz + 0.004); }
+    put(place(new THREE.SphereGeometry(0.012, 12, 8), V(0, top - 0.004, wz - 0.004)), INK, 'chest');   // eyelet
+    for (const [S, s] of [['L', 1], ['R', -1]]) { const hp = R('thigh' + S); put(place(tor(0.058, 0.01), V(hp.x, hp.y - 0.06, hp.z), undefined, [Math.PI / 2, 0, 0]), '#ffffff', 'thigh' + S); }
   }
   const geos = {};
   // Merged INDEXED: shared vertices stay shared. The old merge unrolled every triangle (toNonIndexed), which made a snack's
@@ -444,7 +474,7 @@ function build(t, rest, look = {}) {
 
 /** Put kid `i` on `ch` (a Character): adds its skinned meshes to ch.kid. Returns { setColor, dispose }. */
 export function buildToon(ch, i, look = {}) {
-  const t = TOONS[((i % TOONS.length) + TOONS.length) % TOONS.length];
+  const t = TOONS[((((i | 0) || 0) % TOONS.length) + TOONS.length) % TOONS.length];   // never undefined, even for a bad index
   const key = `${t.id}|${look.top | 0}|${look.shoe | 0}`;   // one cached build per kid × top × shoes actually worn
   let G = _cache.get(key);
   if (!G) { G = build(t, ch.rest, look); G[USERS] = 0; _cache.set(key, G); }
@@ -487,9 +517,15 @@ export function buildToon(ch, i, look = {}) {
         .replace('#include <opaque_fragment>', !RIM_ON ? '#include <opaque_fragment>' : `float iwRim = 1.0 - clamp(dot(normalize(normal), normalize(vViewPosition)), 0.0, 1.0);
         iwRim = smoothstep(0.52, 0.9, iwRim) * uRim.a;
         outgoingLight = mix(outgoingLight, uRim.rgb * 1.35 + outgoingLight * 0.25, iwRim * 0.75);
+        ${FINISH ? `#if NUM_DIR_LIGHTS > 0
+        { vec3 iwN2 = normalize(normal), iwV = normalize(vViewPosition), iwH = normalize(directionalLights[0].direction + iwV);
+          float iwS = pow(max(dot(iwN2, iwH), 0.0), 36.0);
+          outgoingLight += directionalLights[0].color * (smoothstep(0.25, 0.6, iwS) * 0.16 + iwS * 0.08);   // soft satin highlight
+          outgoingLight += diffuseColor.rgb * vec3(0.05, 0.035, 0.03) * clamp(-iwN2.y * 0.5 + 0.5, 0.0, 1.0); }  // warm bounce from the sand
+        #endif` : ''}
         #include <opaque_fragment>`);
     };
-    mats[k].customProgramCacheKey = () => (RIM_ON ? 'toon-wet-rim' : 'toon-wet');
+    mats[k].customProgramCacheKey = () => (RIM_ON ? 'toon-wet-rim' : 'toon-wet') + FINISH;
   }
   const meshes = [], lines = [];
   const add = (geo, mat, name, shadow) => {

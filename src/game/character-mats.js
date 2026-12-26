@@ -9,7 +9,7 @@
 //            colour = strand data (t, suckers, sinA) | cap flag (b ≥ 1.5) | gear rgb (r < 0 → team × g).
 //  • weapon plastic: aMat = material class (0 satin, 1 gloss, 2 rubber, 3 metal, 4 lens, 5 LED, 6 print).
 import * as THREE from 'three';
-import { FACE_SHADER } from './character-face.js';
+import { FACE_SHADER, EYE_LOOK, FACE_LOOK } from './character-face.js';
 
 const NOISE = /* glsl */`
 float iwHash(vec3 p){ p = fract(p * 0.3183099 + vec3(0.1, 0.2, 0.3)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
@@ -255,6 +255,9 @@ export function makeSkinMaterial(u, skinHex) {
             float fk = iwFill(fd) * step(0.45, rnd) * region;
             diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.78, 0.6, 0.5), fk * 0.7);
           }
+          ${EYE_LOOK !== 'a' ? `// ---- Water Rumble face: round rosy cheeks (soft, so they read as warmth, not paint)
+          { float bl = exp(-pow((abs(az) - ${FACE_LOOK ? '0.5' : '0.36'}) / 0.1, 2.0) - pow((el + ${FACE_LOOK ? '0.24' : '0.1'}) / 0.06, 2.0));
+            diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.02, 0.72, 0.72) + vec3(0.06, 0.0, 0.01), bl * 0.6); }` : ''}
           // ---- nose tip + nostril rims: slightly warmer
           float nose = exp(-pow(az / 0.06, 2.0) - pow((el + 0.13) / 0.06, 2.0)) + 0.6 * exp(-pow((abs(az) - 0.045) / 0.03, 2.0) - pow((el + 0.165) / 0.025, 2.0));
           diffuseColor.rgb *= mix(vec3(1.0), vec3(1.0, 0.88, 0.86), nose * 0.5);
@@ -1278,8 +1281,14 @@ export function makeEyeMaterial(u) {
           float pw = max(fwidth(pd), 1e-4);
           float pupil = (1.0 - smoothstep(-pw, pw, pd)) * irisM;
           ic = mix(ic, ic * 0.55, (1.0 - smoothstep(0.0, 0.08, pd)) * (1.0 - pupil));                        // pupil rim
+          ${EYE_LOOK === 'b' ? `ic = mix(vec3(0.07, 0.05, 0.06), uIris2 * 0.55 + 0.02, smoothstep(0.55, 1.0, r));   // cartoon: dark iris, colour only at the rim
+          pupil = max(pupil, (1.0 - smoothstep(0.5 - pw, 0.5 + pw, length(iq * vec2(1.0, 0.9)))) * irisM);` : ''}
+          ${EYE_LOOK === 'c' ? `pupil = max(pupil, (1.0 - smoothstep(0.4 - pw, 0.4 + pw, length(iq * vec2(1.0, 0.88)))) * irisM);` : ''}
           vec3 col = mix(sclera, ic, irisM);
           col = mix(col, vec3(0.01, 0.009, 0.022), pupil);
+          ${EYE_LOOK !== 'a' ? `{ float hA = 1.0 - smoothstep(0.26, 0.3, length(iq - vec2(-0.34, 0.36)));   // painted highlights (big + small), ride the iris
+            float hB = 1.0 - smoothstep(0.1, 0.13, length(iq - vec2(0.33, -0.32)));
+            col = mix(col, vec3(1.0), max(hA, hB * 0.9) * irisM); }` : ''}
           col *= shade;
           iwEyeRim = 1.0 - shade;
           diffuseColor.rgb = col;
