@@ -37,11 +37,11 @@ export function themeFace(face, b, layoutId) {
   const ramp = top && face.n.y < 0.995;
   const y = face.origin.y;
   if (b.tag && /rail|joint/.test(b.tag) && !top) return;
-  if (ramp) { face.pattern = 26; face.color = col(T.ramp); return; }
+  if (ramp) { face.pattern = 26; face.color = col(T.ramp); face.surf = 'wood'; return; }
   face.mural = -1;
   if (top) {
-    if (b.roof) { face.color = col(T.roof); face.pattern = 6; return; }
-    if (y < 0.6) { face.pattern = 49; face.color = col(T.sand); } else { face.pattern = T.deckPat; face.color = col(T.deck); }
+    if (b.roof) { face.color = col(T.roof); face.pattern = 6; face.surf = 'wood'; return; }
+    if (y < 0.6) { face.pattern = 49; face.color = col(T.sand); face.surf = 'sand'; } else { face.pattern = T.deckPat; face.color = col(T.deck); face.surf = 'wood'; }
     return;
   }
   face.pattern = T.wallPat;

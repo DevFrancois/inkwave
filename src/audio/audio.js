@@ -28,6 +28,7 @@ const MAX_LOOPS = 24;
 const taper = (v) => Math.pow(Math.min(1, Math.max(0, +v || 0)), 1.5);
 const validPos = (p) => !!p && Number.isFinite(p.x) && Number.isFinite(p.y) && Number.isFinite(p.z);
 const distCut = (d) => (d < 10 ? 22000 : Math.max(900, 22000 * Math.pow(0.5, (d - 10) / 13)));
+const occCut = (f, occ) => (occ ? Math.max(420, Math.min(f, 22000) * 0.08) : f);   // behind a wall: ~1.7 kHz at most
 
 /* ------------------------------------------------------------------------------------------------------------
  * Grain textures for wet loops (bubbles, squelch, rain, sizzle): JS-rendered, seamlessly looping buffers.
@@ -209,7 +210,7 @@ export class AudioEngine {
     if (p.positionX) { p.positionX.setTargetAtTime(pos.x, t, 0.02); p.positionY.setTargetAtTime(pos.y, t, 0.02); p.positionZ.setTargetAtTime(pos.z, t, 0.02); }
     else p.setPosition(pos.x, pos.y, pos.z);
     const d = this._dist(pos) * (voice.dk || 1);
-    voice.lp.frequency.setTargetAtTime(distCut(d), t, 0.05);
+    voice.lp.frequency.setTargetAtTime(occCut(distCut(d), voice.occ), t, 0.05);
     if (voice.send) voice.send.gain.setTargetAtTime(voice.rev * this._sendScale(d), t, 0.05);
   }
 
@@ -227,7 +228,11 @@ export class AudioEngine {
     if (validPos(pos)) {
       voice.dk = 3 / (def.ref || 3);                  // big sources: distance air-absorption / reverb scale with their size
       const d = this._dist(pos) * voice.dk;
-      voice.lp = ctx.createBiquadFilter(); voice.lp.type = 'lowpass'; voice.lp.Q.value = 0.5; voice.lp.frequency.value = distCut(d);
+      // a wall between you and the sound: muffled and a little quieter, so a shot behind cover reads as behind cover
+      // (occluder = main.js: one ray from the player's head; boss-size sources and very near ones are never occluded)
+      voice.occ = !!(this.occluder && !def.ref && d > 2.5 && !this.noOcclusion && this.occluder(pos));
+      if (voice.occ) { out.gain.value = vol * 0.6; this.counts.occluded = (this.counts.occluded || 0) + 1; }
+      voice.lp = ctx.createBiquadFilter(); voice.lp.type = 'lowpass'; voice.lp.Q.value = 0.5; voice.lp.frequency.value = occCut(distCut(d), voice.occ);
       voice.panner = this._panner(pos, def.ref || 3);
       head.connect(voice.lp); voice.lp.connect(voice.panner); voice.panner.connect(this.sfxIn);
       v.nodes.push(voice.lp, voice.panner);
@@ -731,6 +736,50 @@ def('splat_small', {
     const f = v.r(550, 750) * p;
     v.tone({ t: 0.006, f, f1: f * 0.32, sw: 0.05, a: 0.0015, d: 0.06, peak: 0.45 });                     // bloop
     plips(v, 0.03, 1 + (v.rng() < 0.5 ? 1 : 0), 0.05, [700, 1300], 0.15, p);
+  },
+});
+// Shots landing, by surface (weapons.js _impact picks one from the face the shot hit: level.js face.surf). Same
+// family as splat_small (one wet body), the surface changes the knock under it.
+// sand: a soft dull pat — the grains swallow the thump, a dry hiss of sand under the spray
+def('splat_sand', {
+  gain: 0.62, max: 8, jitter: 0.08, reverb: 0.05, minGap: 0.03,
+  build(v, p) {
+    v.tone({ f: 120 * p, f1: 55 * p, sw: 0.05, a: 0.002, d: 0.06, peak: 0.55 });                                   // muffled pat
+    v.nz({ kind: 'pink', ft: 'lowpass', f: 1400 * p, f1: 500 * p, sw: 0.08, q: 0.8, a: 0.001, d: 0.09, peak: 0.8 });  // wet sand
+    v.nz({ t: 0.008, ft: 'bandpass', f: v.r(3000, 3600), q: 0.9, a: 0.004, d: 0.08, peak: 0.09 });                // grains settling
+    v.nz({ f: v.r(1800, 2400) * p, f1: 900 * p, sw: 0.07, q: 2, a: 0.001, d: 0.06, peak: 0.4 });                  // light spray
+  },
+});
+// wood (decks, boardwalks, ramps, roofs): a hollow board knock under the splash
+def('splat_wood', {
+  gain: 0.52, max: 8, jitter: 0.06, reverb: 0.09, minGap: 0.03,
+  build(v, p) {
+    const f = v.r(190, 240) * p;
+    v.tone({ type: 'triangle', f, f1: f * 0.86, sw: 0.08, a: 0.0008, d: 0.1, peak: 0.7 });                        // board body
+    v.tone({ f: f * 2.71, a: 0.0006, d: 0.045, peak: 0.32 });                                                     // knock overtone
+    v.nz({ f: v.r(900, 1200) * p, q: 6, a: 0.0006, d: 0.035, peak: 0.45 });                                       // plank click
+    v.nz({ t: 0.004, f: v.r(2200, 3000) * p, f1: v.r(800, 1100) * p, sw: 0.09, q: v.r(2, 3.5), a: 0.001, d: 0.09, peak: 0.75 }); // spray
+    plips(v, 0.03, 1, 0.05, [700, 1200], 0.13, p);
+  },
+});
+// walls (stucco, painted fronts, stone): a hard flat slap, bright spray running down
+def('splat_wall', {
+  gain: 1.25, max: 8, jitter: 0.07, reverb: 0.1, minGap: 0.03,
+  build(v, p) {
+    v.nz({ f: v.r(1400, 1800) * p, f1: v.r(500, 650) * p, sw: 0.05, q: 3, a: 0.0006, d: 0.06, peak: 0.95 });        // slap
+    v.tone({ f: 260 * p, f1: 120 * p, sw: 0.03, a: 0.0008, d: 0.04, peak: 0.45 });                                 // hard thump
+    v.nz({ ft: 'highpass', f: 4200, a: 0.0004, d: 0.025, peak: 0.35 });
+    v.nz({ t: 0.03, f: 2600 * p, f1: 1500 * p, sw: 0.2, q: 1.4, a: 0.02, d: 0.16, peak: 0.16 });                  // trickle down the wall
+  },
+});
+// the sea: a round bloop, a sucking plunge and two bubbles (shots that miss and fall in the water)
+def('splat_water', {
+  gain: 0.5, max: 6, jitter: 0.08, reverb: 0.1, minGap: 0.04,
+  build(v, p) {
+    const f = v.r(380, 520) * p;
+    v.tone({ f, f1: f * 2.2, sw: 0.07, a: 0.002, d: 0.08, peak: 0.7 });                                           // plop (rising)
+    v.nz({ kind: 'pink', ft: 'lowpass', f: 1800, f1: 400, sw: 0.12, q: 1, a: 0.002, d: 0.12, peak: 0.55 });       // plunge
+    plips(v, 0.05, 2, 0.12, [600, 1100], 0.22, p);
   },
 });
 def('splat_big', { gain: 0.55, max: 4, jitter: 0.06, reverb: 0.16, build(v, p) { bigSplat(v, 0, p, 1); } });
@@ -2480,7 +2529,7 @@ export const SFX_GROUPS = {
   UI: ['ui_hover', 'ui_click', 'ui_back', 'ui_confirm', 'ui_toggle', 'ui_slider', 'ui_error'],
   Weapons: ['shoot_shooter', 'shoot_blaster', 'blaster_pump', 'blaster_boom', 'charger_charge', 'charger_full', 'shoot_charger', 'roller_flick', 'roll',
     'shoot_dualies', 'dualies_roll', 'slosh_throw', 'slosh_land', 'splatling_spin', 'splatling_ready', 'shoot_splatling', 'splatling_wind'],
-  Ink: ['splat_small', 'splat_big', 'ink_hit_wall', 'bomb_throw', 'bomb_beep', 'bomb_explode'],
+  Ink: ['splat_small', 'splat_sand', 'splat_wood', 'splat_wall', 'splat_water', 'splat_big', 'ink_hit_wall', 'bomb_throw', 'bomb_beep', 'bomb_explode'],
   Squid: ['squid_in', 'squid_out', 'swim', 'swim_splash', 'jump', 'land', 'climb', 'step_dry', 'step_ink', 'step_enemy', 'ink_drip'],
   World: ['gull', 'harbor_ambience', 'ferry_horn', 'halyard_clink'],
   Combat: ['hit_marker', 'ink_hit_body', 'hurt', 'splat_enemy', 'splatted_self', 'ally_splatted', 'enemy_ink_sizzle'],

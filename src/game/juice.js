@@ -31,6 +31,16 @@ export function initJuice(game) {
   };
   let lastBuzz = 0, lastSplash = 0;
 
+  // whoever takes a hit flashes white for a moment (strong when it's your shot), so you can see who is being soaked
+  // in a crowd; ?hitflash=off = the old look
+  const noFlash = new URLSearchParams(location.search).get('hitflash') === 'off';
+  on('hit', ({ attacker, victim, damage }) => {
+    if (noFlash || G.noHitFlash || !victim?.character?.flashHit || damage <= 0) return;
+    const mine = !!attacker?.isLocal;
+    if (!mine && !victim.isLocal && victim._nearCamera && !victim._nearCamera()) return;
+    victim.character.flashHit(mine ? Math.min(1, 0.6 + damage / 80) : victim.isLocal ? 0.35 : 0.45);
+  });
+
   on('hit', ({ attacker, victim, damage, killed }) => {
     if (!live() || !attacker?.isLocal || !victim || killed || damage <= 0) return;
     v.copy(victim.pos); v.y += 0.85;

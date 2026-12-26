@@ -17,6 +17,9 @@ import { PLAYER, WEAPONS, SPECIALS, SUBS } from '../config.js';
 import { makeContacts, Hit, GroundHit, WALKABLE } from './physics.js';
 import { WeaponRunner } from './weapons.js';
 import { MAIN_KITS } from './kits/registry.js';
+// ?foam=off (or G.noFoam = true at runtime): the old wake without the white foam trail, for before/after comparisons;
+// the light-graphics mode (wr.lite / ?lite, weak Android GPUs) never draws it
+if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('foam') === 'off') G.noFoam = true;
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _fwd = new THREE.Vector3();
 const DOWN = new THREE.Vector3(0, -1, 0);
@@ -1064,6 +1067,8 @@ export class Actor {
         const yv = this.yawVel || 0;
         if (Math.abs(yv) > 1.6 && G.fx.swimCarve) G.fx.swimCarve(this.pos, _v, _v2.set(-_v.z * Math.sign(yv), 0, _v.x * Math.sign(yv)), this.color, Math.min(1, Math.abs(yv) / 5));
       }
+      this._foamT = (this._foamT || 0) + dt;
+      if (this._foamT > 0.055 && !G.noFoam && !G.settings?.lite && G.fx.foamTrail) { this._foamT = 0; G.fx.foamTrail(this.pos, _v.set(this.vel.x / hs, 0, this.vel.z / hs), Math.min(1, hs / 11.8)); }
       if (!this.remote && this.surfing) {
         this._trailT = (this._trailT || 0) + dt;
         if (this._trailT > 0.09) { this._trailT = 0; _v.set(this.pos.x - this.vel.x / hs * 0.8, this.pos.y + 0.15, this.pos.z - this.vel.z / hs * 0.8); this.addTurf(G.paint.splat(_v, PLAYER.surfTrail, this.team, { seed: Math.random(), kind: 'trail' })); }
@@ -1073,6 +1078,8 @@ export class Actor {
     if (a.form === 'swim' && hs > 2 && G.fx) {
       this._wakeT = (this._wakeT || 0) + dt;
       if (this._wakeT > 0.05) { this._wakeT = 0; G.fx.wake(this.pos, _v.set(this.vel.x, 0, this.vel.z).normalize(), this.color, hs); }
+      this._foamT = (this._foamT || 0) + dt;
+      if (this._foamT > 0.06 && !G.noFoam && !G.settings?.lite && G.fx.foamTrail) { this._foamT = 0; G.fx.foamTrail(this.pos, _v.set(this.vel.x / hs, 0, this.vel.z / hs), Math.min(1, hs / 11.8)); }
     }
   }
 

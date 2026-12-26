@@ -1050,6 +1050,10 @@ class Game {
   // weapons) and build every kid's tier meshes while the screen is still faded out, so none of it lands mid-match.
   // Programs are shared, so after the first kid of each weapon the rest are a few ms each.
   async _warmCharacters(m) {
+    // specials that put a model in the hand (zooka, blower, jetpack, stamp): build it for every kid who carries that
+    // special now, inside the loading fade, instead of the first time they fire it mid-match (a hitch on phones)
+    const SP_HELD = { zooka: 'sp_zooka', blower: 'sp_blower', jetpack: 'sp_jetgun', stamp: 'sp_stamp' };
+    for (const a of m.actors) { const k = SP_HELD[a.specialId]; if (k && a.character?._getWeapon) try { a.character._getWeapon(k); } catch (e) { /* built on first use */ } }
     const jobs = m.actors.map((a) => a.character?.warmAll ? Promise.resolve(a.character.warmAll()).catch((e) => console.warn('[inkwave] warm', e)) : null).filter(Boolean);
     if (m.boss) jobs.push(Promise.resolve(m.boss.model.ready).then(() => Promise.all(m.boss.warm().map((o) => G.renderer.compileAsync(o, G.camera, G.scene)))).catch((e) => console.warn('[inkwave] boss warm', e)));
     if (jobs.length) await Promise.race([Promise.all(jobs), new Promise((r) => setTimeout(r, 8000))]);   // never hang a load
@@ -1424,6 +1428,17 @@ class Game {
     this.showcase.update(dt);
     this._updateLocalLoops(dt);
     this._updateAmbience(dt);
+    // occlusion: positional sounds behind a wall from the player's head come through muffled (audio.js _voice)
+    if (G.audio && !G.audio.occluder && G.physics) {
+      const oh = new Hit(), oa = new THREE.Vector3();
+      G.audio.occluder = (pos) => {
+        const loc = this.match?.local, ph = G.physics;
+        if (!ph) return false;
+        if (loc && loc.alive) oa.set(loc.pos.x, loc.pos.y + 1.3, loc.pos.z); else oa.copy(G.camera.position);
+        return ph.segment(oa, pos, oh, true).hit && oh.dist < oa.distanceTo(pos) - 0.6;   // the source's own wall face isn't cover
+      };
+      if (new URLSearchParams(location.search).get('occlusion') === 'off') G.audio.noOcclusion = true;
+    }
     // audio listener
     if (G.audio?.setListener) {
       const cam = this.rig.gameCam || G.camera;   // the player's ears stay with the player while the map is up

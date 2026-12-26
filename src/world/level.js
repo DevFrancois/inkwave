@@ -189,6 +189,7 @@ export class Level {
           wall: Math.abs(n.y) < 0.3, turf: n.y > 0.7, ceiling: n.y < -0.5,
           paintable: b.paint && n.y > -0.5,
           pattern: b.pattern, color: b.color,
+          surf: Math.abs(n.y) < 0.3 ? 'wall' : 'ground',   // what a shot sounds like landing here (beach.js themes it)
           groundedBottom: false,
           atlas: null, grid: -1, nu: 0, nv: 0,
         };

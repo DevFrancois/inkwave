@@ -880,7 +880,12 @@ class Twister {
     this.sys = sys; this.kind = 'twister'; this.owner = a; this.team = a.team;
     this.pos = from.clone(); this.prev = from.clone(); this.vel = dir.clone().multiplyScalar(d.speed);
     this.t = 0; this.life = d.range / d.speed; this.hit = new Set(); this.paintAcc = 0; this.dead = false;
-    this.mesh = new THREE.Mesh(sys.funnelGeo, swirlMat(a.color, { bottom: 0.3, top: 1, wobble: 0.12, speed: 3 }));
+    // pooled: disposing the swirl material when the last twister died released its shader program, so the next shot
+    // recompiled it (a hitch every time someone fired a zooka on a phone); the meshes are now kept and recoloured
+    const pool = sys._twisterPool || (sys._twisterPool = []);
+    this.mesh = pool.pop();
+    if (this.mesh) { const u = this.mesh.material.uniforms; u.uColor.value.copy(a.color); u.uTime.value = 0; u.uAlpha.value = 1; this.mesh.rotation.set(0, 0, 0); }
+    else this.mesh = new THREE.Mesh(sys.funnelGeo, swirlMat(a.color, { bottom: 0.3, top: 1, wobble: 0.12, speed: 3 }));
     this.mesh.scale.set(d.radius * 1.4, d.height, d.radius * 1.4);
     this.mesh.position.copy(this.pos).setY(this.pos.y - d.height * 0.45);
     sys.scene.add(this.mesh);
@@ -927,7 +932,7 @@ class Twister {
     paint(this.owner, _v.copy(p).addScaledVector(n, 0.15), soft ? 1.1 : 1.6, this.team);
     if (near(p, 40)) { G.fx?.burst(p, n, this.owner.color, { count: 12, speed: 4, size: 0.09 }); play('splat_big', { pos: p, volume: 0.6 }); }
   }
-  dispose() { this.sys.scene.remove(this.mesh); this.mesh.material.dispose(); }
+  dispose() { this.sys.scene.remove(this.mesh); (this.sys._twisterPool || (this.sys._twisterPool = [])).push(this.mesh); }
 }
 
 // Howl Box: charges, then blasts a sound wave down its line through walls

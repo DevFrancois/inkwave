@@ -1281,6 +1281,9 @@ export class Character {
     const h = this.u.uHurt.value; h.set(this.enemyColor.r, this.enemyColor.g, this.enemyColor.b, this.hurt);
   }
 
+  /** A quick white flash on the whole body (taking a hit). k 0..1; decays in ~0.12 s. */
+  flashHit(k = 1) { this._hitFl = Math.max(this._hitFl || 0, Math.min(1, k)); }
+
   setVisible(v) { this.visible = !!v; this.root.visible = this.visible; if (!this.visible) { this.feetValid = false; this.rootInit = false; } }
 
   getMuzzle(out) {
@@ -4128,7 +4131,8 @@ export class Character {
   _updateMaterials(dt, s) {
     const t = this.t; const u = this.u;
     this._updateRim();
-    const fl = s.invuln ? 0.22 * (0.5 + 0.5 * Math.sin(t * TAU * 6)) : 0;
+    let fl = s.invuln ? 0.22 * (0.5 + 0.5 * Math.sin(t * TAU * 6)) : 0;
+    if (this._hitFl > 0) { fl = Math.max(fl, 0.75 * this._hitFl * this._hitFl); this._hitFl = Math.max(0, this._hitFl - dt * 8.5); }   // hit flash: ~0.12 s
     u.uFlash.value.setRGB(fl, fl, fl);
     const pul = 0.5 + 0.5 * Math.sin(t * TAU * 1.6);
     const gl = this.wGlow * (0.35 + 0.45 * pul);

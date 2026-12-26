@@ -22,7 +22,7 @@ const SIM_DT = 1 / 60;
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _dir = new THREE.Vector3(), _fwd = new THREE.Vector3(), _vh = new THREE.Vector3(), _v4 = new THREE.Vector3();
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _c = new THREE.Color();
 const UP = new THREE.Vector3(0, 1, 0), DOWN = new THREE.Vector3(0, -1, 0), ZAX = new THREE.Vector3(0, 0, 1);
-const _da = new THREE.Vector3(), _db = new THREE.Vector3(), _dim = new THREE.Color(0.6, 0.6, 0.6);
+const _da = new THREE.Vector3(), _db = new THREE.Vector3(), _dim = new THREE.Color(0.6, 0.6, 0.6), _WHITE = new THREE.Color(1, 1, 1);
 const _hit = new Hit(), _hit2 = new Hit();
 const _res = { t: 0, dist: 0 };
 const DEG = Math.PI / 180;
@@ -774,6 +774,15 @@ function makeRibbonMaterial(mode) {
 // flat strip instead and carve a false dark occluder line down the beam — so they sit those passes out.
 function ribbonGate(renderer, scene, camera, geometry) { geometry.drawRange.count = scene.overrideMaterial ? 0 : Infinity; }
 
+// which landing sound a shot makes on the face it hit (level.js face.surf; ?surfsnd=off = the old single splat)
+if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('surfsnd') === 'off') G.noSurfSnd = true;
+const SURF_SND = { sand: 'splat_sand', wood: 'splat_wood', wall: 'splat_wall' };
+function surfSound(hit) {
+  if (G.noSurfSnd) return 'splat_small';
+  const f = hit.face >= 0 ? G.level?.faces?.[hit.face] : null;
+  return (f && SURF_SND[f.surf]) || 'splat_small';
+}
+
 export class Projectiles {
   constructor(scene) {
     this.scene = scene;
@@ -833,9 +842,9 @@ export class Projectiles {
   clear() {
     for (const p of this.list) this.pool.push(p);
     this.list.length = 0;
-    for (const b of this.bombs) this.scene.remove(b.mesh);
+    for (const b of this.bombs) this._freeBomb(b);
     this.bombs.length = 0;
-    for (const c of this.clouds) this.scene.remove(c.group);
+    for (const c of this.clouds) this._freeCloud(c);
     this.clouds.length = 0;
     for (const b of this.beams) { b.mesh.visible = false; this.beamPool.push(b.mesh); }
     this.beams.length = 0;
@@ -848,7 +857,7 @@ export class Projectiles {
   // a shot knocked out of the air (Mega Stamp guard): gone, no impact, no paint
   removeShot(p) { const i = this.list.indexOf(p); if (i < 0) return; this.list[i] = this.list[this.list.length - 1]; this.list.pop(); this.pool.push(p); }
   // a bomb smashed before it goes off: gone, no blast
-  defuseBomb(b) { const i = this.bombs.indexOf(b); if (i < 0) return; this.scene.remove(b.mesh); this.bombs.splice(i, 1); }
+  defuseBomb(b) { const i = this.bombs.indexOf(b); if (i < 0) return; this._freeBomb(b); this.bombs.splice(i, 1); }
   // turf from a projectile / bomb: counts for the owner, but ink from a special never charges the special meter
   _credit(o, area) { if (o.sp) o.owner.addTurfNoSpecial(area); else o.owner.addTurf(area); }
 
@@ -1456,14 +1465,47 @@ export class Projectiles {
     return out.set(Math.sin(a.aimYaw) * cp * speed + a.vel.x * 0.4, Math.sin(pitch) * speed + 1.5, Math.cos(a.aimYaw) * cp * speed + a.vel.z * 0.4);
   }
 
+  // Bomb / storm-seed meshes are pooled: a throw used to build a new group, clone a material and make a cap material
+  // every time (never disposed, and every new material costs a program lookup the first frame it is drawn).
+  // Each pooled body keeps its own material (the fuse pulse animates its emissive), recoloured on reuse.
+  _takeBomb(kind, team) {
+    const pool = (this._bombPool || (this._bombPool = { bomb: [], storm: [] }))[kind];
+    let e = pool.pop();
+    if (!e) {
+      const group = new THREE.Group();
+      const body = new THREE.Mesh(this.bombGeo, this._bombMat(team).clone());
+      body.castShadow = true;
+      group.add(body);
+      if (kind === 'storm') body.scale.setScalar(1.25);
+      else {
+        const cap = new THREE.Mesh(this.bombCapGeo, this._capMat || (this._capMat = new THREE.MeshStandardMaterial({ color: 0x2a2a30, roughness: 0.4, metalness: 0.6 })));
+        cap.position.y = 0.2;
+        group.add(cap);
+      }
+      e = { group, body };
+      this.bombsMade = (this.bombsMade || 0) + 1;
+    } else {
+      const m = e.body.material, src = this._bombMat(team);
+      m.color.copy(src.color); m.emissive.copy(src.emissive); m.emissiveIntensity = 0;
+      e.group.scale.setScalar(1); e.group.rotation.set(0, 0, 0); e.group.visible = true;
+    }
+    e.group.userData.poolKind = kind;
+    return e;
+  }
+  _freeCloud(c) {
+    this.scene.remove(c.group);
+    const m = c.group.userData.mats;
+    if (m) (this._cloudPool || (this._cloudPool = [])).push({ group: c.group, base: m.base, top: m.top });
+  }
+  _freeBomb(b) {
+    this.scene.remove(b.mesh);
+    const k = b.mesh.userData.poolKind;
+    if (k && this._bombPool) this._bombPool[k].push({ group: b.mesh, body: b.body });
+  }
+
   throwBomb(a) {
     const b = SUB.bomb;
-    const group = new THREE.Group();
-    const body = new THREE.Mesh(this.bombGeo, this._bombMat(a.team).clone());
-    body.castShadow = true;
-    const cap = new THREE.Mesh(this.bombCapGeo, new THREE.MeshStandardMaterial({ color: 0x2a2a30, roughness: 0.4, metalness: 0.6 }));
-    cap.position.y = 0.2;
-    group.add(body, cap);
+    const { group, body } = this._takeBomb('bomb', a.team);
     const pos = _v.copy(a.pos); pos.y += 1.35;
     group.position.copy(pos);
     this.scene.add(group);
@@ -1476,10 +1518,7 @@ export class Projectiles {
 
   throwStorm(a) {
     const sp = SPECIALS.storm;
-    const group = new THREE.Group();
-    const body = new THREE.Mesh(this.bombGeo, this._bombMat(a.team).clone());
-    body.scale.setScalar(1.25);
-    group.add(body);
+    const { group, body } = this._takeBomb('storm', a.team);
     const pos = _v.copy(a.pos); pos.y += 1.45;
     group.position.copy(pos);
     this.scene.add(group);
@@ -1521,28 +1560,40 @@ export class Projectiles {
     const sp = SPECIALS.storm;
     const g = G.physics.raycast(_v.copy(b.pos).setY(b.pos.y + 0.5), DOWN, 12, _hit);
     const groundY = g.hit ? g.point.y : b.pos.y;
-    const group = new THREE.Group();
     const col = G.teamColors[b.team];
-    // a soft cumulus: a flattened ring of big puffs with smaller, paler puffs piled on top; tinted underside
-    const base = new THREE.MeshStandardMaterial({ color: col.clone().lerp(new THREE.Color(1, 1, 1), 0.12), roughness: 0.95, emissive: col, emissiveIntensity: 0.16, transparent: true, opacity: 0.97 });
-    const top = new THREE.MeshStandardMaterial({ color: col.clone().lerp(new THREE.Color(1, 1, 1), 0.55), roughness: 0.95, emissive: col, emissiveIntensity: 0.08, transparent: true, opacity: 0.97 });
-    const puff = (x, y, z, r, m) => {
-      const p = new THREE.Mesh(this.cloudGeo, m);
-      p.position.set(x, y, z); p.scale.set(r, r * 0.68, r);
-      p.castShadow = true;
-      p.userData.bob = Math.random() * 6.28;
-      group.add(p);
-    };
-    puff(0, 0, 0, 1.9, base);
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2 + Math.random() * 0.3, r = 1.7 + Math.random() * 0.6;
-      puff(Math.cos(a) * r, -0.1 + Math.random() * 0.2, Math.sin(a) * r, 1.05 + Math.random() * 0.45, base);
+    // pooled: a finished cloud is kept and recoloured for the next storm (15 meshes + 2 materials per cast before)
+    const pooled = (this._cloudPool || (this._cloudPool = [])).pop();
+    let group;
+    if (pooled) {
+      group = pooled.group;
+      pooled.base.color.copy(col).lerp(_WHITE, 0.12); pooled.base.emissive.copy(col);
+      pooled.top.color.copy(col).lerp(_WHITE, 0.55); pooled.top.emissive.copy(col);
+      for (const m of group.children) m.position.copy(m.userData.p0);
+    } else {
+      group = new THREE.Group();
+      // a soft cumulus: a flattened ring of big puffs with smaller, paler puffs piled on top; tinted underside
+      const base = new THREE.MeshStandardMaterial({ color: col.clone().lerp(_WHITE, 0.12), roughness: 0.95, emissive: col, emissiveIntensity: 0.16, transparent: true, opacity: 0.97 });
+      const top = new THREE.MeshStandardMaterial({ color: col.clone().lerp(_WHITE, 0.55), roughness: 0.95, emissive: col, emissiveIntensity: 0.08, transparent: true, opacity: 0.97 });
+      const puff = (x, y, z, r, m) => {
+        const p = new THREE.Mesh(this.cloudGeo, m);
+        p.position.set(x, y, z); p.scale.set(r, r * 0.68, r);
+        p.castShadow = true;
+        p.userData.bob = Math.random() * 6.28;
+        p.userData.p0 = p.position.clone();
+        group.add(p);
+      };
+      puff(0, 0, 0, 1.9, base);
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 + Math.random() * 0.3, r = 1.7 + Math.random() * 0.6;
+        puff(Math.cos(a) * r, -0.1 + Math.random() * 0.2, Math.sin(a) * r, 1.05 + Math.random() * 0.45, base);
+      }
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2 + 0.4, r = 0.6 + Math.random() * 0.8;
+        puff(Math.cos(a) * r, 0.75 + Math.random() * 0.3, Math.sin(a) * r, 0.9 + Math.random() * 0.4, top);
+      }
+      puff(0, 1.15, 0, 1.0, top);
+      group.userData.mats = { base, top };
     }
-    for (let i = 0; i < 5; i++) {
-      const a = (i / 5) * Math.PI * 2 + 0.4, r = 0.6 + Math.random() * 0.8;
-      puff(Math.cos(a) * r, 0.75 + Math.random() * 0.3, Math.sin(a) * r, 0.9 + Math.random() * 0.4, top);
-    }
-    puff(0, 1.15, 0, 1.0, top);
     group.position.set(b.pos.x, groundY + 4.6, b.pos.z);
     group.scale.setScalar(0.01);
     this.scene.add(group);
@@ -1654,6 +1705,14 @@ export class Projectiles {
         if (p.type === 'blast') this._blastBurst(p, p.pos, null);
         dead = true;
       }
+      // a miss falling into the sea: a plop where it breaks the surface (nothing solid was hit on the way down)
+      if (!dead && p.prev.y >= PLAYER.waterY && p.pos.y < PLAYER.waterY && p.vel.y < 0 && !G.noSurfSnd) {
+        if (p.owner.isLocal || G.camera.position.distanceToSquared(p.pos) < 26 * 26) {
+          _v.set(p.pos.x, PLAYER.waterY, p.pos.z);
+          if (Math.random() < (p.type === 'shot' ? 0.5 : 1)) G.audio?.play('splat_water', { pos: _v, volume: p.type === 'shot' ? 0.4 : 0.6 });
+          G.fx?.waterPlop?.(_v, p.type === 'blast' ? 0.8 : 0.4);
+        }
+      }
       if (!dead && p.pos.y < PLAYER.waterY - 1.8) dead = true;
       return dead;
     }
@@ -1693,7 +1752,7 @@ export class Projectiles {
     const near = p.owner.isLocal || G.camera.position.distanceToSquared(hit.point) < 22 * 22;
     if (near) {
       G.fx?.burst(hit.point, hit.normal, p.owner.color, { count: p.type === 'blast' ? 14 : 5, speed: p.type === 'blast' ? 5 : 3, size: 0.07, paint: false });
-      if (Math.random() < (p.type === 'shot' ? 0.45 : 1)) G.audio?.play(p.type === 'blast' ? 'splat_big' : 'splat_small', { pos: hit.point, volume: p.type === 'shot' ? 0.35 : 0.6 });
+      if (Math.random() < (p.type === 'shot' ? 0.45 : 1)) G.audio?.play(p.type === 'blast' ? 'splat_big' : surfSound(hit), { pos: hit.point, volume: p.type === 'shot' ? 0.35 : 0.6 });
     }
     if (p.type === 'blast') this._blastBurst(p, hit.point, null);
   }
@@ -1738,7 +1797,7 @@ export class Projectiles {
         }
       }
       if (hit.hit) {
-        if (b.kind === 'storm') { this._spawnCloud(b); if (b.ghost) this.clouds[this.clouds.length - 1].ghost = true; this.scene.remove(b.mesh); this.bombs.splice(i, 1); continue; }
+        if (b.kind === 'storm') { this._spawnCloud(b); if (b.ghost) this.clouds[this.clouds.length - 1].ghost = true; this._freeBomb(b); this.bombs.splice(i, 1); continue; }
         b.pos.copy(hit.point).addScaledVector(hit.normal, 0.21);
         const vn = b.vel.dot(hit.normal);
         b.vel.addScaledVector(hit.normal, -vn * 1.35);
@@ -1749,7 +1808,7 @@ export class Projectiles {
           emit('bomb:arm', { actor: b.owner, pos: b.pos.clone(), team: b.team, radius: SUB.bomb.radius });
         }
       }
-      if (b.kind === 'storm' && b.age > 1.1) { this._spawnCloud(b); if (b.ghost) this.clouds[this.clouds.length - 1].ghost = true; this.scene.remove(b.mesh); this.bombs.splice(i, 1); continue; }
+      if (b.kind === 'storm' && b.age > 1.1) { this._spawnCloud(b); if (b.ghost) this.clouds[this.clouds.length - 1].ghost = true; this._freeBomb(b); this.bombs.splice(i, 1); continue; }
       if (b.fuse >= 0) {
         b.fuse -= dt;
         b.beepT -= dt;
@@ -1760,9 +1819,9 @@ export class Projectiles {
           b.beepT = 0.3 - k * 0.2;
           if (G.camera.position.distanceToSquared(b.pos) < 30 * 30) G.audio?.play('bomb_beep', { pos: b.pos, volume: 0.35 + k * 0.4, pitch: 1 + k * 0.25 });
         }
-        if (b.fuse <= 0) { const nm = G.netm; if (b.ghost && nm) nm.mute++; try { this._explodeBomb(b); } finally { if (b.ghost && nm) nm.mute--; } this.scene.remove(b.mesh); this.bombs.splice(i, 1); continue; }
+        if (b.fuse <= 0) { const nm = G.netm; if (b.ghost && nm) nm.mute++; try { this._explodeBomb(b); } finally { if (b.ghost && nm) nm.mute--; } this._freeBomb(b); this.bombs.splice(i, 1); continue; }
       }
-      if (b.pos.y < PLAYER.waterY - 1.8) { this.scene.remove(b.mesh); this.bombs.splice(i, 1); continue; }
+      if (b.pos.y < PLAYER.waterY - 1.8) { this._freeBomb(b); this.bombs.splice(i, 1); continue; }
       b.mesh.position.copy(b.pos);
       b.mesh.rotation.x += b.spin.x * dt * (b.fuse < 0 ? 1 : 0.2);
       b.mesh.rotation.z += b.spin.y * dt * (b.fuse < 0 ? 1 : 0.2);
@@ -1778,7 +1837,7 @@ export class Projectiles {
       const s = (0.3 + 0.7 * (1 - Math.pow(1 - grow, 3))) * (0.2 + 0.8 * fade);
       c.group.scale.setScalar(s);
       c.group.position.addScaledVector(c.dir, sp.driftSpeed * dt);
-      c.group.children.forEach((m) => { m.position.y += Math.sin(G.time * 1.6 + m.userData.bob) * 0.0025; });
+      for (const m of c.group.children) m.position.y += Math.sin(G.time * 1.6 + m.userData.bob) * 0.0025;
       c.loop?.set({ pos: c.group.position, volume: 0.6 * fade });
       if (c.t < c.dur - 0.3) {
         G.fx?.rain(c.group.position, sp.radius * s, G.teamColors[c.team], dt, { cloud: false });
@@ -1802,7 +1861,7 @@ export class Projectiles {
           if (killed) emit('hit', { attacker: c.owner, victim: e, damage: 0, killed: true, weaponId: 'storm' });
         }
       }
-      if (c.t >= c.dur) { c.loop?.stop(0.3); emit('storm:end', { pos: c.group.position.clone(), team: c.team, actor: c.owner }); this.scene.remove(c.group); this.clouds.splice(i, 1); }
+      if (c.t >= c.dur) { c.loop?.stop(0.3); emit('storm:end', { pos: c.group.position.clone(), team: c.team, actor: c.owner }); this._freeCloud(c); this.clouds.splice(i, 1); }
     }
   }
 

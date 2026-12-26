@@ -50,7 +50,7 @@ const G_SOFT = 0, G_STAR = 10, G_BUBBLE = 20, G_HALO = 30;
 // puff kinds
 const P_MIST = 0, P_CLOUD = 1, P_FEATHER = 2, P_GHOST = 3, P_DUST = 4;
 // ring styles
-const R_WAVE = 0, R_RIPPLE = 1, R_DISC = 2, R_DANGER = 3, R_TARGET = 4, R_DUST = 5, R_BLOT = 6, R_THIN = 7;
+const R_WAVE = 0, R_RIPPLE = 1, R_DISC = 2, R_DANGER = 3, R_TARGET = 4, R_DUST = 5, R_BLOT = 6, R_THIN = 7, R_FOAM = 8;
 
 // ---------------------------------------------------------------------------------------------------------------
 // shared GLSL
@@ -366,6 +366,17 @@ void main() {
     a = smoothstep(edge, edge - 0.14, r) * pow(1.0 - vT, 1.5);
     float hl = smoothstep(0.35, 0.0, length(vUv - vec2(-0.22, 0.26)));
     col = col * (0.82 + 0.3 * (1.0 - r)) + vec3(0.3) * hl;
+  } else if (st > 7.5) {
+    // surf foam: a lacy white patch that lies on the water, breaks into bubbles and thins away (wake trail)
+    vec2 q = vUv * 2.6 + seed;
+    float n1 = fxNoise(q), n2 = fxNoise(q * 2.3 + 7.1);
+    float edge = 0.78 + wob * 0.28;
+    float body = smoothstep(edge, edge - 0.32, r);
+    float lace = smoothstep(0.28 + vT * 0.45, 0.62 + vT * 0.3, n1 * 0.65 + n2 * 0.35);
+    vec2 bc = fract(vUv * 5.5 + seed) - 0.5;
+    float holes = smoothstep(0.16, 0.26, length(bc)) + step(0.55, fxHash(floor(vUv * 5.5 + seed)));
+    a = body * lace * min(1.0, holes) * smoothstep(0.0, 0.12, vT + 0.04) * pow(1.0 - vT, 1.25);
+    col = mix(col, vec3(1.0), 0.9) * (0.94 + 0.1 * n2);
   } else {
     // thin shockwave (air bursts / pulses)
     float w = mix(0.14, 0.035, vT) * max(vMisc.z, 0.3);
@@ -690,7 +701,7 @@ export class FX {
 
     this._initDrops(Math.round(2600 * this.q));
     this._initSprites(Math.round(520 * this.q), Math.round(300 * this.q));
-    this._initRings(Math.round(300 * this.q));
+    this._initRings(Math.round(300 * this.q) + Math.round(160 * this.q));   // (+160: room for the surf foam trail)
     this._initShells(32);
     this._initBeams(10);
     this._initMotes(Math.round(300 * this.q));
@@ -951,7 +962,7 @@ export class FX {
     R.N[i3] = normal.x / nl; R.N[i3 + 1] = normal.y / nl; R.N[i3 + 2] = normal.z / nl;
     R.C[i3] = col.r; R.C[i3 + 1] = col.g; R.C[i3 + 2] = col.b;
     R.X[x] = radius; R.X[x + 1] = 0; R.X[x + 2] = life; R.X[x + 3] = alpha; R.X[x + 4] = style; R.X[x + 5] = thick; R.X[x + 6] = rand();
-    R.X[x + 7] = style === R_DISC || style === R_BLOT ? 0.55 : style === R_DUST ? 0.35 : 0.22;
+    R.X[x + 7] = style === R_DISC || style === R_BLOT ? 0.55 : style === R_DUST ? 0.35 : style === R_FOAM ? 0.6 : 0.22;
     return i;
   }
   // Immediate-mode decal for this frame only (drawn next frame, then discarded).
@@ -1366,6 +1377,24 @@ export class FX {
     if (rand() < 0.28 * this.q + 0.08) {
       this._colB.copy(col).lerp(_white, 0.5).multiplyScalar(1.1);
       this._sprite(this.glows, pos.x - dir.x * (0.35 + rand() * 0.6) + (rand() - 0.5) * 0.3, pos.y + 0.05, pos.z - dir.z * (0.35 + rand() * 0.6) + (rand() - 0.5) * 0.3, 0, 0.22, 0, this._colB, 0.045 + rand() * 0.04, 0.09, 0.3 + rand() * 0.15, 0.7, 1, 0, G_BUBBLE + 1, 0.03, 0);
+    }
+  }
+
+  // Surf / swim foam trail: called ~every 0.07 s while gliding (dir = unit horizontal heading, k = speed 0..1). Lacy
+  // white patches settle on the water just behind the tail, alternating left / right of the line, drift apart and
+  // thin out over ~1.6 s — a white wake that stays readable on any team colour. Uses the ring pool (no allocation).
+  foamTrail(pos, dir, k = 1, normal = UP) {
+    if (!this._near(pos, 40) || this.rings.n > this.rings.cap * 0.8) return;   // never crowd out impact rings
+    const rx = dir.z, rz = -dir.x;
+    const sp = 0.45 + 0.6 * k;   // patches drift outward: the two lines open into a V like a real wake
+    for (let side = -1; side <= 1; side += 2) {
+      const back = 0.4 + rand() * 0.25, off = (0.16 + 0.2 * k) * side + (rand() - 0.5) * 0.08;
+      _v2.set(pos.x - dir.x * back + rx * off, pos.y + 0.035, pos.z - dir.z * back + rz * off);
+      this._ringRaw(_v2, normal, _white, 0.42 + 0.3 * k + rand() * 0.1, 1.7 + 0.6 * k, R_FOAM, 0.78 + 0.2 * k, 1, rx * side * sp, 0, rz * side * sp);
+    }
+    if (rand() < (0.35 + 0.4 * k) * this.q) {   // churned water right behind the tail
+      _v2.set(pos.x - dir.x * (0.5 + rand() * 0.3), pos.y + 0.035, pos.z - dir.z * (0.5 + rand() * 0.3));
+      this._ringRaw(_v2, normal, _white, 0.3 + 0.15 * rand(), 1.1, R_FOAM, 0.7, 1);
     }
   }
 
