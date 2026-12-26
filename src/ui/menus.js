@@ -166,8 +166,9 @@ const STAT_ICONS = { range: GLYPHS.target, damage: GLYPHS.bolt, rate: GLYPHS.clo
 const LOCKER_TABS = [
   { id: 'kids', label: 'SURFERS', icon: 'users', sections: ['_presets'] },
   // vestidor: outfit, hair and water gun for whichever surfer you picked (character-style.js OUTFITS / HAIR_* / GUN_SKINS)
-  { id: 'outfit', label: 'OUTFIT', icon: 'shirt', sections: ['outfit'] },
-  { id: 'hair', label: 'HAIR', icon: 'hanger', sections: ['hair', 'hairCol'] },
+  { id: 'suit', label: 'COSTUMES', icon: 'shirt', sections: ['suit'] },
+  { id: 'outfit', label: 'OUTFIT', icon: 'shirt', sections: ['pants', 'outfit'] },
+  { id: 'hood', label: 'HOODS', icon: 'hanger', sections: ['hood'] },
   { id: 'gun', label: 'GUN', icon: 'shooter', sections: ['gun'] },
 ];
 const MENU_DESC = {
@@ -1471,6 +1472,9 @@ export class Menus {
       brows: { key: 'brows', title: 'BROWS', count: n(L.BROWS), names: L.BROW_NAMES, art: 'portrait', kind: 'face', cause: 'eyes' },
       skin: { key: 'skin', title: 'SKIN TONE', count: n(L.SKIN_TONES), names: L.SKIN_NAMES, art: 'skin', cause: 'skin' },
       outfit: { key: 'outfit', title: 'OUTFIT', count: n(L.OUTFITS), names: L.OUTFIT_NAMES, art: 'portrait', kind: 'body', cause: 'outfit' },
+      pants: { key: 'pants', title: 'SHORTS & PANTS', count: n(L.BOTTOMS), names: L.BOTTOM_NAMES, art: 'portrait', kind: 'body', cause: 'outfit' },
+      hood: { key: 'hood', title: 'HOODS', count: (L.HOOD_NAMES || []).length, names: L.HOOD_NAMES, art: 'portrait', kind: 'head', cause: 'hair' },
+      suit: { key: 'suit', title: 'COSTUMES', count: n(L.SUITS), names: L.SUIT_NAMES, art: 'portrait', kind: 'body', cause: 'outfit' },
       top: { key: 'top', title: 'TOP', count: n(L.TOPS), names: L.TOP_NAMES, art: 'portrait', kind: 'body', cause: 'outfit' },
       shoe: { key: 'shoe', title: 'SHOES', count: n(L.SHOE_COLORS), names: L.SHOE_NAMES, art: 'portrait', kind: 'body', cause: 'outfit' },
       gun: { key: 'gun', title: 'WATER GUN', count: n(L.GUN_SKINS), names: L.GUN_SKIN_NAMES, art: 'portrait', kind: 'body', cause: 'outfit' },
@@ -1567,7 +1571,7 @@ export class Menus {
     let gen = 0;
     const handles = [];
     // picking a surfer keeps the clothes and water gun you chose (the vestidor fields ride along with every preset)
-    const dressed = (st) => ({ ...st, top: style.top | 0, shoe: style.shoe | 0, gun: style.gun | 0 });
+    const dressed = (st) => ({ ...st, top: style.top | 0, shoe: style.shoe | 0, gun: style.gun | 0, suit: style.suit | 0, pants: style.pants | 0, hood: style.hood | 0 });
     const tileStyle = (t) => (t._sec.key === '_presets' ? resolve(dressed(presets[t._i].style)) : { ...style, [t._sec.key]: t._i });
     const isOn = (t) => (t._sec.key === '_presets' ? same(resolve(dressed(presets[t._i].style)), style) : style[t._sec.key] === t._i);
     const optName = (sec, i) => (sec.key === '_presets' ? presets[i].name : (sec.names && sec.names[i]) || `${sec.title[0]}${sec.title.slice(1).toLowerCase()} ${i + 1}`);
@@ -1591,7 +1595,7 @@ export class Menus {
       return t;
     };
     // columns per section so every tab fits the fixed grid area: presets 5 · heads 8 · bodies 6 · swatches 10
-    const cols = (sec) => (sec.key === '_presets' ? (sec.count > 12 ? 8 : 6) : sec.art === 'portrait' ? (sec.kind === 'body' ? 6 : 8) : 10);
+    const cols = (sec) => (sec.key === '_presets' || sec.key === 'suit' || sec.key === 'pants' || sec.key === 'hood' ? (sec.count > 12 ? 8 : 6) : sec.art === 'portrait' ? (sec.kind === 'body' ? 6 : 8) : 10);
     const buildTab = (dirSign) => {
       for (const hd of handles.splice(0)) hd && hd.cancel && hd.cancel();
       gridWrap.innerHTML = '';
@@ -1644,7 +1648,7 @@ export class Menus {
     };
     // the current look as a sticker sheet (one chip per slot)
     const renderSheet = () => {
-      const rows = [['top', 'TOP'], ['shoe', 'SHOES'], ['gun', 'GUN']].filter(([k]) => slots[k] && slots[k].count > 0);
+      const rows = [['suit', 'COSTUME'], ['pants', 'BOTTOMS'], ['hood', 'HOOD'], ['top', 'TOP'], ['shoe', 'SHOES'], ['gun', 'GUN']].filter(([k]) => slots[k] && slots[k].count > 0);
       sheet.innerHTML = '';
       for (const [k, label] of rows) {
         const sec = slots[k], i = style[k] | 0;

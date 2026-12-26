@@ -103,6 +103,50 @@ export const GUN_SKINS = [
 ];
 export const GUN_SKIN_NAMES = ['Classic', 'Coral', 'Mint', 'Lavender', 'Lemon', 'Midnight', 'Gold', 'Ice'];
 
+// ---- costumes (locker TRAJES): a whole themed outfit over the kid's own. The team colour stays on the collar, a band
+// round the left sleeve and the tank. a/b/c = the costume's colours (shader pattern 10 + index − 1), shorts/shoe/sole/
+// strap recolour the rest; stripe = trouser side-stripe width (0 none), stripeC uses c instead of b. 0 = no costume.
+export const SUITS = [
+  null,
+  { theme: 'goth', a: '#16131a', b: '#8a0f1f', c: '#f4f1ea', shorts: '#16131a', shoe: '#1a1a1f', sole: '#2a2a30', strap: '#8a0f1f' },                // 1 vampire
+  { theme: 'goth', a: '#141317', b: '#141317', c: '#eeeadf', shorts: '#141317', shoe: '#eeeadf', sole: '#141317', strap: '#141317', stripe: 0.006, stripeC: 1, legs: '#141317', legs2: '#eeeadf', lp: 4, arms: '#141317', arms2: '#eeeadf', ap: 4 }, // 2 skeleton (full)
+  { theme: 'goth', a: '#121015', b: '#6b2fa8', c: '#c9ccd4', shorts: '#2a1640', shoe: '#121015', sole: '#6b2fa8', strap: '#6b2fa8' },                // 3 goth punk
+  { theme: 'xmas', a: '#d4202c', b: '#141217', c: '#fbf8f2', shorts: '#d4202c', shoe: '#141217', sole: '#141217', strap: '#fbf8f2', cuffC: 1, legs: '#d4202c', legs2: '#d4202c', lp: 0, hem: 0.24 },       // 4 Santa (with trousers)
+  { theme: 'xmas', a: '#1f9e48', b: '#d4202c', c: '#fbf8f2', shorts: '#d4202c', shoe: '#1f9e48', sole: '#f2c14e', strap: '#d4202c', legs: '#d4202c', legs2: '#fbf8f2', lp: 2 },                // 5 elf (stripey tights)
+  { theme: 'xmas', a: '#c8202e', b: '#1d7a44', c: '#fbf8f2', shorts: '#1d7a44', shoe: '#fbf8f2', sole: '#c8202e', strap: '#c8202e' },                // 6 Christmas sweater
+  { theme: 'hero', a: '#b5874a', b: '#e6f02a', c: '#c9ced6', shorts: '#8a6838', shoe: '#1c1c20', sole: '#e6f02a', strap: '#1c1c20', stripe: 0.008, legs: '#b5874a', legs2: '#e6f02a', lp: 5, arms: '#b5874a', arms2: '#e6f02a', ap: 5 }, // 7 firefighter (full)
+  { theme: 'hero', a: '#e5252a', b: '#ffffff', c: '#ffffff', shorts: '#e5252a', shoe: '#ffffff', sole: '#e5252a', strap: '#ffd23f', stripe: 0.005 }, // 8 lifeguard
+  { theme: 'fun',  a: '#f6f4ee', b: '#1c1c22', c: '#c81e2b', shorts: '#2a2a33', shoe: '#5a3a22', sole: '#2a1a10', strap: '#c81e2b' },                // 9 pirate
+  { theme: 'fun',  a: '#eef1f4', b: '#9aa3ad', c: '#ff7a1a', shorts: '#eef1f4', shoe: '#b8c0c8', sole: '#5a6068', strap: '#ff7a1a', cuffC: 1, stripe: 0.005, legs: '#eef1f4', legs2: '#ff7a1a', lp: 5, arms: '#eef1f4', arms2: '#ff7a1a', ap: 0 }, // 10 astronaut (full)
+  { theme: 'fun',  a: '#ffd23f', b: '#e5252a', c: '#2f6bff', shorts: '#2f6bff', shoe: '#e5252a', sole: '#ffd23f', strap: '#e5252a' },                // 11 clown
+  { theme: 'beach', a: '#13a19b', b: '#1f6b3a', c: '#ff6fa8', shorts: '#f6efd9', shoe: '#ffffff', sole: '#13a19b', strap: '#ff6fa8' },              // 12 Hawaiian
+  { theme: 'fun',  a: '#16161c', b: '#c81e2b', c: '#c81e2b', shorts: '#16161c', shoe: '#16161c', sole: '#16161c', strap: '#c81e2b', legs: '#16161c', legs2: '#16161c', lp: 0, arms: '#16161c', arms2: '#16161c', ap: 0 }, // 13 ninja (full)
+  { theme: 'beach', a: '#15161b', b: '#1fd0ff', c: '#1fd0ff', shorts: '#15161b', shoe: '#15161b', sole: '#1fd0ff', strap: '#1fd0ff', legs: '#15161b', legs2: '#1fd0ff', lp: 8, arms: '#15161b', arms2: '#1fd0ff', ap: 8 }, // 14 wetsuit (full)
+  { theme: 'fun',  a: '#4fbf5a', b: '#e9f5c8', c: '#2f8a3a', shorts: '#4fbf5a', shoe: '#2f8a3a', sole: '#e9f5c8', strap: '#2f8a3a', legs: '#4fbf5a', legs2: '#4fbf5a', lp: 0, arms: '#4fbf5a', arms2: '#4fbf5a', ap: 0 }, // 15 dino pyjamas (full)
+  { theme: 'hero', a: '#2253d6', b: '#e5252a', c: '#ffd23f', shorts: '#e5252a', shoe: '#e5252a', sole: '#ffd23f', strap: '#ffd23f', legs: '#2253d6', legs2: '#e5252a', lp: 0, arms: '#2253d6', arms2: '#2253d6', ap: 0 }, // 16 superhero (full)
+];
+export const SUIT_NAMES = ['None', 'Vampire', 'Skeleton', 'Goth Punk', 'Santa', 'Elf', 'Sweater', 'Firefighter', 'Lifeguard', 'Pirate', 'Astronaut', 'Clown', 'Hawaiian', 'Ninja', 'Wetsuit', 'Dino PJs', 'Superhero'];
+
+// ---- bottoms (locker BOTTOMS): shorts prints and long pants painted down the legs (no extra geometry). 0 = own shorts.
+// print: shorts pattern (1 stripes, 2 tartan, 3 hibiscus, 4 camo, 5 checker, 6 denim); legs: pants colour + pattern
+// (1 jeans, 2 stripey, 3 tartan, 4 bones, 5 reflective, 6 cargo, 7 joggers, 8 neoprene), hem = how far down (0.22 ankle)
+export const BOTTOMS = [
+  null,
+  { shorts: '#ff4f9a', c2: '#ffffff', print: 1 },                              // 1 candy stripes
+  { shorts: '#c8202e', c2: '#1d1d24', print: 2 },                              // 2 tartan shorts
+  { shorts: '#13a19b', c2: '#ff6fa8', print: 3 },                              // 3 hibiscus
+  { shorts: '#6b7a3a', c2: '#c7b98a', print: 4 },                              // 4 camo
+  { shorts: '#1d1d24', c2: '#f4f1ea', print: 5 },                              // 5 checker
+  { shorts: '#3f6fa8', c2: '#3f6fa8', print: 6 },                              // 6 denim shorts
+  { shorts: '#33558a', c2: '#d9a441', print: 6, legs: '#33558a', legs2: '#d9a441', lp: 1, hem: 0.22 }, // 7 jeans
+  { shorts: '#a8925e', c2: '#a8925e', legs: '#a8925e', legs2: '#a8925e', lp: 6, hem: 0.22 },            // 8 cargo pants
+  { shorts: '#1d1d24', c2: '#1d1d24', legs: '#1d1d24', legs2: '#f4f1ea', lp: 7, hem: 0.22 },            // 9 joggers
+  { shorts: '#2a1640', c2: '#141317', print: 2, legs: '#2a1640', legs2: '#141317', lp: 3, hem: 0.22 },   // 10 goth tartan pants
+  { shorts: '#141317', c2: '#141317', legs: '#141317', legs2: '#f4f1ea', lp: 2, hem: 0.22 },            // 11 stripey leggings
+  { shorts: '#e8dcc0', c2: '#e8dcc0', legs: '#e8dcc0', legs2: '#e8dcc0', lp: 0, hem: 0.33 },            // 12 linen capris
+];
+export const BOTTOM_NAMES = ['Own', 'Candy Stripes', 'Tartan Shorts', 'Hibiscus', 'Camo Shorts', 'Checkers', 'Denim Shorts', 'Jeans', 'Cargo Pants', 'Joggers', 'Goth Tartan', 'Stripey Legs', 'Capris'];
+
 // ---- named full looks ("characters") the locker can offer one-click -----------------------------------------------
 export const PRESETS = [
   { id: 'kai', name: 'Kai', blurb: 'Shark hood, first in the water.', style: { toon: 0, hair: 1, hairCol: 2, hat: 0, skin: 1, outfit: 0, eyes: 1, brows: 1 } },
@@ -130,6 +174,8 @@ export const presetStyle = (toon) => { const p = PRESETS.find((x) => x.style.too
 export const TOON_COUNT = 36;   // keep in step with toonkid.js TOONS.length
 /** the kids that play: the 12 doodle kids + the 8 beach snacks (toonkid.js TOON_SETS.playa). The other sets stay drawable in the lab only. */
 export const ACTIVE_TOONS = [...Array(12).keys(), 28, 29, 30, 31, 32, 33, 34, 35];
+// locker HOODS: 0 = the surfer's own hood, then every hood in ACTIVE_TOONS order
+export const HOOD_NAMES = ['Own', 'Shark', 'Starfish', 'Crab', 'Strawberry', 'Turtle', 'Orange', 'Kiwi', 'Grape', 'Avocado', 'Seashell', 'Doughnut', 'Mango', 'Watermelon', 'Pineapple', 'Coconut', 'Ice Cream', 'Sun', 'Cloud', 'Popsicle', 'Lemon'];
 const wrap = (v, n) => ((Math.round(v) % n) + n) % n;
 /** Normalise a (possibly partial / out-of-range) style to valid indices; unspecified fields derive from the seed. */
 export function resolveStyle(st = {}, seed = 0) {
@@ -142,8 +188,9 @@ export function resolveStyle(st = {}, seed = 0) {
   const hairCol = wrap(st.hairCol ?? (st.hair != null ? hair * 3 + skin * 5 : seed >> 5), HAIR_COLORS.length);
   const toon = wrap(st.toon ?? ACTIVE_TOONS[(seed >>> 7) % ACTIVE_TOONS.length], TOON_COUNT);   // which doodle kid (toonkid.js TOONS)
   // vestidor: older saved looks have none of these → 0 = the kid exactly as before
+  const suit = wrap(st.suit ?? 0, SUITS.length), pants = wrap(st.pants ?? 0, BOTTOMS.length), hood = wrap(st.hood ?? 0, ACTIVE_TOONS.length + 1);
   const top = wrap(st.top ?? 0, TOPS.length), shoe = wrap(st.shoe ?? 0, SHOE_COLORS.length), gun = wrap(st.gun ?? 0, GUN_SKINS.length);
-  return { ...st, toon, hairCol, hair, skin, outfit, eyes, hat, brows, top, shoe, gun };
+  return { ...st, toon, hairCol, hair, skin, outfit, eyes, hat, brows, top, shoe, gun, suit, pants, hood };
 }
 
 /** A complete random look (bots, "shuffle" in the locker). rng() → [0, 1). About a third of rolls wear headgear. */
@@ -154,7 +201,7 @@ export function randomStyle(rng = Math.random) {
     hair: pick(HAIR_STYLES), skin: pick(SKIN_TONES.length), outfit: pick(OUTFITS.length), eyes: pick(IRIS.length),
     hairCol: pick(HAIR_COLORS.length), hat: rng() < 0.34 ? 1 + pick(HATS.length - 1) : 0, brows: pick(BROWS.length),
     // about half the rolls wear a top / own shoes; gun skins are rarer so the classic look stays the common one
-    top: rng() < 0.5 ? pick(TOPS.length) : 0, shoe: rng() < 0.5 ? pick(SHOE_COLORS.length) : 0, gun: rng() < 0.35 ? pick(GUN_SKINS.length) : 0,
+    suit: rng() < 0.4 ? 1 + pick(SUITS.length - 1) : 0, pants: rng() < 0.5 ? 1 + pick(BOTTOMS.length - 1) : 0, hood: rng() < 0.3 ? 1 + pick(ACTIVE_TOONS.length) : 0, top: rng() < 0.5 ? pick(TOPS.length) : 0, shoe: rng() < 0.5 ? pick(SHOE_COLORS.length) : 0, gun: rng() < 0.35 ? pick(GUN_SKINS.length) : 0,
   };
 }
 
@@ -178,4 +225,19 @@ export function applyStyleUniforms(u, st) {
   u.uSock.value.set(SKIN_TONES[st.skin] || SKIN_TONES[0]);
   const ir = IRIS[st.eyes] || IRIS[0];
   u.uIris.value.set(ir[0]); u.uIris2.value.set(ir[1]);
+  const su = SUITS[st.suit | 0];
+  if (su && u.uSuitA) {   // costume: owns the tee (pattern 10+) and recolours shorts and flip-flops
+    u.uPattern.value = 9 + (st.suit | 0);
+    u.uSuitA.value.set(su.a); u.uSuitB.value.set(su.b); u.uSuitC.value.set(su.c);
+    u.uSuitX.value.set(su.stripe || 0, su.cuffC ? 1 : 0, su.stripeC ? 1 : 0, 0);
+    u.uShorts.value.set(su.shorts); u.uShoe.value.set(su.shoe); u.uSole.value.set(su.sole); u.uStrap.value.set(su.strap);
+  }
+  if (u.uPants) {
+    u.uShortsP.value.set(0, 0, 0, 0); u.uPants.value.set(0, 0, 0, 0); u.uSleeve.value.set(0, 0, 0, 0);
+    const bo = BOTTOMS[st.pants | 0];
+    const legsFrom = su && su.legs ? su : bo && bo.legs ? bo : null;
+    if (bo && !(su && su.legs)) { u.uShorts.value.set(bo.shorts); u.uShortsC2.value.set(bo.c2); u.uShortsP.value.x = bo.print || 0; }
+    if (legsFrom) { u.uPants.value.set(1, legsFrom.hem || 0.22, legsFrom.lp || 0, legsFrom === bo ? 1 : 0); u.uPantsC.value.set(legsFrom.legs); u.uPantsC2.value.set(legsFrom.legs2); }
+    if (su && su.arms) { u.uSleeve.value.set(1, 0, su.ap || 0, 0); u.uSleeveC.value.set(su.arms); u.uSleeveC2.value.set(su.arms2); }
+  }
 }

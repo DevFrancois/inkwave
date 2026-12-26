@@ -1428,7 +1428,7 @@ circle.iw-ico-cut { fill: var(--cut, #fff); }
 .iw-ltabs { margin-bottom: 0; }
 .iw-ltabs .iw-tab { font-size: var(--fs-s); letter-spacing: .08em; }
 .iw-lpanel { display: flex; flex-direction: column; gap: calc(var(--u) * .8); padding: calc(var(--u) * 1) calc(var(--u) * 1.1) calc(var(--u) * .95); }
-.iw-lgrids { height: calc(var(--u) * 23.2); display: flex; flex-direction: column; gap: calc(var(--u) * .85); }
+.iw-lgrids { height: calc(var(--u) * 23.2); display: flex; flex-direction: column; gap: calc(var(--u) * .85); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: thin; padding: 3px; margin: -3px; }
 .iw-lsec { display: flex; flex-direction: column; gap: calc(var(--u) * .75); animation: iw-row-in .45s var(--spring) backwards; }
 .iw-lsec + .iw-lsec { animation-delay: 60ms; } .iw-lsec + .iw-lsec + .iw-lsec { animation-delay: 120ms; }
 .iw-lsec__title { display: flex; align-items: baseline; justify-content: space-between; padding: 0 calc(var(--u) * .2); font: 900 var(--fs-xs) / 1 'Rubik', sans-serif; letter-spacing: .16em; color: rgba(255, 255, 255, .9); }

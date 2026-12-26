@@ -87,6 +87,11 @@ export function makeCharUniforms() {
     uSock: { value: new THREE.Color('#f7f7f4') },
     uStrap: { value: new THREE.Color('#33363f') },
     uPattern: { value: 0 },
+    uSuitA: { value: new THREE.Color('#000000') }, uSuitB: { value: new THREE.Color('#000000') }, uSuitC: { value: new THREE.Color('#000000') }, uSuitX: { value: new THREE.Vector4(0, 0, 0, 0) },
+    // locker BOTTOMS / full costumes: shorts print, and cloth painted onto the legs (pants) and arms (long sleeves)
+    uShortsP: { value: new THREE.Vector4(0, 0, 0, 0) }, uShortsC2: { value: new THREE.Color('#ffffff') },
+    uPants: { value: new THREE.Vector4(0, 0, 0, 0) }, uPantsC: { value: new THREE.Color('#000000') }, uPantsC2: { value: new THREE.Color('#ffffff') },
+    uSleeve: { value: new THREE.Vector4(0, 0, 0, 0) }, uSleeveC: { value: new THREE.Color('#000000') }, uSleeveC2: { value: new THREE.Color('#ffffff') },
     uHurt: { value: new THREE.Vector4(0, 0, 0, 0) },
     uHurtSeed: { value: 0 },
     uFlash: { value: new THREE.Color(0, 0, 0) },
@@ -186,6 +191,8 @@ export function makeSkinMaterial(u, skinHex) {
   m.onBeforeCompile = (shader) => {
     for (const k of ['uHurt', 'uHurtSeed', 'uFlash', 'uMouth', 'uTeam', 'uFreckle']) shader.uniforms[k] = u[k];
     shader.uniforms.uTeam = u.uHair;
+    for (const k of ['uPants', 'uPantsC', 'uPantsC2', 'uSleeve', 'uSleeveC', 'uSleeveC2']) shader.uniforms[k] = u[k] || { value: k.endsWith('e') || k.endsWith('s') ? new THREE.Vector4() : new THREE.Color() };
+    shader.uniforms.uLimbTeam = u.uTeam;
     shader.uniforms.uLid = u.uLid || { value: new THREE.Vector4() };
     shader.uniforms.uMouth2 = u.uMouth2 || { value: new THREE.Vector4() };
     shader.uniforms.uSkinLum = { value: lum };
@@ -202,6 +209,41 @@ export function makeSkinMaterial(u, skinHex) {
         uniform vec4 uMouth; uniform vec4 uMouth2; uniform vec3 uTeam; uniform float uFreckle; uniform float uSkinLum;
         uniform vec3 uSSSW; uniform vec3 uSSSTint; uniform vec3 uMouthC; uniform vec3 uMouthF;
         varying vec3 vHead; varying vec4 vFace; varying vec2 vIwUv;
+        uniform vec4 uPants; uniform vec3 uPantsC; uniform vec3 uPantsC2; uniform vec4 uSleeve; uniform vec3 uSleeveC; uniform vec3 uSleeveC2; uniform vec3 uLimbTeam;
+        float iwCloth = 0.0;
+        float iwLH(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+        // cloth painted on a limb: k = height above the hem, ax = angle round the limb (0 front, ±pi/2 sides), out = outer side
+        vec3 iwLimbCol(float pat, vec3 bp, float k, float ang, float outer, vec3 c1, vec3 c2) {
+          vec3 c = c1;
+          float circ = 0.045;
+          if (pat > 0.5 && pat < 1.5) {          // jeans: denim twill, outer seam with gold stitching, rolled hem
+            c *= 0.92 + 0.16 * iwLH(floor(vec2(bp.y * 900.0 + bp.x * 300.0, bp.z * 900.0)));
+            c = mix(c, c2, iwFill(abs(abs(ang - outer) - 0.12) * circ - 0.0007));
+            c = mix(c, c1 * 1.25, 1.0 - step(0.016, k));
+          } else if (pat > 1.5 && pat < 2.5) {   // stripey leggings
+            c = mix(c1, c2, step(0.5, fract(k / 0.03)));
+          } else if (pat > 2.5 && pat < 3.5) {   // tartan
+            float gx = abs(fract(ang * 1.3) - 0.5), gy = abs(fract(k / 0.05) - 0.5);
+            c = mix(c, c2, max(iwFill((gx - 0.04) * 0.05), iwFill((gy - 0.04) * 0.05)) * 0.85);
+            c = mix(c, c1 * 0.6, max(iwFill((abs(gx - 0.25) - 0.02) * 0.05), iwFill((abs(gy - 0.25) - 0.02) * 0.05)) * 0.6);
+          } else if (pat > 3.5 && pat < 4.5) {   // bones down the front, round joint at the knee / elbow
+            float bone = iwFill(abs(ang) * circ - 0.006);
+            c = mix(c, c2, bone);
+          } else if (pat > 4.5 && pat < 5.5) {   // reflective bands (yellow, silver centre) near the hem and at the knee
+            float b = min(abs(k - 0.045), abs(k - 0.16));
+            c = mix(c, c2, iwFill(b - 0.011)); c = mix(c, vec3(0.8, 0.82, 0.86), iwFill(b - 0.004));
+          } else if (pat > 5.5 && pat < 6.5) {   // cargo pocket on the outer thigh
+            float pk = iwFill(iwSdBox(vec2((ang - outer) * circ, k - 0.17), vec2(0.014, 0.03), 0.004));
+            c = mix(c, c1 * 0.78, pk); c = mix(c, c1 * 0.65, pk * (1.0 - step(0.012, abs(k - 0.192))));
+          } else if (pat > 6.5 && pat < 7.5) {   // joggers: twin side stripes, ribbed cuff
+            float d = abs(ang - outer) * circ;
+            c = mix(c, c2, iwFill(abs(d - 0.004) - 0.0018));
+            c = mix(c, c1 * 0.8, 1.0 - step(0.022, k));
+          } else if (pat > 7.5 && pat < 8.5) {   // neoprene: glossy black with a coloured panel down the side
+            c = mix(c, c2, iwFill(abs(ang - outer) * circ - 0.008));
+          }
+          return c;
+        }
         float iwSSS = 1.0; float iwThin = 0.0;` + FACE_GLSL,
       fColor: /* glsl */`
         float iwVisor = 0.0; float iwHairP = 0.0; float iwH = 0.0; float iwNail = 0.0; float iwWet = 0.0; float iwTooth = 0.0; float iwAO = vFace.w; float iwInner = 0.0;
@@ -227,6 +269,25 @@ export function makeSkinMaterial(u, skinHex) {
           float groove = exp(-pow(vIwUv.x / 0.12, 2.0));
           diffuseColor.rgb = vec3(0.96, 0.44, 0.42) * (1.0 - 0.2 * groove) * (0.94 + 0.12 * iwNoise(vBindPos * 900.0));
           iwWet = 0.7;
+        }
+        // ---- pants / long sleeves painted onto the limbs (locker BOTTOMS + full costumes): no extra geometry
+        if (iwSub < 0.5 && length(vHead) < 0.5 && (uPants.x > 0.5 || uSleeve.x > 0.5)) {
+          vec3 bp = vBindPos; float bx = abs(bp.x);
+          if (uPants.x > 0.5 && bp.y < 0.474 && bp.y > uPants.y && bx < 0.15 && (bp.y < 0.43 || bx < 0.132)) {
+            float ang = atan(bx - mix(0.084, 0.078, clamp((bp.y - 0.08) / 0.54, 0.0, 1.0)), bp.z);
+            vec3 c = iwLimbCol(uPants.z, bp, bp.y - uPants.y, ang, 1.5708, uPantsC, uPantsC2);
+            c = mix(c, uLimbTeam, iwFill(abs(ang - 1.5708) * 0.045 - 0.0035) * step(0.5, uPants.w));   // team side stripe
+            diffuseColor.rgb = c; iwCloth = 1.0;
+          }
+          if (uSleeve.x > 0.5 && bx > 0.105 && bp.y > 0.556 && bp.y < 0.93) {
+            float ax0 = mix(0.184, 0.146, clamp((bp.y - 0.542) / 0.404, 0.0, 1.0));
+            float ang = atan(bx - ax0, bp.z + 0.014);
+            vec3 c = iwLimbCol(uSleeve.z, bp, bp.y - 0.556, ang, 1.5708, uSleeveC, uSleeveC2);
+            c = mix(c, uSleeveC * 0.82, 1.0 - step(0.014, bp.y - 0.556));   // cuff
+            diffuseColor.rgb = c; iwCloth = 1.0;
+          }
+          iwSSS = mix(iwSSS, 0.05, iwCloth);
+          iwH += iwCloth * 0.0002 * sin(bp.y * 2600.0);
         }
         float hl = length(vHead);
         if (hl > 0.5 && iwSub < 0.5) {
@@ -293,7 +354,7 @@ export function makeSkinMaterial(u, skinHex) {
           }
         }
       ` + HURT_FRAG,
-      fRough: 'roughnessFactor = mix(roughnessFactor, 0.16, iwHurtM); roughnessFactor = mix(roughnessFactor, 0.48, iwVisor); roughnessFactor = mix(roughnessFactor, 0.35, iwHairP); roughnessFactor = mix(roughnessFactor, 0.22, iwNail); roughnessFactor = mix(roughnessFactor, 0.14, iwWet); roughnessFactor = mix(roughnessFactor, 0.28, iwTooth);',
+      fRough: 'roughnessFactor = mix(roughnessFactor, 0.16, iwHurtM); roughnessFactor = mix(roughnessFactor, 0.48, iwVisor); roughnessFactor = mix(roughnessFactor, 0.35, iwHairP); roughnessFactor = mix(roughnessFactor, 0.22, iwNail); roughnessFactor = mix(roughnessFactor, 0.14, iwWet); roughnessFactor = mix(roughnessFactor, 0.28, iwTooth); roughnessFactor = mix(roughnessFactor, uPants.z > 7.5 && uPants.z < 8.5 ? 0.3 : 0.86, iwCloth);',
       fNormal: 'normal = iwBumpN(normal, iwH, -vViewPosition);',
       fEmissive: 'totalEmissiveRadiance += uFlash;',
       fLights: /* glsl */`
@@ -401,6 +462,7 @@ vec2 iwEmblem(vec2 q, float R) {
 
 const CLOTH_GLSL = /* glsl */`
 uniform vec3 uTeam; uniform vec3 uTeamC; uniform vec3 uShirt; uniform vec3 uShorts; uniform vec3 uShoe; uniform vec3 uSole; uniform vec3 uSock; uniform vec3 uStrap; uniform float uPattern;
+uniform vec3 uSuitA; uniform vec3 uSuitB; uniform vec3 uSuitC; uniform vec4 uSuitX; uniform vec4 uShortsP; uniform vec3 uShortsC2;
 varying vec3 vCloth; varying vec2 vIwUv; varying float vOcc;
 float iwLum(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }
 vec3 iwContrast(vec3 c){ return iwLum(c) > 0.42 ? c * 0.74 : c * 1.55 + 0.05; }
@@ -438,6 +500,7 @@ float iwShirtPattern(vec3 p) {
 // collar rib / sleeve cuff colours per pattern
 vec3 iwTrimCol() {
   float pat = floor(uPattern + 0.5);
+  if (pat > 9.5) return uTeamC;                    // costumes: the collar carries the team colour
   if (pat < 0.5 || pat == 3.0) return uTeam;
   if (pat < 2.5) return iwContrast(uShirt);
   if (pat == 6.0) return uShirt * 0.55;            // camo: dark olive rib
@@ -446,6 +509,7 @@ vec3 iwTrimCol() {
 }
 vec3 iwCuffCol() {
   float pat = floor(uPattern + 0.5);
+  if (pat > 9.5) return uSuitX.y > 0.5 ? uSuitC : uSuitA;
   if (pat < 0.5 || pat == 3.0) return uTeam;
   if (pat < 2.5) return iwContrast(uShirt);
   if (pat == 4.0 || pat == 5.0) return uShirt;     // breton / splatter: plain cuff
@@ -484,8 +548,200 @@ float iwDigitSD(vec2 q, int dgt) {
   if ((bits & 64) != 0) d = min(d, iwSdBox(q, vec2(0.36, 0.13), 0.07));
   return d;
 }
+
+// ---- COSTUMES (locker TRAJES, pattern 10+): the costume owns the whole tee; the team colour rides the collar rib and a
+//      band round the left sleeve (plus the tank), so sides still read. A/B/C = the costume's three colours.
+float iwHash21(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
+vec3 iwSuitCol(vec3 p, vec2 uv, float part) {
+  float pat = floor(uPattern + 0.5) - 10.0;
+  vec3 A = uSuitA, B = uSuitB, C = uSuitC, c = A;
+  float ax = abs(p.x), fr = step(0.0, p.z);
+  bool body = part < 1.5;
+  float hy = body ? p.y - vCloth.z : 1.0;                  // height above the hem
+  float sl = body ? -1.0 : uv.y;                           // along the sleeve from the shoulder
+  float cuffK = body ? 0.0 : smoothstep(vCloth.z - 0.03, vCloth.z - 0.026, uv.y);
+  float sdx = body ? 0.0 : (fract(uv.x + 0.5) - 0.5) * 0.31;  // across the sleeve, 0 = outer line
+  if (pat < 0.5) {                         // VAMPIRE: black, blood-red V lining, white ruffled jabot
+    if (body) {
+      float v = fr * step(0.83, p.y) * iwFill(ax - (p.y - 0.83) * 0.62);
+      c = mix(c, B, v);
+      float jab = fr * iwFill(ax - 0.012 - 0.0035 * sin(p.y * 420.0)) * step(0.855, p.y) * step(p.y, 0.95);
+      c = mix(c, C, jab);
+    } else c = mix(c, B, cuffK);
+  } else if (pat < 1.5) {                  // SKELETON: black with a bone-white ribcage and spine, bones down the sleeves
+    if (body) {
+      float y = p.y + ax * ax * 4.0;
+      float f = abs(fract((y - 0.78) / 0.027) - 0.5) * 0.027;
+      float rib = iwFill(f - 0.0045) * step(0.013, ax) * step(ax, 0.062 - (0.92 - y) * 0.12) * step(0.775, y) * step(y, 0.925);
+      float spine = iwFill(ax - 0.0055) * step(0.74, p.y) * step(p.y, 0.95) * (0.55 + 0.45 * step(0.35, fract(p.y / 0.016)));
+      float pelvis = iwFill(length(vec2(ax - 0.022, (p.y - 0.735) * 1.6)) - 0.018) * step(p.y, 0.75);
+      c = mix(c, C, fr * clamp(rib + spine + pelvis, 0.0, 1.0));
+      c = mix(c, C, (1.0 - fr) * iwFill(ax - 0.0055) * step(0.74, p.y));
+    } else c = mix(c, C, iwFill(abs(sdx) - 0.006) * step(0.01, sl));
+  } else if (pat < 2.5) {                  // GOTHIC PUNK: black with thin purple stripes, studded belt
+    float yy = body ? p.y : sl;
+    float st = iwFill(abs(fract(yy / 0.03) - 0.5) * 0.03 - 0.0045);
+    c = mix(c, B, st * 0.9);
+    if (body) {
+      float belt = step(0.006, hy) * step(hy, 0.024);
+      c = mix(c, vec3(0.08), belt);
+      float stud = iwFill(length(vec2((fract(uv.x * 48.0) - 0.5) * 0.014, hy - 0.015)) - 0.0028) * belt;
+      c = mix(c, C, stud);
+    }
+  } else if (pat < 3.5) {                  // SANTA: red, white fur hem / placket / cuffs, black belt with a gold buckle
+    float fluff = 0.9 + 0.1 * iwHash21(floor(p.xy * 900.0));
+    if (body) {
+      float fur = max(1.0 - step(0.022, hy), fr * iwFill(ax - 0.012) * step(0.06, hy));
+      float belt = step(0.03, hy) * step(hy, 0.052);
+      c = mix(c, B, belt);
+      float buckle = fr * belt * iwFill(iwSdBox(vec2(p.x, hy - 0.041), vec2(0.014, 0.0095), 0.002));
+      float hole = fr * iwFill(iwSdBox(vec2(p.x, hy - 0.041), vec2(0.008, 0.0045), 0.001));
+      c = mix(c, vec3(0.95, 0.74, 0.22), buckle * (1.0 - hole));
+      c = mix(c, C * fluff, fur * (1.0 - belt));
+    } else c = mix(c, C * fluff, cuffK);
+  } else if (pat < 4.5) {                  // ELF: green, red-and-white zigzag collar, gold buttons, black belt
+    if (body) {
+      float th = uv.x * 18.0;
+      float zig = 0.915 + 0.032 * abs(fract(th) - 0.5) * 2.0;
+      float k = step(zig, p.y);
+      c = mix(c, mod(floor(th), 2.0) < 0.5 ? B : C, k);
+      float belt = step(0.028, hy) * step(hy, 0.048);
+      c = mix(c, vec3(0.07), belt);
+      c = mix(c, vec3(0.95, 0.74, 0.22), fr * belt * iwFill(iwSdBox(vec2(p.x, hy - 0.038), vec2(0.011, 0.008), 0.002)));
+      for (int i = 0; i < 3; i++) c = mix(c, vec3(0.95, 0.74, 0.22), fr * iwFill(length(vec2(p.x, p.y - 0.81 - float(i) * 0.035)) - 0.0055));
+    } else c = mix(c, mod(floor(sl / 0.012), 2.0) < 0.5 ? B : C, cuffK);
+  } else if (pat < 5.5) {                  // XMAS SWEATER: red knit, white zigzag band, green band of snowflakes
+    float th = body ? uv.x : fract(uv.x);
+    float knit = 0.93 + 0.07 * abs(sin(th * 6.2831 * 70.0));
+    c = A * knit;
+    if (body) {
+      float zz = 0.88 + 0.012 * abs(fract(th * 24.0) - 0.5) * 2.0;
+      c = mix(c, C, iwFill(abs(p.y - zz) - 0.004));
+      float gb = step(0.79, p.y) * step(p.y, 0.85);
+      c = mix(c, B * knit, gb);
+      vec2 q = vec2((fract(th * 10.0) - 0.5) * 0.068, p.y - 0.82);
+      float fl = iwFill(min(min(abs(q.x), abs(q.y)), min(abs(q.x - q.y), abs(q.x + q.y)) * 0.8) - 0.0018) * step(length(q), 0.017);
+      c = mix(c, C, fl * gb);
+      c = mix(c, B * knit, 1.0 - step(0.018, hy));
+    } else c = mix(c, B * knit, cuffK);
+  } else if (pat < 6.5) {                  // FIREFIGHTER: tan turnout coat, yellow-silver-yellow reflective bands
+    float b1, b2;
+    if (body) { b1 = p.y - 0.875; b2 = hy - 0.05; }
+    else { b1 = sl - vCloth.z * 0.55; b2 = sl - vCloth.z + 0.018; }
+    float bandA = max(iwFill(abs(b1) - 0.012), iwFill(abs(b2) - 0.012));
+    float bandC = max(iwFill(abs(b1) - 0.004), iwFill(abs(b2) - 0.004));
+    c = mix(c, B, bandA); c = mix(c, C, bandC);
+    if (body) { c = mix(c, A * 0.55, fr * iwFill(ax - 0.003) * step(0.07, hy));   // front closure
+      for (int i = 0; i < 3; i++) c = mix(c, vec3(0.2), fr * iwFill(length(vec2(ax - 0.014, p.y - 0.8 - float(i) * 0.045)) - 0.003)); }
+  } else if (pat < 7.5) {                  // LIFEGUARD: red, white cross on the chest, white side piping
+    if (body) {
+      vec2 q = vec2(p.x, p.y - 0.85);
+      float cr = min(iwSdBox(q, vec2(0.016, 0.0055), 0.001), iwSdBox(q, vec2(0.0055, 0.016), 0.001));
+      c = mix(c, C, fr * iwFill(cr));
+      float th = uv.x;
+      c = mix(c, C, iwFill(min(abs(th - 0.25), abs(th - 0.75)) * 0.68 - 0.004));
+    } else c = mix(c, C, iwFill(abs(sdx) - 0.004));
+  } else if (pat < 8.5) {                  // PIRATE: white and black stripes, red sash across the chest and waist
+    float yy = body ? p.y : sl;
+    c = mix(A, B, step(0.5, fract(yy / 0.028)));
+    if (body) {
+      float sash = fr * iwFill(abs((p.y - 0.84) - p.x * 0.75) - 0.013);
+      float waist = step(0.012, hy) * step(hy, 0.04);
+      c = mix(c, C, max(sash, waist));
+    }
+  } else if (pat < 9.5) {                  // ASTRONAUT: white suit, grey chest control box with coloured buttons, orange cuffs
+    if (body) {
+      float box = fr * iwFill(iwSdBox(vec2(p.x, p.y - 0.85), vec2(0.022, 0.016), 0.003));
+      c = mix(c, B, box);
+      c = mix(c, vec3(0.9, 0.15, 0.15), box * iwFill(length(vec2(p.x + 0.012, p.y - 0.85)) - 0.0045));
+      c = mix(c, vec3(0.15, 0.4, 0.95), box * iwFill(length(vec2(p.x, p.y - 0.85)) - 0.0045));
+      c = mix(c, vec3(1.0, 0.82, 0.2), box * iwFill(length(vec2(p.x - 0.012, p.y - 0.85)) - 0.0045));
+      c = mix(c, A * 0.8, iwFill(abs(hy - 0.035) - 0.003));
+    } else c = mix(c, C, cuffK);
+  } else if (pat < 10.5) {                 // CLOWN: yellow with big polka dots and a white zigzag ruff
+    vec2 g = body ? vec2(uv.x * 14.0, p.y / 0.045) : vec2(uv.x * 5.0, sl / 0.045);
+    vec2 id = floor(g); vec2 f = fract(g) - 0.5;
+    float dot1 = iwFill(length(f) * 0.045 - 0.012);
+    c = mix(c, iwHash21(id) < 0.5 ? B : C, dot1);
+    if (body) { float zig = 0.925 + 0.03 * abs(fract(uv.x * 20.0) - 0.5) * 2.0; c = mix(c, vec3(0.97), step(zig, p.y)); }
+  } else if (pat < 11.5) {                // HAWAIIAN: teal print with white and pink hibiscus, palm leaves
+    vec2 g = body ? vec2(uv.x * 9.0, p.y / 0.06) : vec2(uv.x * 3.0, sl / 0.06);
+    vec2 id = floor(g); vec2 f = fract(g) - 0.5 - (vec2(iwHash21(id), iwHash21(id + 7.0)) - 0.5) * 0.4;
+    float a = atan(f.y, f.x), r = length(f);
+    float leaf = iwFill(abs(f.x + f.y) * 0.06 - 0.005) * step(r, 0.45) * step(0.6, iwHash21(id + 3.0));
+    c = mix(c, B, leaf);
+    float pet = 0.28 + 0.1 * cos(a * 5.0);
+    float fl = iwFill((r - pet) * 0.06) * step(0.35, iwHash21(id + 1.0));
+    c = mix(c, iwHash21(id + 2.0) < 0.5 ? vec3(0.98, 0.97, 0.94) : C, fl);
+    c = mix(c, vec3(1.0, 0.85, 0.3), iwFill((r - 0.07) * 0.06) * step(0.35, iwHash21(id + 1.0)));
+  } else if (pat < 12.5) {                 // NINJA: black wrap top, crossed lapel, red sash belt
+    if (body) {
+      float lap = fr * iwFill(abs((p.y - 0.86) + p.x * 1.1) - 0.006) * step(p.x, 0.0) * step(0.80, p.y);
+      lap = max(lap, fr * iwFill(abs((p.y - 0.86) - p.x * 1.1) - 0.006) * step(0.0, p.x) * step(0.80, p.y) * step(p.y, 0.86 + 0.03));
+      c = mix(c, A * 2.2 + 0.04, lap);
+      float sash = step(0.01, hy) * step(hy, 0.04);
+      c = mix(c, B, sash);
+      c = mix(c, B, fr * iwFill(iwSdBox(vec2(p.x - 0.03, hy + 0.01), vec2(0.008, 0.03), 0.004)) * step(hy, 0.03));
+    } else c = mix(c, A * 2.0 + 0.03, cuffK);
+  } else if (pat < 13.5) {                 // WETSUIT: glossy black neoprene, coloured side panels, chest seam
+    if (body) {
+      float th = uv.x;
+      c = mix(c, B, iwFill(min(abs(th - 0.25), abs(th - 0.75)) * 0.68 - 0.012));
+      c = mix(c, B, fr * iwFill(abs(p.y - 0.9) - 0.006));
+      c = mix(c, A * 2.5, (1.0 - fr) * iwFill(ax - 0.003) * step(0.74, p.y));   // back zip
+    } else c = mix(c, B, iwFill(abs(sdx) - 0.006));
+  } else if (pat < 14.5) {                 // DINO PYJAMAS: green, pale belly, darker spots on the back
+    if (body) {
+      float belly = fr * iwFill(length(vec2(p.x / 0.06, (p.y - 0.8) / 0.11)) - 1.0);
+      c = mix(c, B, belly);
+      vec2 g = vec2(uv.x * 10.0, p.y / 0.05); vec2 id = floor(g); vec2 f = fract(g) - 0.5;
+      c = mix(c, C, (1.0 - fr) * iwFill(length(f) * 0.05 - 0.011) * step(0.4, iwHash21(id)));
+    } else c = mix(c, B, cuffK);
+  } else {                                 // SUPERHERO: blue suit, yellow chest shield with a red star, red belt
+    if (body) {
+      vec2 q = vec2(p.x, p.y - 0.86);
+      float sh = fr * iwFill(iwSdBox(vec2(q.x, q.y + abs(q.x) * 0.6), vec2(0.03, 0.022), 0.006));
+      c = mix(c, C, sh);
+      float a = atan(q.y, q.x), r = length(q);
+      float star = iwFill(r - (0.011 + 0.006 * cos(a * 5.0 - 1.5708)));
+      c = mix(c, B, sh * star);
+      c = mix(c, B, step(0.012, hy) * step(hy, 0.036));
+      c = mix(c, C, fr * iwFill(iwSdBox(vec2(p.x, hy - 0.024), vec2(0.01, 0.008), 0.002)));
+    } else c = mix(c, B, cuffK);
+  }
+  if (!body) c = mix(c, uTeamC, step(0.0, p.x) * iwFill(abs(sl - 0.045) - 0.009));   // team armband, left sleeve
+  return c;
+}
+
+// ---- shorts prints (locker BOTTOMS): p = bind position, uv.x = round the leg / waist
+vec3 iwShortsCol(vec3 p, vec2 uv) {
+  float pat = floor(uShortsP.x + 0.5);
+  vec3 c = uShorts, c2 = uShortsC2;
+  if (pat < 0.5) return c;
+  float th = uv.x;
+  if (pat < 1.5) c = mix(c, c2, step(0.5, fract(th * 26.0)));                                 // candy stripes
+  else if (pat < 2.5) {                                                                       // tartan
+    float gx = abs(fract(th * 14.0) - 0.5), gy = abs(fract(p.y / 0.04) - 0.5);
+    c = mix(c, c2, max(iwFill((gx - 0.06) * 0.04), iwFill((gy - 0.06) * 0.04)) * 0.85);
+    c = mix(c, uShorts * 0.6, max(iwFill((abs(gx - 0.25) - 0.03) * 0.04), iwFill((abs(gy - 0.25) - 0.03) * 0.04)) * 0.6);
+  } else if (pat < 3.5) {                                                                     // hibiscus print
+    vec2 g = vec2(th * 10.0, p.y / 0.05); vec2 id = floor(g); vec2 f = fract(g) - 0.5;
+    float r = length(f), a = atan(f.y, f.x);
+    float fl = iwFill((r - 0.27 - 0.1 * cos(a * 5.0)) * 0.05) * step(0.4, fract(sin(dot(id, vec2(41.3, 289.1))) * 43758.5));
+    c = mix(c, c2, fl); c = mix(c, vec3(1.0, 0.85, 0.3), iwFill((r - 0.07) * 0.05) * fl);
+  } else if (pat < 4.5) {                                                                     // splat camo
+    float n = iwFbm(p * 55.0);
+    c = mix(c, c2, step(0.55, n)); c = mix(c, uShorts * 0.55, step(0.68, n));
+  } else if (pat < 5.5) {                                                                     // checkerboard
+    c = mix(c, c2, mod(floor(th * 16.0) + floor(p.y / 0.024), 2.0));
+  } else {                                                                                    // denim: twill + seams
+    c *= 0.92 + 0.16 * fract(sin(dot(floor(vec2(p.y * 900.0 + p.x * 300.0, p.z * 900.0)), vec2(12.98, 78.23))) * 43758.5);
+  }
+  return c;
+}
 /** Base colour of shirt-slot fragments (tee body = part 1, sleeves = part 2). */
 vec3 iwShirtCol(vec3 p, vec2 uv, float part) {
+  if (uPattern > 9.5) return iwSuitCol(p, uv, part);
   if (uPattern < 3.5) return mix(uShirt, uTeam, iwShirtPattern(p));
   float pat = floor(uPattern + 0.5);
   vec3 c = uShirt;
@@ -582,7 +838,7 @@ export function makeClothMaterial(u) {
     sheen: 1, sheenRoughness: 0.6, sheenColor: new THREE.Color(1, 1, 1), clearcoat: 1, clearcoatRoughness: 0.3,
   });
   m.onBeforeCompile = (shader) => {
-    for (const k of ['uHurt', 'uHurtSeed', 'uFlash', 'uTeam', 'uShirt', 'uShorts', 'uShoe', 'uSole', 'uSock', 'uStrap', 'uPattern']) shader.uniforms[k] = u[k];
+    for (const k of ['uHurt', 'uHurtSeed', 'uFlash', 'uTeam', 'uShirt', 'uShorts', 'uShoe', 'uSole', 'uSock', 'uStrap', 'uPattern', 'uSuitA', 'uSuitB', 'uSuitC', 'uSuitX', 'uShortsP', 'uShortsC2']) shader.uniforms[k] = u[k];
     // heat jerseys: the rash guard is the TEAM colour; the outfit colour becomes its graphics
     shader.uniforms.uTeamC = u.uTeam; shader.uniforms.uShirt = u.uTeam; shader.uniforms.uTeam = u.uAccent;
     inject(shader, {
@@ -598,7 +854,7 @@ export function makeClothMaterial(u) {
           vec3 base = vec3(1.0);
           if (slot == 1.0) base = uTeamC;
           else if (slot == 2.0) base = iwShirtCol(p, uv, iwPart);
-          else if (slot == 3.0) base = uShorts;
+          else if (slot == 3.0) base = iwShortsCol(p, uv);
           else if (slot == 4.0) base = uShoe;
           else if (slot == 5.0) base = uSock;
           else if (slot == 6.0) base = uSole;
@@ -646,7 +902,8 @@ export function makeClothMaterial(u) {
               else if (uPattern < 6.5) { q = vec2(p.x - 0.05, p.y - 0.905); R = 0.0125; }     // camo: chest patch
               else if (uPattern < 7.5) { q = vec2(p.x, p.y - 0.862); R = 0.03; }              // dip-dye: emblem above the dye line
               else if (uPattern < 8.5) { q = vec2(0.0); R = 1.0; on = 0.0; }                  // jersey: number instead
-              else { q = vec2(p.x - 0.048, p.y - 0.925); R = 0.0115; }                        // track: small chest logo
+              else if (uPattern < 9.5) { q = vec2(p.x - 0.048, p.y - 0.925); R = 0.0115; }   // track: small chest logo
+              else { q = vec2(0.0); R = 1.0; on = 0.0; }                                       // costumes: no logo
               if (on > 0.5) {
                 vec2 e = iwEmblem(q, R);
                 vec3 ink = uTeam;
@@ -666,7 +923,7 @@ export function makeClothMaterial(u) {
                 base = mix(base, vec3(0.09, 0.1, 0.12), no2);
                 base = mix(base, uTeam, nf);
                 iwH += 0.00016 * no2; iwShine += 0.3 * no2;
-              } else if (uPattern > 8.5) {
+              } else if (uPattern > 8.5 && uPattern < 9.5) {
                 // track top: centre-front zip — dark tape, metal teeth, pull tab at the collar
                 float zx = abs(p.x);
                 float tape = iwFill(zx - 0.0046) * step(p.y, 0.994);
@@ -714,7 +971,8 @@ export function makeClothMaterial(u) {
             float stripe = 0.0; vec3 stripeC = uTeam;
             if (uPattern > 0.5 && uPattern < 2.5) stripe = iwStroke(dxs, 0.0065);
             else if (uPattern > 7.5 && uPattern < 8.5) stripe = iwStroke(dxs, 0.011);                                   // jersey: wide team panel
-            else if (uPattern > 8.5) { stripe = iwStroke(dxs - 0.0075, 0.0026); stripeC = vec3(0.95); }                // track: twin white stripes
+            else if (uPattern > 8.5 && uPattern < 9.5) { stripe = iwStroke(dxs - 0.0075, 0.0026); stripeC = vec3(0.95); }   // track: twin white stripes
+            else if (uPattern > 9.5 && uSuitX.x > 0.0) { stripe = iwStroke(dxs, uSuitX.x); stripeC = uSuitX.z > 0.5 ? uSuitC : uSuitB; }   // costume trouser stripe
             base = mix(base, stripeC, stripe);
             float ss = iwStroke(dxs - 0.0045, 0.00045) * iwDash(p.y, 0.005, 0.6);
             base = mix(base, base * 0.75 + 0.02, ss * iwLod(p.y, 0.005));

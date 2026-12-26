@@ -544,7 +544,8 @@ export class Character {
     // GUERRILLA: every kid wears a rider helmet that hides the face (style.helmet: kind index, -1 = bare head)
     this.helmetKind = (this.style.helmet == null || this.style.helmet < 0) ? null : HELMET_KINDS[this.style.helmet % HELMET_KINDS.length];   // helmets are opt-in now (surfer look)
     // beach snacks (toon 28-35): an Inkwave-grade kid in a snack costume hood, not a doodle body (?snackdoodle = old look)
-    this.hoodKind = INK_ON ? (SNACK_HOOD_OF[this.style.toon] || null) : null;
+    const hoodToon = this.style.hood > 0 ? STYLE.ACTIVE_TOONS?.[(this.style.hood | 0) - 1] : undefined;   // locker HOODS: any surfer can wear any hood
+    this.hoodKind = INK_ON ? (SNACK_HOOD_OF[hoodToon ?? this.style.toon] || null) : null;
     if (this.hoodKind) this.helmetKind = this.hoodKind;
     this.toonOn = !(NO_TOON || INK_ON);   // known before _buildRig picks the first LOD tier
     this.color = new THREE.Color();
